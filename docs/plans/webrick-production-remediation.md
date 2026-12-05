@@ -20,7 +20,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B03 | Extension declarations and dependency contracts | Implemented; hosted verification pending |
 | B04 | PHPStan and reference integrity | Five PHPStan findings and QA scanner/Rector remediated; CI pending |
 | B05 | Psalm first logical group | 51 reported exception diagnostics targeted; hosted verification pending |
-| B06 | Psalm next logical group | Pending |
+| B06 | Psalm next logical group | 50 reported CLI/type/exception findings targeted; hosted verification pending |
 | B07 | Remaining Psalm findings and zero-error verification | Pending |
 | B08 | Attribute registration and route metadata parity | Pending |
 | B09 | Signed URL and request contract qualification | Pending |
@@ -92,3 +92,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B04: FLOW-02/TYPE-01/STRUCT/SEC: five PHPStan diagnostics targeted (redundant quality and response type checks, cookie key selection nesting, scoped response assertion replaced by status assertion, unused test callback conversion). Apply Rector's two equivalent class-name constants. Reviewed cert-server against the previously hashed source byte-for-byte: only retired transport argument, import and option removed, sanitizer and path authority unchanged; refresh existing whole-file sanitizer hashes without expanding taint policy. CertificationPathBoundaryTest remains unchanged. Prior run 47534849057 had 5 PHPStan / 191 Psalm, clean install and archive/Sphinx passed; run 47534848705 passed all PHP versions. B03 extension diagnostics absent in post-upgrade logs. All new results pending hosted CI.
 
 - B05: TYPE-01/FLOW-02/COMPAT-02: reconcile exception contracts for compiled routing control, InterMix host bootstrap/provider, tagged middleware fixture and dispatch benchmark with current dependency contracts; 51 baseline MissingThrowsDocblock diagnostics targeted across four files. Propagate exact checked exceptions through named fixture/constructor callers; keep all assertions and runtime behavior. Pest callback analysis and any additional propagated findings to be checked in hosted CI. No suppression or vendor patch.
+
+- B06: FLOW-02/TYPE-01/COMPAT-02: 22 CLI-only mock diagnostics addressed by real CLI execution guards in seven tests, three always-throwing return contracts made explicit (`never`, including covariant read-only stream write), default XML class argument expressed as null, and 24 exception diagnostics targeted in release compilation/loading, artifact serialization, runtime scope integration, host setup, cache fixture and cookie rotation. The actual security and runtime paths, assertions and detector scope remain intact. Propagation and final counts require hosted analysis; no claim of zero findings yet.

@@ -301,7 +301,7 @@ final class RunwireCleanupIsolationTest extends TestCase
                     '/cleanup/success',
                     static fn(RunwireCleanupScopedMarker $marker): Response => Response::create((string) spl_object_id($marker)),
                 );
-                $registrar->get('/cleanup/error', static function (RunwireCleanupScopedMarker $marker): Response {
+                $registrar->get('/cleanup/error', static function (RunwireCleanupScopedMarker $marker): never {
                     unset($marker);
                     throw new RuntimeException('cleanup error fixture');
                 });

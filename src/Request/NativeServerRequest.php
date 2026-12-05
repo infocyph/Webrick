@@ -269,7 +269,7 @@ class NativeServerRequest extends ServerRequest
 
         $xml = simplexml_load_string(
             $this->raw(),
-            'SimpleXMLElement',
+            null,
             LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
         );
         if ($xml === false) {

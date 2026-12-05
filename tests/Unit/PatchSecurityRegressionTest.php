@@ -118,6 +118,10 @@ test('response cache subtracts existing response age from freshness', function (
 });
 
 test('response cache treats incomplete payloads as misses', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(true);
     $item->method('get')->willReturn(['s' => 200]);
@@ -180,6 +184,10 @@ test('Forwarded authority parsing preserves valid quoted IPv6 and case insensiti
 });
 
 test('cached responses include resident time in Age', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(true);
     $item->method('get')->willReturn([
@@ -216,6 +224,10 @@ test('absolute signature verification cannot degrade to a relative signature', f
 });
 
 test('PSR bridge preserves an explicitly supplied request target', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $streams = $this->createMock(StreamFactoryInterface::class);
     $streams->method('createStream')->willReturn($this->createMock(StreamInterface::class));
     $target = $this->createMock(ServerRequestInterface::class);
@@ -230,6 +242,10 @@ test('PSR bridge preserves an explicitly supplied request target', function (): 
 });
 
 test('PSR bridge enforces the native streaming chunk contract', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $target = $this->createMock(ResponseInterface::class);
     $target->method('withProtocolVersion')->willReturnSelf();
     $factory = $this->createMock(ResponseFactoryInterface::class);

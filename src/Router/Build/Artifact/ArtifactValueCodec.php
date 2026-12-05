@@ -68,6 +68,7 @@ final class ArtifactValueCodec
      * }
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public static function encode(mixed $value): array
     {
@@ -185,6 +186,7 @@ final class ArtifactValueCodec
 
     /**
      * @return array{kind:string,value:string}
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     private static function encodeCallable(callable $callable): array
     {
@@ -193,7 +195,10 @@ final class ArtifactValueCodec
         return ['kind' => self::CALLABLE, 'value' => ClosureSerializer::serialize($transport)];
     }
 
-    /** @return array{kind:string,value:mixed} */
+    /**
+     * @return array{kind:string,value:mixed}
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
+     */
     private static function encodeClosure(Closure $closure): array
     {
         $staticDescriptor = self::staticMethodDescriptor($closure);

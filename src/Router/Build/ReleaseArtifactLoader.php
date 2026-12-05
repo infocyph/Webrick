@@ -24,6 +24,8 @@ final readonly class ReleaseArtifactLoader
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function load(
         ContainerBuilder $builder,

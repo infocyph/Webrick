@@ -123,6 +123,7 @@ final readonly class CookieEncryptionMiddleware
     /**
      * Return a new middleware instance with a different active encryption key.
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException
      */
     public function rotateToKid(int $kid): self
     {

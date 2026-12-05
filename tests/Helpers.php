@@ -232,6 +232,9 @@ function mockRequest(string $method, string $uri, array $headers = [], array $bo
 }
 /**
  * Create a test cache instance.
+ * @throws \Infocyph\CacheLayer\Exceptions\CacheInvalidArgumentException
+ * @throws \LogicException
+ * @throws \RuntimeException
  */
 function testCache(string $namespace = 'test'): Cache
 {

@@ -11,6 +11,10 @@ use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 
 test('response cache fails open when its backend cannot read', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $store = $this->createMock(CacheItemPoolInterface::class);
     $store->expects($this->exactly(2))
         ->method('getItem')
@@ -32,6 +36,10 @@ test('response cache fails open when its backend cannot read', function (): void
 });
 
 test('response cache preserves the response when its backend cannot write', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(false);
     $item->method('set')->willReturnSelf();
@@ -162,6 +170,10 @@ test('response cache never aliases distinct raw query strings', function (string
 ]);
 
 test('response cache keys are versioned bounded PSR-6 keys', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(false);
     $item->method('set')->willReturnSelf();

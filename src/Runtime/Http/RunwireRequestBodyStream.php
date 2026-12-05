@@ -202,7 +202,7 @@ final class RunwireRequestBodyStream implements BodyStream
     }
 
     #[\Override]
-    public function write(string $string): int
+    public function write(string $string): never
     {
         unset($string);
 
