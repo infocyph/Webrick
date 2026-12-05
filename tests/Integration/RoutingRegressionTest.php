@@ -14,6 +14,10 @@ use Infocyph\Webrick\Router\Matching\MatcherInterface;
 use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Psr\Log\NullLogger;
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
+ */
 function routingRegressionInvoker(): RuntimeContainerInterface
 {
     return ContainerBuilder::create('webrick.tests.routing-regression')

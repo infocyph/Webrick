@@ -38,6 +38,8 @@ if (! class_exists('UsersController', false)) {
  * @throws \InvalidArgumentException
  * @throws \LogicException
  * @throws \RuntimeException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function createTestKernel(array $extraMiddleware = []): RouterKernel
 {

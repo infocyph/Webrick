@@ -73,6 +73,10 @@ function cachedMatcherNext(Request $request, Closure $next): Response
     return $response;
 }
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
+ */
 function cachedMatcherDispatcher(string $scope): Dispatcher
 {
     return new Dispatcher(

@@ -13,6 +13,10 @@ use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Infocyph\Webrick\Support\TraceContext;
 use Psr\Log\NullLogger;
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
+ */
 function telemetryTestInvoker(): RuntimeContainerInterface
 {
     return ContainerBuilder::create('webrick.tests.telemetry')

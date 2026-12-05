@@ -15,6 +15,8 @@ use Psr\Log\NullLogger;
  * @throws \RuntimeException
  * @throws \InvalidArgumentException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function dispatchResponsePayloadForTest(mixed $payload, array $middleware = []): Response
 {
