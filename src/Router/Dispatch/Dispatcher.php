@@ -264,6 +264,17 @@ final class Dispatcher
     }
 
     /**
+     * @param array<string,mixed> $arguments
+     * @throws \InvalidArgumentException
+     */
+    private function invokeBoundHandler(callable $handler, array $arguments): mixed
+    {
+        $names = RouteArgumentBinder::integerParameters(new \ReflectionFunction(Closure::fromCallable($handler)));
+
+        return $this->invoker->invoke($handler, RouteArgumentBinder::bind($arguments, $names));
+    }
+
+    /**
      * @throws \InvalidArgumentException
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
@@ -333,17 +344,6 @@ final class Dispatcher
         }
 
         return $this->invokeBoundHandler($handler, $callArgs);
-    }
-
-    /**
-     * @param array<string,mixed> $arguments
-     * @throws \InvalidArgumentException
-     */
-    private function invokeBoundHandler(callable $handler, array $arguments): mixed
-    {
-        $names = RouteArgumentBinder::integerParameters(new \ReflectionFunction(Closure::fromCallable($handler)));
-
-        return $this->invoker->invoke($handler, RouteArgumentBinder::bind($arguments, $names));
     }
 
     private function isDirectMiddlewareCallable(mixed $mw): bool

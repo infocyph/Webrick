@@ -11,20 +11,6 @@ use ReflectionNamedType;
 /** Converts explicitly integer-typed route parameters at the handler boundary. */
 final class RouteArgumentBinder
 {
-    /** @return list<string> */
-    public static function integerParameters(ReflectionFunctionAbstract $reflection): array
-    {
-        $names = [];
-        foreach ($reflection->getParameters() as $parameter) {
-            $type = $parameter->getType();
-            if ($type instanceof ReflectionNamedType && $type->getName() === 'int') {
-                $names[] = $parameter->getName();
-            }
-        }
-
-        return $names;
-    }
-
     /**
      * @param array<string,mixed> $arguments
      * @param list<string> $integerNames
@@ -41,6 +27,20 @@ final class RouteArgumentBinder
         }
 
         return $arguments;
+    }
+
+    /** @return list<string> */
+    public static function integerParameters(ReflectionFunctionAbstract $reflection): array
+    {
+        $names = [];
+        foreach ($reflection->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            if ($type instanceof ReflectionNamedType && $type->getName() === 'int') {
+                $names[] = $parameter->getName();
+            }
+        }
+
+        return $names;
     }
 
     /** @throws InvalidArgumentException */

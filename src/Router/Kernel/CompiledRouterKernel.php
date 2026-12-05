@@ -427,6 +427,7 @@ final readonly class CompiledRouterKernel
      * @throws \Infocyph\Webrick\Router\Kernel\RuntimeResponseWriteException
      * @throws \LogicException
      * @throws \RuntimeException
+     * @throws \InvalidArgumentException
      */
     private function dispatchRoutingInput(
         RoutingInput $routing,
@@ -502,6 +503,7 @@ final readonly class CompiledRouterKernel
     /**
      * @param array<string,string> $vars
      * @throws \RuntimeException
+     * @throws \InvalidArgumentException
      */
     private function dispatchWithRequest(
         int $routeIndex,

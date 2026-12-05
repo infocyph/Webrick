@@ -114,6 +114,7 @@ final readonly class CompiledMiddlewarePipeline
      * @throws \UnexpectedValueException
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \InvalidArgumentException
      */
     private static function invokeResolvedMiddleware(
         RuntimeDescriptorInvoker $resolver,
