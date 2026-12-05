@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: Planning only — implementation pending maintainer handoff and refreshed baseline review.
+Status: Implementation started; refreshed baseline recorded; CI verification pending.
 
 ## Scope and references
 
@@ -9,13 +9,13 @@ Status: Planning only — implementation pending maintainer handoff and refreshe
 - [Baseline scheduled CI](https://github.com/infocyph/Webrick/actions/runs/46223054033)
 - [Dependency compatibility CI](https://github.com/infocyph/Webrick/actions/runs/46848886028)
 
-Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Refresh all evidence against the branch head before implementation. No release version selected. This plan is not a release certification.
+Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-patched main baseline: `6fa12c087c717e6573fce8615d1d653aae3e2cf4`; synchronized merge: `674cf108f7858fda22a34b397f55d41b65785e03`. Refresh evidence after every batch. No release version selected. This plan is not a release certification.
 
 ## Execution tracker
 
 | Batch | Scope | Status |
 | --- | --- | --- |
-| B01 | Refresh baseline, inspect incoming changes, review repository and CI evidence | Pending |
+| B01 | Refresh baseline, inspect incoming changes, review repository and CI evidence | Baseline reviewed; full source audit remains B13 |
 | B02 | Latest compatible dependencies and Runwire integration migration | Pending |
 | B03 | Extension declarations and dependency contracts | Pending |
 | B04 | PHPStan and reference integrity | Pending |
@@ -36,7 +36,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Refresh a
 | B19 | README, documentation and distribution verification | Pending |
 | B20 | Cleanup and release readiness review | Pending |
 
-Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. No implementation or release action is authorized by this initial planning commit.
+Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
 ## Engineering rule coverage
 
@@ -77,4 +77,8 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 
 ## Evidence log
 
-- Initial planning: repository inventory and representative CI reviewed; implementation, comprehensive source audit and validation remain pending.
+- Initial planning: repository inventory and representative CI reviewed.
+- B01: synced patched main with both original parents retained; compared against main, only tracker differed. Reviewed the incoming source and regression test. Full runtime memory and lifecycle qualification remains B15/B18; preserve the incoming patch and tests.
+- [Patched main CI](https://github.com/infocyph/Webrick/actions/runs/47533501548): PHP 8.5 analysis reports 4 PHPStan and 230 Psalm errors (40 printed extension diagnostics); all three prefer-lowest QA and benchmark jobs passed, all three prefer-stable QA and analysis jobs failed. These are historical counts for that revision, not a final branch result.
+- Rules: EXEC-01/03, CORE-01, FLOW-01/02, CONFIG-02, MEM/SEC/OPS lifecycle boundaries; baseline evidence recorded, broader verification pending. Current PHPForge rules blob `c1f68be02b22a4d3377b7be91f563b12e7f68955`.
+- Dependency release candidates verified: InterMix 11.3, CacheLayer 4.2, Pathwise 4.3, Runwire 4.0.1. Runwire protocol migration requires coordinated source, test, workflow and docs changes.
