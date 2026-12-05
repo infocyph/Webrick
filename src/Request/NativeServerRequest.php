@@ -10,6 +10,8 @@ use Infocyph\Webrick\Request\Core\ServerRequest;
 use Infocyph\Webrick\Request\Core\Stream;
 use Infocyph\Webrick\Request\Core\Uri;
 use Infocyph\Webrick\Request\Core\UriServerParams;
+use Infocyph\Webrick\Request\Core\UploadedFileCollection;
+use Infocyph\Webrick\Request\Core\UploadedFilesNormalizer;
 use Infocyph\Webrick\Request\Http\RequestHeaders;
 use Infocyph\Webrick\Request\Support\PayloadParseState;
 use Infocyph\Webrick\Support\HttpUtils;
@@ -64,7 +66,7 @@ class NativeServerRequest extends ServerRequest
             $body,
             $httpVersion,
             self::stringMap($_POST),
-            self::stringMap($_FILES),
+            $_FILES === [] ? [] : new UploadedFileCollection(UploadedFilesNormalizer::normaliseSapi(self::stringMap($_FILES))),
             query: $_GET === [] ? null : self::stringMap($_GET),
             cookies: self::stringMap($_COOKIE),
         );

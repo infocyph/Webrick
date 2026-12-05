@@ -8,10 +8,7 @@ use Infocyph\Webrick\Interfaces\BodyStream;
 use InvalidArgumentException;
 use RuntimeException;
 
-/**
- * Allocation-aware uploaded-file value object with caller-owned target paths.
- * @psalm-taint-specialize
- */
+/** Allocation-aware uploaded-file value object with caller-owned target paths. */
 final class UploadedFile
 {
     private readonly int $err;
@@ -97,25 +94,6 @@ final class UploadedFile
         );
     }
 
-    /**
-     * PHP's upload registry, not a filename grammar, establishes source ownership.
-     * Failed uploads have no readable source. Client names and media types remain untrusted.
-     * @psalm-taint-escape file
-     * @psalm-taint-escape ssrf
-     * @throws \InvalidArgumentException
-     */
-    private static function verifiedSapiSource(string $source, int $error): string
-    {
-        if ($error !== UPLOAD_ERR_OK) {
-            return '';
-        }
-        if (!is_uploaded_file($source)) {
-            throw new InvalidArgumentException('Upload source was not registered by PHP.');
-        }
-
-        return $source;
-    }
-
     public function getClientFilename(): ?string
     {
         return $this->clientName;
@@ -191,6 +169,25 @@ final class UploadedFile
         } finally {
             restore_error_handler();
         }
+    }
+
+    /**
+     * PHP's upload registry, not a filename grammar, establishes source ownership.
+     * Failed uploads have no readable source. Client names and media types remain untrusted.
+     * @psalm-taint-escape file
+     * @psalm-taint-escape ssrf
+     * @throws \InvalidArgumentException
+     */
+    private static function verifiedSapiSource(string $source, int $error): string
+    {
+        if ($error !== UPLOAD_ERR_OK) {
+            return '';
+        }
+        if (!is_uploaded_file($source)) {
+            throw new InvalidArgumentException('Upload source was not registered by PHP.');
+        }
+
+        return $source;
     }
 
     /**

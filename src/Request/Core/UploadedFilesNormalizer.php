@@ -29,26 +29,6 @@ final class UploadedFilesNormalizer
     }
 
     /**
-     * @param array<string,mixed> $spec
-     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
-     * @return array<string,UploadedFile|array<mixed>>
-     * @psalm-taint-specialize
-     * @throws \InvalidArgumentException
-     */
-    private static function normaliseWith(array $spec, Closure $factory): array
-    {
-        $out = [];
-        foreach ($spec as $name => $part) {
-            $normalized = self::normalisePart($part, $factory);
-            if ($normalized !== null) {
-                $out[$name] = $normalized;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * @param array<int|string,mixed> $part
      * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
      * @psalm-taint-specialize
@@ -100,6 +80,26 @@ final class UploadedFilesNormalizer
             'name' => $name,
             'type' => $type,
         ], $factory);
+    }
+
+    /**
+     * @param array<string,mixed> $spec
+     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
+     * @return array<string,UploadedFile|array<mixed>>
+     * @psalm-taint-specialize
+     * @throws \InvalidArgumentException
+     */
+    private static function normaliseWith(array $spec, Closure $factory): array
+    {
+        $out = [];
+        foreach ($spec as $name => $part) {
+            $normalized = self::normalisePart($part, $factory);
+            if ($normalized !== null) {
+                $out[$name] = $normalized;
+            }
+        }
+
+        return $out;
     }
 
     /**

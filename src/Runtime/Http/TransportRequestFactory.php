@@ -7,8 +7,8 @@ namespace Infocyph\Webrick\Runtime\Http;
 use Infocyph\Webrick\Constants\HttpMethodEnum;
 use Infocyph\Webrick\Interfaces\BodyStream;
 use Infocyph\Webrick\Request\Core\StringBody;
-use Infocyph\Webrick\Request\Core\Uri;
 use Infocyph\Webrick\Request\Core\UploadedFileCollection;
+use Infocyph\Webrick\Request\Core\Uri;
 use Infocyph\Webrick\Request\Request;
 
 /** Build a full Request only after the compiled execution plan asks for one. */
