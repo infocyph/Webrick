@@ -70,7 +70,10 @@ if grep -Eq '^[[:space:]]+push:|^[[:space:]]+pull_request:' "$aa"; then
     echo 'Diagnostic source-identical A/A must remain manual-only.' >&2
     exit 1
 fi
-grep -Fq 'baseline_ref: ${{ inputs.baseline_ref }}' "$release"
+grep -Fq "baseline_ref: \${{ github.event_name == 'push' && '8c6cf8cd669623e9fe127c3752f247a6db7e2809' || inputs.baseline_ref }}" "$release"
+grep -Fq 'branches: [qualification/webrick-runtime]' "$release"
+grep -Fq 'needs: preflight' "$release"
+grep -Fq 'No successful latest PR qualification' "$release"
 grep -Fq "ref: \${{ inputs.aa_control && github.sha || inputs.baseline_ref }}" "$runtime"
 grep -Fq 'ref: ${{ needs.performance-dependencies.outputs.baseline_sha }}' "$runtime"
 grep -Fq 'A/B certification requires distinct source revisions.' "$runtime"
