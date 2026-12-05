@@ -163,7 +163,7 @@ final readonly class RangeResponder
         $lastModified = $mtime === false ? null : $mtime;
         $length = max(0, $size);
         $headers['Accept-Ranges'] = 'bytes';
-        $headers['ETag'] ??= 'W/"' . dechex($length) . '-' . dechex($lastModified ?? 0) . '"';
+        $headers['Etag'] ??= 'W/"' . dechex($length) . '-' . dechex($lastModified ?? 0) . '"';
         if ($lastModified !== null) {
             $headers['Last-Modified'] ??= Utils::httpDate($lastModified);
         }
@@ -186,7 +186,7 @@ final readonly class RangeResponder
             return $rangeLine;
         }
 
-        $etag = $headers['ETag'] ?? null;
+        $etag = $headers['Etag'] ?? null;
         $headerLastModified = isset($headers['Last-Modified'])
             ? HttpUtils::parseHttpDate($headers['Last-Modified'])
             : null;
