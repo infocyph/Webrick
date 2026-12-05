@@ -22,8 +22,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B05 | Psalm first logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
 | B06 | Psalm next logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
 | B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers and QA PASS at 777dda7 |
-| B08 | Attribute registration and route metadata parity | Route middleware merge implemented; hosted regression verification pending |
-| B09 | Signed URL and request contract qualification | Configured service dispatch and middleware request propagation implemented; hosted regression pending |
+| B08 | Attribute registration and route metadata parity | Verified five matcher-mode attribute regressions at 0705a3f (run 47539753453); broader policy qualification B10 |
+| B09 | Signed URL and request contract qualification | Configured middleware and current request binding implemented; typed integer route argument conversion added; full regression pending |
 | B10 | Compiled routing and policy parity | Pending |
 | B11 | Browser/session/host integration and ownership classification | Pending |
 | B12 | Files, streams, response policies and admission regression qualification | Pending |
@@ -120,3 +120,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B08 fixture clarification: Response::json defaults to 200; the dynamic 400 was due to a hostless synthetic Request. Use an explicit valid URI host in all five parity cases, matching production HTTP authority. The earlier explicit 200 remains harmless; no production host validation relaxed.
 
 - B09 follow-up: hosted run 47539292415 found one Dispatcher class-complexity diagnostic and two missing PSR container exception contracts. Consolidate shared instance-resolution and the existing unbound middleware-only fallback in RuntimeDescriptorInvoker, preserving declared service failure propagation. Enable detailed test-only error rendering for the four 500 signed-policy responses; no production error disclosure. B08 host fix already pushed; remaining signed regression root cause awaits exact exception evidence.
+
+- B09 typed route boundary: run 47539753453 PHP 8.4 lowest QA passed 862 tests, including all five B08 cases; all four signed regression cases exposed the same strict InterMix invocation TypeError (integer controller receives a raw string capture). Preserve raw request route metadata, convert explicit integer handler arguments only, reject overflow/non-integer input without truncation, and compile integer parameter names into optional plan metadata so compiled requests need no new reflection. Dynamic invocation inspects handler signature. Correct propagated exception contracts; PHPStan already passed on PHP 8.5, Psalm reported eight missing throws annotations. No vendor patches or lowered assertions.

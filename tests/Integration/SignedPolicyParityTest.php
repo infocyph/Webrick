@@ -115,6 +115,8 @@ final class SignedPolicyParityTest extends TestCase
             $oldGenerator = new UrlGenerator('https://origin.example.test', ['v1.receipt' => ['/v1/receipt/{id:int}', 'api.example.test']], signedConfig: SignedUrlConfig::fromArray(array_replace($profile, ['generationKey' => $old])));
             self::assertSame(200, $dispatch($oldGenerator->signed('v1.receipt', ['id' => 42]))->getStatusCode());
             self::assertSame(200, $dispatch($url)->getStatusCode());
+            $padded = $generator->signed('v1.receipt', ['id' => '0042']);
+            self::assertSame(str_repeat('report:42;', 512), $dispatch($padded)->getStringBody());
         } finally {
             \cleanTestCache($directory);
         }

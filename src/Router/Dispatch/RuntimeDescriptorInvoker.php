@@ -33,12 +33,13 @@ final readonly class RuntimeDescriptorInvoker
             return $instance;
         }
 
+        if (!$allowUnboundFallback) {
+            return $this->runtime->make($class);
+        }
+
         try {
             return $this->runtime->make($class);
         } catch (\Throwable $error) {
-            if (!$allowUnboundFallback) {
-                throw $error;
-            }
             $constructor = new \ReflectionClass($class)->getConstructor();
             if ($constructor === null || array_all($constructor->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->isOptional())) {
                 return new $class();
@@ -54,6 +55,7 @@ final readonly class RuntimeDescriptorInvoker
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
      */
     public function resolve(array|callable|string $descriptor, array $arguments = []): mixed
     {
@@ -73,6 +75,7 @@ final readonly class RuntimeDescriptorInvoker
      * @throws \UnexpectedValueException
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \InvalidArgumentException
      */
     private function resolveArray(array $descriptor, array $arguments): mixed
     {

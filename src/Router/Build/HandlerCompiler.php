@@ -7,6 +7,7 @@ namespace Infocyph\Webrick\Router\Build;
 use Closure;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Router\Dispatch\MiddlewareAliases;
+use Infocyph\Webrick\Router\Dispatch\RouteArgumentBinder;
 use Infocyph\Webrick\Router\Dispatch\RuntimeMiddlewareDescriptor;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
 use InvalidArgumentException;
@@ -46,6 +47,10 @@ final class HandlerCompiler
                 $this->middlewareRequiresScope($middleware),
                 $routeArguments,
             ),
+            integerRouteArguments: array_values(array_intersect(
+                RouteArgumentBinder::integerParameters($reflection),
+                $routeArguments,
+            )),
         );
     }
 

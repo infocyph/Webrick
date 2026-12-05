@@ -13,6 +13,7 @@ final readonly class ExecutionPlan
     /**
      * @param list<mixed> $middleware
      * @param list<string> $routeArguments
+     * @param list<string> $integerRouteArguments
      * @throws \InvalidArgumentException
      */
     public function __construct(
@@ -23,6 +24,7 @@ final readonly class ExecutionPlan
         public array $middleware,
         public array $routeArguments,
         public int $capabilities,
+        public array $integerRouteArguments = [],
     ) {
         if ($routeId === '') {
             throw new \InvalidArgumentException('Execution-plan route ID must not be empty.');
@@ -53,6 +55,7 @@ final readonly class ExecutionPlan
         $middlewarePayload = $payload['middleware'] ?? null;
         $routeArguments = $payload['route_arguments'] ?? null;
         $capabilities = $payload['capabilities'] ?? null;
+        $integerArguments = $payload['integer_route_arguments'] ?? [];
         if (
             !is_string($routeId) || $routeId === ''
             || !is_string($kind)
@@ -60,6 +63,7 @@ final readonly class ExecutionPlan
             || !is_array($middlewarePayload)
             || !is_array($routeArguments)
             || !is_int($capabilities)
+            || !is_array($integerArguments)
         ) {
             throw new UnexpectedValueException('Malformed execution-plan payload.');
         }
@@ -78,6 +82,14 @@ final readonly class ExecutionPlan
             $arguments[] = $argument;
         }
 
+        $integers = [];
+        foreach ($integerArguments as $name) {
+            if (!is_string($name) || !in_array($name, $arguments, true)) {
+                throw new UnexpectedValueException('Invalid integer route-argument metadata.');
+            }
+            $integers[] = $name;
+        }
+
         try {
             return new self(
                 routeId: $routeId,
@@ -87,6 +99,7 @@ final readonly class ExecutionPlan
                 middleware: $middleware,
                 routeArguments: $arguments,
                 capabilities: $capabilities,
+                integerRouteArguments: $integers,
             );
         } catch (\InvalidArgumentException $exception) {
             throw new UnexpectedValueException('Invalid execution-plan invariant.', 0, $exception);
@@ -135,6 +148,6 @@ final readonly class ExecutionPlan
             'middleware' => array_map(ArtifactValueCodec::encode(...), $this->middleware),
             'route_arguments' => $this->routeArguments,
             'capabilities' => $this->capabilities,
-        ];
+        ] + ($this->integerRouteArguments === [] ? [] : ['integer_route_arguments' => $this->integerRouteArguments]);
     }
 }
