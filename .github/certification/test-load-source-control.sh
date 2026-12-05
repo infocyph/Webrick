@@ -11,8 +11,15 @@ git -C "$scratch/baseline" add composer.lock source.txt
 git -C "$scratch/baseline" -c user.name=Webrick -c user.email=cert@example.invalid commit -q -m control
 git clone -q "$scratch/baseline" "$scratch/candidate"
 
-CERT_AA_CONTROL=0 load_select_admission_modes "$scratch/baseline" "$scratch/candidate"
+CERT_BASELINE_REF=6.0.4 CERT_AA_CONTROL=0 load_select_admission_modes "$scratch/baseline" "$scratch/candidate"
 [[ "$BASELINE_ADMISSION" == native && "$CANDIDATE_ADMISSION" == middleware ]]
+[[ "$(load_reference_admission '8c6cf8cd669623e9fe127c3752f247a6db7e2809')" == middleware ]]
+if load_reference_admission unreviewed; then
+    echo 'Accepted an unreviewed reference.' >&2; exit 1
+fi
+if CERT_BASELINE_REF=8c6cf8cd669623e9fe127c3752f247a6db7e2809 CERT_AA_CONTROL=0 load_select_admission_modes "$scratch/baseline" "$scratch/candidate"; then
+    echo 'Accepted incorrect SHA for same-runtime A/B.' >&2; exit 1
+fi
 
 CERT_AA_CONTROL=1 load_select_admission_modes "$scratch/baseline" "$scratch/candidate"
 [[ "$BASELINE_ADMISSION" == middleware && "$CANDIDATE_ADMISSION" == middleware ]]

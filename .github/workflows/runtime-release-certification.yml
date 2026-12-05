@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       baseline_ref:
-        description: Reviewed reference commit SHA (or legacy 6.0.4 release tag)
+        description: Reviewed same-runtime reference SHA or legacy 6.0.4 release tag
         required: false
         default: "6.0.4"
         type: string
@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       baseline_ref:
-        description: Reviewed reference commit SHA (or legacy 6.0.4 release tag)
+        description: Reviewed same-runtime reference SHA or legacy 6.0.4 release tag
         required: false
         default: "6.0.4"
         type: string
@@ -219,10 +219,8 @@ jobs:
         env:
           BASELINE_REF: ${{ inputs.baseline_ref }}
         run: |
-          if [[ "$BASELINE_REF" != 6.0.4 && ! "$BASELINE_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            echo 'Provide the reviewed full commit SHA or legacy 6.0.4 tag.' >&2
-            exit 1
-          fi
+          source candidate/.github/certification/load-source-control.sh
+          load_reference_admission "$BASELINE_REF"
           if [[ "${BASELINE_REF,,}" == "$GITHUB_SHA" ]]; then
             echo 'Source-identical comparisons belong to the A/A control.' >&2
             exit 1
@@ -304,6 +302,7 @@ jobs:
       CERT_MODE: ${{ matrix.mode }}
       CERT_CONCURRENCY: ${{ matrix.concurrency }}
       CERT_AA_CONTROL: ${{ inputs.aa_control && '1' || '0' }}
+      CERT_BASELINE_REF: ${{ inputs.baseline_ref }}
       IC_REDIS_HOST: 127.0.0.1
       CERT_TRIALS: ${{ github.event_name == 'workflow_dispatch' && inputs.trials || (inputs.aa_control && '8' || '4') }}
       CERT_DURATION_SECONDS: ${{ github.event_name == 'workflow_dispatch' && inputs.duration_seconds || '10' }}

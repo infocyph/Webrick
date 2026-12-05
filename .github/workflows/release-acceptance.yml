@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       baseline_ref:
-        description: Reviewed reference commit SHA (or legacy 6.0.4 release tag)
+        description: Reviewed same-runtime reference SHA or legacy 6.0.4 release tag
         required: false
         default: "6.0.4"
         type: string
