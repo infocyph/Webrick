@@ -50,6 +50,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up PHP 8.6
         uses: shivammathur/setup-php@v2
@@ -66,6 +67,7 @@ jobs:
           bash -n .github/certification/load-concurrency.sh
           bash .github/certification/test-load-pairing.sh
           bash .github/certification/test-load-source-control.sh
+          bash .github/certification/test-prepare-baseline.sh
           bash .github/certification/test-analyze-load-uncertainty.sh
           python3 .github/certification/benchmark-cpu-topology.py --self-test
 

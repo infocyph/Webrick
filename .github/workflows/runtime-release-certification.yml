@@ -265,8 +265,21 @@ jobs:
           bash candidate/.github/certification/prepared-php.sh capture prepared-php "$(command -v php-fpm8.5)"
 
       - name: Install the two dependency trees once
+        env:
+          CERT_AA_CONTROL: ${{ inputs.aa_control && '1' || '0' }}
+          CERT_BASELINE_REF: ${{ inputs.baseline_ref }}
         run: |
+          set -euo pipefail
+          source candidate/.github/certification/load-source-control.sh
+          shared_lock=0
+          if [[ "$CERT_AA_CONTROL" == 1 ]] || [[ "$(load_reference_admission "$CERT_BASELINE_REF")" == middleware ]]; then
+            cmp candidate/composer.json baseline/composer.json
+            shared_lock=1
+          fi
           for checkout in candidate baseline; do
+            if [[ "$checkout" == baseline && "$shared_lock" == 1 ]]; then
+              cp candidate/composer.lock baseline/composer.lock
+            fi
             for attempt in 1 2 3; do
               if composer install --working-dir="$checkout" --no-interaction --no-progress --prefer-dist; then
                 break
@@ -277,6 +290,9 @@ jobs:
               sleep "$((attempt * 5))"
             done
           done
+          if [[ "$shared_lock" == 1 ]]; then
+            cmp candidate/composer.lock baseline/composer.lock
+          fi
           tar -czf performance-dependencies.tar.gz candidate/vendor candidate/composer.lock baseline/vendor baseline/composer.lock prepared-php
 
       - name: Publish current-run dependency trees
@@ -395,6 +411,11 @@ jobs:
               printf 'http_frontend=%s\n' "$(nginx -v 2>&1)"
             fi
           } | tee cert-results/environment.txt
+          source candidate/.github/certification/load-source-control.sh
+          if [[ "$CERT_AA_CONTROL" == 1 ]] || [[ "$(load_reference_admission "$CERT_BASELINE_REF")" == middleware ]]; then
+            cmp candidate/composer.lock baseline/composer.lock
+          fi
+          sha256sum baseline/composer.lock candidate/composer.lock | tee -a cert-results/environment.txt
           for package in infocyph/runwire infocyph/intermix; do
             baseline_version="$(composer --working-dir=baseline show --format=json "$package" | jq -er '.versions[0]')"
             candidate_version="$(composer --working-dir=candidate show --format=json "$package" | jq -er '.versions[0]')"
