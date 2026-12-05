@@ -44,9 +44,9 @@ Runtime release certification
 
 Normal PR QA runs Security & Standards, Sphinx, functional integration and
 focused candidate playground qualification. The full routing and HTTP candidate
-matrices are selectable through the qualification workflow or by advancing the
-explicit qualification/webrick-routing and qualification/webrick-http branches
-to the reviewed PR SHA. The candidate is installed through Composer from its
+matrices run by advancing the explicit qualification/webrick-routing and
+qualification/webrick-http branches to the reviewed PR SHA. The candidate
+workflow intentionally has no default-branch manual dispatch context. The candidate is installed through Composer from its
 archive, not by editing vendor files. Published-package consumer qualification
 is separate. Source-identical A/A measurement diagnostics remain separately manual.
 The PHPForge benchmark matrix is also deferred on intermediate pull requests

@@ -7,23 +7,16 @@ on:
       - 'src/**'
       - 'composer.json'
       - '.github/workflows/playground-candidate.yml'
-  # Exact candidate refs let maintainers run full matrices before this workflow
-  # reaches the default branch (workflow_dispatch requires that registration).
+  # Only isolated non-default refs or PR merge refs may execute candidate code.
+  # No default-branch dispatch context or privileged pull_request_target event.
   push:
     branches: [qualification/webrick-routing, qualification/webrick-http]
-  workflow_dispatch:
-    inputs:
-      group:
-        description: Frozen workload group (smoke, routing, or HTTP)
-        type: choice
-        options: [smoke, routing, http]
-        default: smoke
 
 permissions:
   contents: read
 
 concurrency:
-  group: playground-candidate-${{ github.event.pull_request.number || github.ref }}-${{ inputs.group || 'smoke' }}
+  group: playground-candidate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,7 +34,7 @@ jobs:
       - id: matrix
         name: Select unchanged frozen playground tuples
         env:
-          GROUP: ${{ github.ref_name == 'qualification/webrick-routing' && 'routing' || github.ref_name == 'qualification/webrick-http' && 'http' || inputs.group || 'smoke' }}
+          GROUP: ${{ github.ref_name == 'qualification/webrick-routing' && 'routing' || github.ref_name == 'qualification/webrick-http' && 'http' || 'smoke' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -90,6 +83,7 @@ jobs:
           PY
 
   qualify:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/qualification/webrick-routing' || github.ref == 'refs/heads/qualification/webrick-http'
     name: "${{ matrix.scenario }} / ${{ matrix.backend }} / ${{ matrix.host }} / ${{ matrix.matcher }}"
     needs: plan
     runs-on: ubuntu-latest
