@@ -259,7 +259,7 @@ final class Dispatcher
      */
     private function invokeBoundHandler(callable $handler, array $arguments): mixed
     {
-        if (array_any($arguments, is_string(...))) {
+        if (array_any($arguments, static fn(mixed $value): bool => is_string($value))) {
             $names = RouteArgumentBinder::integerParameters(new \ReflectionFunction(Closure::fromCallable($handler)));
             $arguments = RouteArgumentBinder::bind($arguments, $names);
         }
