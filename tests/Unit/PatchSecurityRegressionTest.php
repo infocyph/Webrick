@@ -167,7 +167,7 @@ test('multiplexed SAPI responses exclude connection-specific fields', function (
     expect($emitter->headers)->not->toHaveKey('Connection')->not->toHaveKey('Transfer-Encoding')
         ->not->toHaveKey('X-Hop')->not->toHaveKey('Te')
         ->and($emitter->headers['X-Valid'])->toBe('yes');
-})->with(['HTTP/2', 'HTTP/3']);
+})->with(['HTTP/2', 'HTTP/2.0', 'HTTP/9']);
 
 test('cookie serialization rejects invalid names after public mutation', function (): void {
     $cookie = Cookie::make('valid');
@@ -256,7 +256,7 @@ test('PSR bridge enforces the native streaming chunk contract', function (): voi
     expect(fn(): ResponseInterface => $bridge->response($source, $factory))->toThrow(UnexpectedValueException::class);
 });
 
-test('native response filtering preserves HTTP1 and strips HTTP2 and HTTP3 connection fields', function (): void {
+test('native response filtering preserves HTTP1 and strips multiplexed connection fields', function (): void {
     $response = Response::create('body', headers: ['Connection' => 'X-Hop', 'X-Hop' => 'private', 'TE' => 'trailers', 'X-Valid' => 'yes']);
 
     expect(ResponseWriterSupport::headerMap($response, false))->toHaveKey('X-Hop')->toHaveKey('Te')
