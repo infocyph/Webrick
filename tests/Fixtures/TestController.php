@@ -43,6 +43,6 @@ final class TestController
         return Response::json([
             'controller' => self::class,
             'method' => 'info',
-        ]);
+        ], 200);
     }
 }
