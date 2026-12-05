@@ -209,32 +209,10 @@ final class SignedPolicyParityTest extends TestCase
     {
         return static function (Registrar $routes): void {
             $cors = new Cors(origins: ['https://client.example.test'], methods: 'GET, HEAD, OPTIONS', headers: ['X-Client'], maxAgeSeconds: 120, allowCredentials: true);
-            $outer = static function (Request $request, Closure $next): Response {
-                $response = $next($request->withAttribute('trace', 'outer'));
-                if (!$response instanceof Response) {
-                    throw new RuntimeException('Expected outer response.');
-                }
-
-                return $response->withHeader('X-Outer', 'yes');
-            };
-            $inner = static function (Request $request, Closure $next): Response {
-                $response = $next($request->withAttribute('trace', 'outer' === $request->getAttribute('trace') ? 'outer,inner' : 'wrong'));
-                if (!$response instanceof Response) {
-                    throw new RuntimeException('Expected inner response.');
-                }
-
-                return $response->withHeader('X-Inner', 'yes');
-            };
+            $outer = self::outerPolicyMiddleware();
+            $inner = self::innerPolicyMiddleware();
             $routes->group('/v2', 'api.example.test', [VaryAccumulatorMiddleware::class, $outer], 'v2.', static function (Registrar $group) use ($cors, $inner): void {
-                $group->get('/reports/{id:int}', static function (Request $request, int $id): Response {
-                    $trace = $request->getAttribute('trace');
-                    $charset = $request->getAttribute('negotiated.charset');
-
-                    return Response::plaintext('report:' . $id, 200)
-                        ->withHeader('X-Trace', is_string($trace) ? $trace : 'missing')
-                        ->withHeader('X-Charset', is_string($charset) ? $charset : 'missing')
-                        ->withHeader('X-Capture-Parity', $request->getAttribute('route_params') === ['id' => '42'] && $request->getAttribute('route.params') === ['id' => '42'] && $request->getAttribute('params') === ['id' => '42'] ? 'yes' : 'no');
-                }, [
+                $group->get('/reports/{id:int}', self::policyReport(), [
                     'middleware' => [$inner, CorsMiddleware::class, NegotiationMiddleware::class],
                     'attributes' => ['cors' => $cors, 'produces' => new Produces(['text/plain'], ['utf-8'])],
                 ]);
@@ -246,5 +224,45 @@ final class SignedPolicyParityTest extends TestCase
             $routes->get('/public', static fn(): Response => Response::plaintext('public', 200));
             $routes->get('/integer/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
         };
+    }
+
+    /** @return Closure(Request,Closure):Response */
+    private static function outerPolicyMiddleware(): Closure
+    {
+        return static function (Request $request, Closure $next): Response {
+            $response = $next($request->withAttribute('trace', 'outer'));
+            if (!$response instanceof Response) {
+                throw new RuntimeException('Expected outer response.');
+            }
+
+            return $response->withHeader('X-Outer', 'yes');
+        };
+    }
+
+    /** @return Closure(Request,Closure):Response */
+    private static function innerPolicyMiddleware(): Closure
+    {
+        return static function (Request $request, Closure $next): Response {
+            $response = $next($request->withAttribute('trace', 'outer' === $request->getAttribute('trace') ? 'outer,inner' : 'wrong'));
+            if (!$response instanceof Response) {
+                throw new RuntimeException('Expected inner response.');
+            }
+
+            return $response->withHeader('X-Inner', 'yes');
+        };
+    }
+
+    /** @return Closure(Request,int):Response */
+    private static function policyReport(): Closure
+    {
+        return static function (Request $request, int $id): Response {
+        $trace = $request->getAttribute('trace');
+        $charset = $request->getAttribute('negotiated.charset');
+
+        return Response::plaintext('report:' . $id, 200)
+            ->withHeader('X-Trace', is_string($trace) ? $trace : 'missing')
+            ->withHeader('X-Charset', is_string($charset) ? $charset : 'missing')
+            ->withHeader('X-Capture-Parity', $request->getAttribute('route_params') === ['id' => '42'] && $request->getAttribute('route.params') === ['id' => '42'] && $request->getAttribute('params') === ['id' => '42'] ? 'yes' : 'no');
+    };
     }
 }
