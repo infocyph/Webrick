@@ -36,6 +36,8 @@ final readonly class RuntimeDescriptorInvoker
      * @param array<array-key,mixed> $descriptor
      * @param array<int|string,mixed> $arguments
      * @throws \UnexpectedValueException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
      */
     private function resolveArray(array $descriptor, array $arguments): mixed
     {
@@ -52,7 +54,12 @@ final readonly class RuntimeDescriptorInvoker
             return $this->runtime->invoke(Closure::fromCallable($descriptor), $arguments);
         }
 
-        $instance = $this->runtime->make($descriptor[0]);
+        $instance = $this->runtime->has($descriptor[0])
+            ? $this->runtime->get($descriptor[0])
+            : $this->runtime->make($descriptor[0]);
+        if (!is_object($instance)) {
+            throw new UnexpectedValueException('Runtime resolver service must be an object.');
+        }
         $callable = [$instance, $descriptor[1]];
         if (!is_callable($callable)) {
             throw new UnexpectedValueException('Runtime resolver method is not callable.');

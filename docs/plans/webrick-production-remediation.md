@@ -23,7 +23,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B06 | Psalm next logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
 | B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers and QA PASS at 777dda7 |
 | B08 | Attribute registration and route metadata parity | Route middleware merge implemented; hosted regression verification pending |
-| B09 | Signed URL and request contract qualification | Pending |
+| B09 | Signed URL and request contract qualification | Configured service dispatch and middleware request propagation implemented; hosted regression pending |
 | B10 | Compiled routing and policy parity | Pending |
 | B11 | Browser/session/host integration and ownership classification | Pending |
 | B12 | Files, streams, response policies and admission regression qualification | Pending |
@@ -114,3 +114,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B08: baseline 777dda7 green (47538236847, 47538236654). WEB-002: AttributeRouteLoader now appends each Route attribute's own middleware to method middleware without contaminating sibling repeatable declarations. Existing group/class scope composition remains unchanged. Add registration and execution coverage across dynamic fused/sharded/generated and compiled fused/sharded. Hosted tests pending; further policy and authorization qualification remains B10.
 
 - B08 follow-up: first hosted regression run 47538856400 revealed fixture response default status 400 and production registry freeze leaking from Pest dataset into other tests. Give success fixture explicit 200 and use existing PHPUnit static-backup pattern for each mode; preserve actual header/status assertions. No production change in this follow-up.
+
+- B09: historical WEB-001 workload uses a configured InterMix factory for VerifySignedUrlMiddleware; InterMix 11.3 RuntimeContainerInterface::make explicitly constructs fresh instances rather than resolving declared service lifetimes. Class-method dispatch now honors declared services via has/get before make, without hiding registered-service failures. Middleware receives its current request/next as positional contract arguments, independent of parameter names. Add synthetic signed/domain/negotiation fixture with independent HMAC, rotation, expiry, rejection and recovery across dynamic and compiled fused/sharded modes. Historic workload result was generic; no full upstream closure until regression and playground qualification.

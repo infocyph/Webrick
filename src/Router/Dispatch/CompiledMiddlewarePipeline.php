@@ -104,7 +104,7 @@ final readonly class CompiledMiddlewarePipeline
         return [
             static fn(Request $request, Closure $next): mixed => $resolver->resolve(
                 $descriptor,
-                ['request' => $request, 'next' => $next],
+                [$request, $next],
             ),
             true,
         ];
@@ -128,7 +128,7 @@ final readonly class CompiledMiddlewarePipeline
         if (is_callable($resolved) || is_string($resolved) || is_array($resolved)) {
             return $resolver->resolve(
                 $resolved,
-                ['request' => $request, 'next' => $next],
+                [$request, $next],
             );
         }
 

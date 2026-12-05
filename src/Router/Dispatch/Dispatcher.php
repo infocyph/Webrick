@@ -270,6 +270,15 @@ final class Dispatcher
      */
     private function instantiateClassViaInterMix(string $class): object
     {
+        if ($this->invoker->has($class)) {
+            $instance = $this->invoker->get($class);
+            if (!is_object($instance)) {
+                throw new InvalidArgumentException("Middleware service '{$class}' must be an object.");
+            }
+
+            return $instance;
+        }
+
         try {
             return $this->invoker->make($class);
         } catch (\Throwable $e) {
@@ -307,7 +316,8 @@ final class Dispatcher
      */
     private function invokeInstanceMethod(string $class, string $method, array $callArgs): mixed
     {
-        $callable = [$this->invoker->make($class), $method];
+        $instance = $this->invoker->has($class) ? $this->invoker->get($class) : $this->invoker->make($class);
+        $callable = [$instance, $method];
         if (!is_callable($callable)) {
             throw new InvalidArgumentException("Route handler {$class}::{$method} is not callable.");
         }
