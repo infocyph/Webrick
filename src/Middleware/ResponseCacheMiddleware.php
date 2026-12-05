@@ -137,15 +137,7 @@ final readonly class ResponseCacheMiddleware
 
     private function canonicalHeaderToken(string $token): string
     {
-        $token = trim($token);
-        if ($token === '') {
-            return '';
-        }
-
-        return implode('-', array_map(
-            static fn(string $part): string => $part === '' ? '' : ucfirst(strtolower($part)),
-            explode('-', $token),
-        ));
+        return ucwords(strtolower(trim($token)), '-');
     }
 
     /**
@@ -159,10 +151,9 @@ final readonly class ResponseCacheMiddleware
             return true;
         }
 
-        $keyed = $varyPairs;
         foreach (explode(',', $vary) as $token) {
             $name = $this->canonicalHeaderToken($token);
-            if ($name === '' || $name === '*' || $name === 'Authorization' || $name === 'Cookie' || !isset($keyed[$name])) {
+            if ($name === '' || $name === '*' || $name === 'Authorization' || $name === 'Cookie' || !isset($varyPairs[$name])) {
                 return false;
             }
         }

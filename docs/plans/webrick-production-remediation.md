@@ -27,10 +27,10 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B10 | Compiled routing and policy parity | Verified all four policy modes and full hosted QA at 2a3d951 |
 | B11 | Browser/session/host integration and ownership classification | Webrick request/token boundaries verified at 2a3d951; downstream session persistence and full host retest pending |
 | B12 | Files, streams, response policies and admission regression qualification | B12c/d range and representation QA verified at 8c6cf8c; downstream workload qualification B17/B18 |
-| B13 | Full 13-section engineering review and structural improvements | B13a verified; B13b header token allocation simplification submitted; broader inventory audit remains open |
-| B14 | Matcher, request and dispatcher hot-path optimization | B14a no-string dynamic binding fast path submitted; measured qualification B18 |
-| B15 | Memory, caching, concurrency and lifecycle | B15a native file cursor optimization submitted; soak/cache qualification open |
-| B16 | Workflow modernization and certification maintenance | B16a explicit reference, pinned shards, trigger modernization submitted; CI pending |
+| B13 | Full 13-section engineering review and structural improvements | B13a/b verified; B13c cache token normalization and review reconciliation; broader inventory audit remains open |
+| B14 | Matcher, request and dispatcher hot-path optimization | B14a/b verified at f333a26; measured qualification B18 |
+| B15 | Memory, caching, concurrency and lifecycle | B15a verified at f333a26; soak/cache qualification open |
+| B16 | Workflow modernization and certification maintenance | B16a verified at f333a26 (ordinary CI and harness tests); full release certification B18 |
 | B17 | Playground routing tuples and HTTP integration | Pending |
 | B18 | Runtime and performance release certification | Pending |
 | B19 | README, documentation and distribution verification | Pending |
@@ -45,7 +45,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | Family | Review boundary | Status |
 | --- | --- | --- |
 | CORE | Scope, contracts and decision discipline | Pending |
-| FLOW | Quality gates and reproducible evidence | B12d analysis/QA verified; nine review threads require reconciliation; performance gates pending |
+| FLOW | Quality gates and reproducible evidence | Cumulative analysis/QA verified at f333a26; all nine historical analyzer review threads reconciled; performance gates pending |
 | PERF | Sustained throughput, p99 and memory | Pending |
 | COMPAT | Supported PHP, protocol and public API compatibility | Pending |
 | TYPE | Validation, types and exception contracts | Pending |
@@ -154,3 +154,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B16a FLOW, CONFIG, OPS, PERF: replace obsolete release-branch triggers with explicit release/benchmark dispatch; ordinary PR analysis and QA remain mandatory, Runwire functional integration now covers all src/tests/certification changes, stable workflow filename retained for integrations. Allow a reviewed full reference SHA or legacy 6.0.4 tag, reject candidate-identical A/B, resolve reference once and pin all load shards to its SHA. Keep dependency-version mismatch checks, source-hash guard, A/A isolation, budgets and paired trials unchanged. Adapt source-control self-test to verify these invariants, retain old 6.0.4 default for historical comparison. PHP 8.5 and ubuntu-24.04 remain controlled certification environment; ordinary CI covers PHP 8.4/8.5/8.6 on ubuntu-latest. B18 must review/pin comparable reference and source hashes before certification; selecting a SHA does not bypass prepare-baseline.sh. Cumulative hosted QA/analysis/integration and strict documentation/harness verification pending. B13–B16 have implementation sub-batches, not blanket rule-family closure.
 
 - B14b cumulative source review: array_any supplies both value and key; direct first-class is_string callable accepts one argument. Use explicit one-parameter user-defined predicate, retaining the no-reflection path and typed capture regression. B13b/B14a individual runs were superseded (47545162866/47545208598); B15a Runwire 47545254802 passed. Cumulative final revision must pass all normal gates; no standalone green claim for superseded runs.
+
+- Cumulative verification: 47545471732 and 47545471487 succeeded at f333a26: all six QA, three PHPStan/Psalm analysis, three Runwire lifecycle, clean installation, strict Sphinx/archive and matrix preparation. Benchmark/release/report publication skipped under ordinary PR policy. B13b, B14a/b, B15a and B16a changes covered by this exact head. All nine historical inline analyzer threads reviewed against current source and uncached Psalm/PHPStan exit-zero logs on PHP 8.4/8.5/8.6, individually replied and resolved; no code-scanning alert dismissal or suppression. B13c STRUCT-01/02, MEM-01/02: simplify matching Cache middleware header capitalization using native ucwords/strtolower as in B13b, and remove redundant local alias. Existing response cache Vary/credential/privacy tests retained. The middleware pipeline process memo is bounded to 128 function/static-method string descriptors; object callables bypass it and no bound request instance is retained by that memo. Preserve it pending measurement rather than remove a justified bounded cache. ShardedMatcher negative cache is bounded to 1024; request-local Vary remains nonstatic. Broader rule review not closed. Hosted B13c verification pending.
