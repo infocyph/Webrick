@@ -24,7 +24,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers and QA PASS at 777dda7 |
 | B08 | Attribute registration and route metadata parity | Verified five matcher-mode attribute regressions at 0705a3f (run 47539753453); broader policy qualification B10 |
 | B09 | Signed URL and request contract qualification | Configured middleware and current request binding implemented; typed integer route argument conversion added; full regression pending |
-| B10 | Compiled routing and policy parity | Pending |
+| B10 | Compiled routing and policy parity | Nonempty route capture aliases aligned; four-mode CORS, negotiation, method/domain and middleware parity regressions added; hosted verification pending |
 | B11 | Browser/session/host integration and ownership classification | Pending |
 | B12 | Files, streams, response policies and admission regression qualification | Pending |
 | B13 | Full 13-section engineering review and structural improvements | Pending |
@@ -124,3 +124,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B09 typed route boundary: run 47539753453 PHP 8.4 lowest QA passed 862 tests, including all five B08 cases; all four signed regression cases exposed the same strict InterMix invocation TypeError (integer controller receives a raw string capture). Preserve raw request route metadata, convert explicit integer handler arguments only, reject overflow/non-integer input without truncation, and compile integer parameter names into optional plan metadata so compiled requests need no new reflection. Dynamic invocation inspects handler signature. Correct propagated exception contracts; PHPStan already passed on PHP 8.5, Psalm reported eight missing throws annotations. No vendor patches or lowered assertions.
 
 - B09 verification: 47540362300 PHP 8.4 lowest QA Pest PASS (including the four signed-policy regressions and padded integer cases); only Pint method ordering failed QA. PHP 8.6 PHPStan PASS, Psalm flagged two propagated InvalidArgumentException contracts. Correct ordering and annotations without weakening checks. Fresh full matrix required.
+
+- B10: upstream compiled-policy workload mirrored with synthetic domains and explicit OPTIONS route; cover CORS allow/deny and preflight, exact Vary token set, rejected media and charset, middleware ordering and isolation, raw capture aliases, HEAD, 404/405 and direct integer argument binding. Align compiled nonempty route metadata aliases with dynamic dispatch; do not hydrate metadata for bare static routes. Full four-mode matrix and upstream playground remain required.

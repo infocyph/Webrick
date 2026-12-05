@@ -8,12 +8,15 @@ use Closure;
 use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\InterMix\DI\Support\FactoryDefinition;
 use Infocyph\Webrick\Middleware\CompressionMiddleware;
+use Infocyph\Webrick\Middleware\CorsMiddleware;
 use Infocyph\Webrick\Middleware\NegotiationMiddleware;
 use Infocyph\Webrick\Middleware\VerifySignedUrlMiddleware;
+use Infocyph\Webrick\Middleware\VaryAccumulatorMiddleware;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Build\RouteCompiler;
 use Infocyph\Webrick\Router\Build\RouterArtifactCompiler;
+use Infocyph\Webrick\Router\Definition\Attribute\Cors;
 use Infocyph\Webrick\Router\Definition\Attribute\Produces;
 use Infocyph\Webrick\Router\Definition\Registrar;
 use Infocyph\Webrick\Router\Kernel\CompiledRouterKernel;
@@ -117,6 +120,100 @@ final class SignedPolicyParityTest extends TestCase
             self::assertSame(200, $dispatch($url)->getStatusCode());
             $padded = $generator->signed('v1.receipt', ['id' => '0042']);
             self::assertSame(str_repeat('report:42;', 512), $dispatch($padded)->getStringBody());
+        } finally {
+            \cleanTestCache($directory);
+        }
+    }
+
+    /**
+     * @param Closure():MatcherInterface $matcherFactory
+     * @throws \Throwable
+     */
+    #[DataProvider('modes')]
+    public function testRoutePolicyAndControlParity(string $mode, Closure $matcherFactory): void
+    {
+        $register = static function (Registrar $routes): void {
+            $cors = new Cors(origins: ['https://client.example.test'], methods: 'GET, HEAD, OPTIONS', headers: ['X-Client'], maxAgeSeconds: 120, allowCredentials: true);
+            $outer = static fn(Request $request, Closure $next): Response => $next($request->withAttribute('trace', 'outer'))->withHeader('X-Outer', 'yes');
+            $inner = static fn(Request $request, Closure $next): Response => $next($request->withAttribute('trace', 'outer' === $request->getAttribute('trace') ? 'outer,inner' : 'wrong'))->withHeader('X-Inner', 'yes');
+            $routes->group('/v2', 'api.example.test', [VaryAccumulatorMiddleware::class, $outer], 'v2.', static function (Registrar $group) use ($cors, $inner): void {
+                $group->get('/reports/{id:int}', static function (Request $request, int $id): Response {
+                    $trace = $request->getAttribute('trace');
+                    $charset = $request->getAttribute('negotiated.charset');
+
+                    return Response::plaintext('report:' . $id, 200)
+                        ->withHeader('X-Trace', is_string($trace) ? $trace : 'missing')
+                        ->withHeader('X-Charset', is_string($charset) ? $charset : 'missing')
+                        ->withHeader('X-Capture-Parity', $request->getAttribute('route_params') === ['id' => '42'] && $request->getAttribute('route.params') === ['id' => '42'] && $request->getAttribute('params') === ['id' => '42'] ? 'yes' : 'no');
+                }, [
+                    'middleware' => [$inner, CorsMiddleware::class, NegotiationMiddleware::class],
+                    'attributes' => ['cors' => $cors, 'produces' => new Produces(['text/plain'], ['utf-8'])],
+                ]);
+                $group->options('/reports/{id:int}', static fn(): Response => Response::plaintext('unexpected options handler', 500), [
+                    'middleware' => [CorsMiddleware::class],
+                    'attributes' => ['cors' => $cors],
+                ]);
+            });
+            $routes->get('/public', static fn(): Response => Response::plaintext('public', 200));
+            $routes->get('/integer/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
+        };
+        $builder = ContainerBuilder::create('webrick.route-policy.' . bin2hex(random_bytes(6)))->input(Request::class);
+        $directory = sys_get_temp_dir() . '/webrick-route-policy-' . bin2hex(random_bytes(6));
+        if (!mkdir($directory, 0700)) {
+            throw new RuntimeException('Unable to create route policy fixture.');
+        }
+
+        try {
+            $errors = new ErrorHandler(debug: true);
+            if ($mode === 'compiled') {
+                $built = new RouteCompiler()->compile($register, 'test', 'route-policy-parity', preGlobalTags: [], postGlobalTags: []);
+                $builder->compile($directory . '/intermix.php');
+                $path = $directory . '/router.php';
+                new RouterArtifactCompiler()->compile($built, $path);
+                $kernel = CompiledRouterKernel::fromCompiledArtifact(new NullLogger(), $matcherFactory(), $builder->production($directory . '/intermix.php'), $path, 'test', 'route-policy-parity', errorHandler: $errors);
+            } else {
+                $kernel = RouterKernel::bootWithRegistrar(log: new NullLogger(), matcher: $matcherFactory(), register: $register, invoker: $builder->build(), errorHandler: $errors);
+            }
+
+            $target = 'https://api.example.test/v2/reports/42';
+            $send = static fn(string $method, string $uri, array $headers = []): Response => $kernel->handle(Request::fake(method: $method, uri: $uri, headers: $headers));
+            $headers = ['Origin' => 'https://client.example.test', 'Accept' => 'text/plain', 'Accept-Charset' => 'utf-8'];
+            $response = $send('GET', $target, $headers);
+            self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+            self::assertSame('report:42', $response->getStringBody());
+            self::assertSame('outer,inner', $response->getHeaderLine('X-Trace'));
+            self::assertSame('yes', $response->getHeaderLine('X-Outer'));
+            self::assertSame('yes', $response->getHeaderLine('X-Inner'));
+            self::assertSame('utf-8', $response->getHeaderLine('X-Charset'));
+            self::assertSame('yes', $response->getHeaderLine('X-Capture-Parity'));
+            self::assertSame('https://client.example.test', $response->getHeaderLine('Access-Control-Allow-Origin'));
+            self::assertSame('true', $response->getHeaderLine('Access-Control-Allow-Credentials'));
+            $vary = array_map(static fn(string $token): string => strtolower(trim($token)), explode(',', $response->getHeaderLine('Vary')));
+            sort($vary);
+            self::assertSame(['accept', 'accept-charset', 'accept-language', 'origin'], $vary);
+            $foreign = $send('GET', $target, array_replace($headers, ['Origin' => 'https://foreign.example.test']));
+            self::assertSame('', $foreign->getHeaderLine('Access-Control-Allow-Origin'));
+            self::assertStringContainsString('origin', strtolower($foreign->getHeaderLine('Vary')));
+            self::assertSame(406, $send('GET', $target, array_replace($headers, ['Accept' => 'image/png']))->getStatusCode());
+            self::assertSame(406, $send('GET', $target, array_replace($headers, ['Accept-Charset' => 'utf-8;q=0']))->getStatusCode());
+            $preflight = $headers + ['Access-Control-Request-Method' => 'GET', 'Access-Control-Request-Headers' => 'X-Client'];
+            $options = $send('OPTIONS', $target, $preflight);
+            self::assertSame(204, $options->getStatusCode(), (string) $options->getBody());
+            self::assertSame('120', $options->getHeaderLine('Access-Control-Max-Age'));
+            self::assertSame(403, $send('OPTIONS', $target, array_replace($preflight, ['Access-Control-Request-Method' => 'DELETE']))->getStatusCode());
+            self::assertSame(403, $send('OPTIONS', $target, array_replace($preflight, ['Access-Control-Request-Headers' => 'X-Denied']))->getStatusCode());
+            self::assertSame(404, $send('GET', 'https://wrong.example.test/v2/reports/42')->getStatusCode());
+            self::assertSame(404, $send('GET', 'https://api.example.test/v2/reports/no')->getStatusCode());
+            self::assertSame(405, $send('POST', $target)->getStatusCode());
+            $head = $send('HEAD', $target, $headers);
+            self::assertSame(200, $head->getStatusCode());
+            self::assertSame('', (string) $head->getBody());
+            $public = $send('GET', 'https://api.example.test/public', $headers);
+            self::assertSame('public', $public->getStringBody());
+            self::assertSame('', $public->getHeaderLine('X-Outer'));
+            self::assertSame('', $public->getHeaderLine('Access-Control-Allow-Origin'));
+            self::assertSame('42', $send('GET', 'https://api.example.test/integer/0042')->getStringBody());
+            self::assertSame('report:42', $send('GET', $target, $headers)->getStringBody());
         } finally {
             \cleanTestCache($directory);
         }

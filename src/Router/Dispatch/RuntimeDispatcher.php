@@ -52,6 +52,8 @@ final class RuntimeDispatcher
             : [];
         if ($vars !== []) {
             $attributes['route_params'] = $vars;
+            $attributes['route.params'] = $vars;
+            $attributes['params'] = $vars;
         }
         if ($attributes !== []) {
             $request = $request->withAttributes($attributes);
