@@ -68,6 +68,7 @@ abstract class AbstractMatcher
     /**
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     protected function exportValue(mixed $value, int $depth): string
     {
