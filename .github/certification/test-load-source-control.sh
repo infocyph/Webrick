@@ -46,7 +46,7 @@ fi
 echo 'A/A control identity and fail-closed contract verified.'
 
 # Keep optional source-identical diagnostic A/A separate from feature PR
-# release certification. Release A/B must compare against a fixed tag.
+# release certification. Release A/B must use a reviewed reference and pin its resolved SHA.
 workflow_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../workflows" && pwd)"
 release="$workflow_root/release-acceptance.yml"
 runtime="$workflow_root/runtime-release-certification.yml"
@@ -63,8 +63,9 @@ if grep -Eq '^[[:space:]]+push:|^[[:space:]]+pull_request:' "$aa"; then
     echo 'Diagnostic source-identical A/A must remain manual-only.' >&2
     exit 1
 fi
-if [[ "$(grep -Fc "ref: \${{ inputs.aa_control && github.sha || '6.0.4' }}" "$runtime")" -ne 2 ]]; then
-    echo 'Both A/B baseline checkouts must pin the immutable 6.0.4 tag.' >&2
-    exit 1
-fi
-echo 'PR release compares 6.0.4 vs candidate; A/A is manual and non-blocking.'
+grep -Fq 'baseline_ref: ${{ inputs.baseline_ref }}' "$release"
+grep -Fq "ref: \${{ inputs.aa_control && github.sha || inputs.baseline_ref }}" "$runtime"
+grep -Fq 'ref: ${{ needs.performance-dependencies.outputs.baseline_sha }}' "$runtime"
+grep -Fq 'A/B certification requires distinct source revisions.' "$runtime"
+grep -Fq 'Benchmark runtime version mismatch' "$runtime"
+echo 'Release A/B uses a reviewed reference and pins the prepared SHA; A/A is manual and non-blocking.'

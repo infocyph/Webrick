@@ -30,7 +30,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B13 | Full 13-section engineering review and structural improvements | B13a verified; B13b header token allocation simplification submitted; broader inventory audit remains open |
 | B14 | Matcher, request and dispatcher hot-path optimization | B14a no-string dynamic binding fast path submitted; measured qualification B18 |
 | B15 | Memory, caching, concurrency and lifecycle | B15a native file cursor optimization submitted; soak/cache qualification open |
-| B16 | Workflow modernization and certification maintenance | Pending |
+| B16 | Workflow modernization and certification maintenance | B16a explicit reference, pinned shards, trigger modernization submitted; CI pending |
 | B17 | Playground routing tuples and HTTP integration | Pending |
 | B18 | Runtime and performance release certification | Pending |
 | B19 | README, documentation and distribution verification | Pending |
@@ -55,8 +55,8 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | SEC | Trust boundaries and security contracts | Pending |
 | DATA | Cache, external services and concurrency | Pending |
 | OBS | Request-local telemetry and diagnostics | Pending |
-| CONFIG | Dependencies, artifacts and configuration | Pending |
-| OPS | Runtime lifecycle and deployment | Pending |
+| CONFIG | Dependencies, artifacts and configuration | B16a exact reference selection and shard pinning submitted; comparable baseline review B18 |
+| OPS | Runtime lifecycle and deployment | Runwire lifecycle verified at ad5efb1; B16a broadened PR integration triggers; soak remains B18 |
 
 ## Working policy
 
@@ -150,3 +150,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B14a REQUEST-01/02, STRUCT-02, TYPE, PERF: the dynamic dispatcher reflected every callable even when all arguments were already typed or only the Request object was present. Since RouteArgumentBinder converts strings only, skip reflection and binding when no string arguments exist. Keep conversion for string captures, DI invocation and middleware behavior; no shared reflection cache or retained request objects. Add alternating static/integer/static regression. B13b hosted verification may be superseded by this batch; final cumulative CI must pass. No throughput gain claimed until B18.
 
 - B15a MEM, REQUEST, OPS: FileBody owns its Stream exclusively until detach; opening establishes the native offset, explicit seek synchronizes it, and successful reads advance both cursors. Remove repeated seek from sequential reads and update logical cursor only after successful explicit seek. Preserve lazy opening, range bounds, close/reopen and detach behavior. Regression covers chunks, string conversion, cursor restore, end bounds, rewind and close/reopen. No claims of reduced RSS or improved RPM until B18. Broader cache and lifecycle review remains open. Cumulative hosted verification pending.
+
+- B16a FLOW, CONFIG, OPS, PERF: replace obsolete release-branch triggers with explicit release/benchmark dispatch; ordinary PR analysis and QA remain mandatory, Runwire functional integration now covers all src/tests/certification changes, stable workflow filename retained for integrations. Allow a reviewed full reference SHA or legacy 6.0.4 tag, reject candidate-identical A/B, resolve reference once and pin all load shards to its SHA. Keep dependency-version mismatch checks, source-hash guard, A/A isolation, budgets and paired trials unchanged. Adapt source-control self-test to verify these invariants, retain old 6.0.4 default for historical comparison. PHP 8.5 and ubuntu-24.04 remain controlled certification environment; ordinary CI covers PHP 8.4/8.5/8.6 on ubuntu-latest. B18 must review/pin comparable reference and source hashes before certification; selecting a SHA does not bypass prepare-baseline.sh. Cumulative hosted QA/analysis/integration and strict documentation/harness verification pending. B13–B16 have implementation sub-batches, not blanket rule-family closure.

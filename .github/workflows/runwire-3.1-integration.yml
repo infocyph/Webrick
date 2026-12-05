@@ -5,11 +5,12 @@ on:
     branches: [main, master, develop, development]
     paths:
       - composer.json
-      - "src/Runtime/Http/**"
-      - "tests/Unit/Runwire*"
-      - "tests/Integration/Runwire*"
+      - "src/**"
+      - "tests/**"
       - ".github/workflows/runwire-3.1-integration.yml"
       - ".github/workflows/release-acceptance.yml"
+      - ".github/workflows/runtime-release-certification.yml"
+      - ".github/certification/**"
 permissions:
   contents: read
 concurrency:

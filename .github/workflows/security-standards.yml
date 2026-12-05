@@ -19,9 +19,9 @@ jobs:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     uses: infocyph/phpforge/.github/workflows/security-standards.yml@main
     with:
-      # Keep fast QA on ordinary PRs. The named 6.1 release-candidate PR
-      # requires the full PHPForge benchmark matrix at its exact head SHA.
-      run_benchmark: ${{ github.event_name != 'pull_request' || github.head_ref == 'feature/risk-admission' }}
+      # Keep fast QA on PRs. Dispatch this workflow on the candidate for
+      # the PHPForge benchmark matrix before release acceptance.
+      run_benchmark: ${{ github.event_name != 'pull_request' }}
       integration_services: '["redis"]'
       service_topologies: '{"redis":"standalone"}'
       php_extensions: intl,brotli,zstd
