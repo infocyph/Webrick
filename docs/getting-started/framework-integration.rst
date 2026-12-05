@@ -100,7 +100,7 @@ Build Webrick and InterMix as one release set with ``ReleaseCompiler``. At worke
 
 ``ReleaseManifestLoader`` prefers the OPcache-friendly PHP runtime manifest emitted beside the JSON manifest and falls back to JSON when necessary. Webrick 6 uses ``intermix.digest`` and ``webrick.fingerprint`` as the trusted prevalidated runtime inputs; the old SHA-256 field names are not supported.
 
-InterMix 11.2 compiles the declared ``Request`` input natively. A graph without
+InterMix 11.3 compiles the declared ``Request`` input natively. A graph without
 runtime factories or unsupported hooks can load through
 ``ContainerBuilder::loadProductionArtifact($path, $expectedGraphIdentity)``
 without reconstructing the builder. Obtain the expected graph identity from
@@ -198,7 +198,7 @@ Persistent runtimes
 
 Swoole/OpenSwoole, RoadRunner and Workerman can continue to use Webrick's direct classes under ``Runtime\Http``. The direct runtime adapter is chosen once at worker bootstrap and owns native request/response handles and transport capabilities.
 
-Runwire 3.0 or later is an optional alternative host runtime. When the host selects Runwire, compose ``RunwireRuntimeApplicationFactory`` -> ``RunwireRuntimeApplication`` -> ``RuntimeServer`` -> ``RunwireRuntimeAdapter`` around the same compiled Webrick kernel. Runwire owns runtime selection/lifecycle/cancellation/deadlines/drain/metrics; Webrick owns routing, response semantics and exactly-once writer completion. See `Runwire Runtime <../deployments/runwire.rst>`__.
+Runwire 4.0.1 or later is an optional alternative host runtime. When the host selects Runwire, compose ``RunwireRuntimeApplicationFactory`` -> ``RunwireRuntimeApplication`` -> ``RuntimeServer`` -> ``RunwireRuntimeAdapter`` around the same compiled Webrick kernel. Runwire owns runtime selection/lifecycle/cancellation/deadlines/drain/metrics; Webrick owns routing, response semantics and exactly-once writer completion. See `Runwire Runtime <../deployments/runwire.rst>`__.
 
 Webrick opens an InterMix request scope only when the compiled execution plan needs one. Native request/response state remains request-local and must never be kept in singleton middleware or static current-request/current-response fields.
 

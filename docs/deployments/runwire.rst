@@ -1,9 +1,9 @@
 Runwire Runtime
 ===============
 
-Webrick 6.1 can run behind Runwire 3.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain first-class paths.
+Webrick can run behind Runwire 4.0.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain first-class paths.
 
-Use Runwire 3.1 or later for the corrected HTTP/1, HTTP/2 and HTTP/3 graceful-drain admission boundaries, expected broken-pipe stream-write handling, and bounded worker-fatal diagnostics. Runwire owns worker replacement and drain deadlines; Webrick uses the host's normal application lifecycle.
+Use Runwire 4.0.1 or later for HTTP/1.1 and HTTP/2 graceful-drain admission boundaries, expected broken-pipe stream-write handling, and bounded worker-fatal diagnostics. Runwire owns worker replacement and drain deadlines; Webrick uses the host's normal application lifecycle.
 
 Choose the Runwire bridge when the application wants Runwire to own runtime selection, worker/process lifecycle, request cancellation/deadlines, drain/shutdown behavior and runtime metrics while Webrick remains the HTTP routing/application kernel.
 
@@ -31,10 +31,10 @@ Responsibilities stay with one owner:
 
 Do not add a second lifecycle engine, a second request-scope store or a second response completion path around this bridge.
 
-Runwire 3.1 also tightens authorization for *outbound* PSR HTTP bridge requests.
+Runwire also enforces explicit authorization for *outbound* PSR HTTP bridge requests.
 Webrick's native inbound router and runtime adapter do not invoke that
 outbound bridge. A host using it independently must configure explicit
-trusted destination authorization under Runwire's 3.1 contract; do not
+trusted destination authorization under Runwire's contract; do not
 assume that upgrading the inbound Webrick bridge grants outbound access.
 
 InterMix 11 borrowed request scope
@@ -118,7 +118,7 @@ Response completion
 
 This prevents duplicate ``end()`` calls and keeps lazy/streamed Webrick response production inside the owning request scope until body production finishes.
 
-Runwire 3 terminal observers remain authoritative for lifecycle completion:
+Runwire terminal observers remain authoritative for lifecycle completion:
 writer ``onTerminal()`` observers fire exactly once, including late
 registration after the response has already ended. ``RunwireRuntimeApplication``
 also forwards Runwire's ``healthy()`` and ``healthFailure()`` state so host
@@ -138,7 +138,7 @@ Ordinary routing and request creation still do not consume the body. APIs that e
 
 ``application/x-www-form-urlencoded`` payloads are parsed lazily by Webrick's request layer when the selected runtime did not already provide parsed form data. If form ``_method`` routing is explicitly enabled, the Runwire adapter consumes that URL-encoded form only because routing itself requires it, then replays the same bytes/parsed values into the eventual Webrick ``Request`` so the body is not lost. The adapter bounds this otherwise pre-middleware parse to 8 MiB by default; configure ``RunwireRuntimeAdapter(maxRoutingFormBytes: ...)`` with a positive ceiling matched to the host's request admission limits. An oversized routing form is rejected with HTTP 413 before route matching, with no partial form passed to the handler. This limit does not replace Runwire's transport-level body-size, cancellation or deadline policy.
 
-Native Runwire ``multipart/form-data`` has a narrower Webrick 6 boundary. Runwire 3 exposes the multipart payload as a bounded request stream; Webrick does **not** add a second multipart decoder, temporary-file manager or upload-storage policy in this runtime adapter. The raw multipart body remains available to the consuming framework/application decoder. Direct adapters such as SAPI, Swoole/OpenSwoole, Workerman or RoadRunner may continue to pass host-parsed uploaded-file structures when their native request API already provides them. A future Webrick-native multipart subsystem, if desired, should be designed and security-reviewed independently rather than hidden inside the Runwire transport adapter.
+Native Runwire ``multipart/form-data`` has a narrower Webrick 6 boundary. Runwire exposes the multipart payload as a bounded request stream; Webrick does **not** add a second multipart decoder, temporary-file manager or upload-storage policy in this runtime adapter. The raw multipart body remains available to the consuming framework/application decoder. Direct adapters such as SAPI, Swoole/OpenSwoole, Workerman or RoadRunner may continue to pass host-parsed uploaded-file structures when their native request API already provides them. A future Webrick-native multipart subsystem, if desired, should be designed and security-reviewed independently rather than hidden inside the Runwire transport adapter.
 
 Streaming, backpressure and cancellation
 ----------------------------------------
@@ -161,7 +161,7 @@ The Webrick 6 acceptance suite verifies the Runwire application factory against:
 - RoadRunner host driver;
 - Swoole host driver.
 
-HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 and HTTP/3 acceptance verifies request/stream isolation at the Runwire application boundary. Native QUIC remains a Runwire/runtime capability; Webrick does not require a QUIC extension and does not implement a QUIC stack.
+HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 acceptance verifies request/stream isolation at the Runwire application boundary. Runwire 4 no longer provides native HTTP/3 or QUIC; Webrick does not implement a QUIC stack. Deployments requiring HTTP/3 can terminate it at a compatible edge and forward supported HTTP traffic to the application.
 
 Direct Webrick runtimes remain valid
 ------------------------------------

@@ -30,7 +30,7 @@ runtime from an environment string.
 - Lazy request promotion and capability-driven compiled dispatch.
 - Native string and file response bodies; stream objects only at interop boundaries.
 - SAPI/CLI emitters plus dedicated Swoole/OpenSwoole, RoadRunner and Workerman runtime adapters.
-- Optional Runwire 3.0+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
+- Optional Runwire 4.0.1+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
 - Request-local state and explicit InterMix scopes for persistent workers.
 - Signed/temporary URLs, range requests, conditional responses and cache policy handling.
 - Negotiation, compression, response cache, throttling, telemetry, request limits,
@@ -43,7 +43,7 @@ runtime from an environment string.
 
 - PHP 8.4+
 - Composer 2.x
-- InterMix `^11.2.1`
+- InterMix `^11.3`
 
 Install:
 
@@ -54,7 +54,7 @@ composer require infocyph/webrick
 CacheLayer remains optional:
 
 ```bash
-composer require infocyph/cachelayer:^4.0.2
+composer require infocyph/cachelayer:^4.2
 ```
 
 Use it only when an application chooses a CacheLayer-backed PSR-6 store or
@@ -62,8 +62,8 @@ atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
 
-Runwire also remains optional. A host that selects the Runwire runtime bridge
-provides a compatible Runwire 3.0+ installation; ordinary Webrick/SAPI use and
+Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; native HTTP/3 is no longer provided by Runwire. A host that selects the Runwire runtime bridge
+provides a compatible Runwire 4.0.1+ installation; ordinary Webrick/SAPI use and
 Webrick's direct runtime adapters do not require it. When the host also uses
 InterMix's Runwire integration, Webrick borrows that exact request/scope context
 instead of opening a parallel DI scope.
@@ -206,7 +206,7 @@ Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman integrations use
 worker bootstrap; Webrick does not perform per-request environment or extension
 discovery.
 
-Runwire 3.0+ is an optional alternative host runtime. A Runwire-hosted Webrick
+Runwire 4.0.1+ is an optional alternative host runtime. A Runwire-hosted Webrick
 application composes `RunwireRuntimeApplicationFactory` /
 `RunwireRuntimeApplication` with `RuntimeServer` and `RunwireRuntimeAdapter`
 around the same compiled kernel. Runwire remains authoritative for runtime

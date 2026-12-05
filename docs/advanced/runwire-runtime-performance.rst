@@ -1,7 +1,7 @@
 Runwire Runtime Performance
 ===========================
 
-Webrick 6 carries forward a focused PHPBench fixture for the optional Runwire 3 runtime bridge in ``benchmarks/RunwireRuntimeBench.php``. The purpose is to keep the adapter, request-promotion, scope and response-writing costs visible without adding a second benchmark harness or a production dependency.
+Webrick 6 carries forward a focused PHPBench fixture for the optional Runwire 4 runtime bridge in ``benchmarks/RunwireRuntimeBench.php``. The purpose is to keep the adapter, request-promotion, scope and response-writing costs visible without adding a second benchmark harness or a production dependency.
 
 Measurement setup
 -----------------

@@ -27,17 +27,17 @@
     "require": {
         "php": "^8.4",
         "ext-filter": "*",
-        "infocyph/intermix": "^11.2.1",
+        "infocyph/intermix": "^11.3",
         "psr/cache": "^3.0",
         "psr/log": "^3.0.2"
     },
     "require-dev": {
         "ext-curl": "*",
         "ext-redis": "*",
-        "infocyph/cachelayer": "^4.0.2",
-        "infocyph/pathwise": "^4.2.1",
+        "infocyph/cachelayer": "^4.2",
+        "infocyph/pathwise": "^4.3",
         "infocyph/phpforge": "dev-main@dev",
-        "infocyph/runwire": "^3.1",
+        "infocyph/runwire": "^4.0.1",
         "opis/closure": "^4.5",
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0"
@@ -52,7 +52,7 @@
         "ext-zstd": "Enables optional Zstandard response and cookie compression.",
         "infocyph/cachelayer": "Provides Webrick-tested CacheLayer 4 PSR-6 stores/default response-cache backing and the optional atomic-counter adapter.",
         "infocyph/pathwise": "Recommended application-level upload/download storage, validation and policy via Pathwise 4; Webrick owns the HTTP boundary.",
-        "infocyph/runwire": "Enables the optional Runwire 3 HTTP runtime integration; the host owns workers, event loops and graceful draining.",
+        "infocyph/runwire": "Enables the optional Runwire 4 HTTP/1.1 and HTTP/2 runtime integration; the host owns workers, event loops and graceful draining.",
         "open-telemetry/exporter-otlp": "Export traces to OpenTelemetry collectors (Jaeger, Zipkin, etc.)",
         "open-telemetry/sdk": "Full OpenTelemetry tracing with automatic span export (auto-detected by TelemetryMiddleware)",
         "opis/closure": "Required only when compiling route or middleware Closures into persistent artifacts through InterMix.",
