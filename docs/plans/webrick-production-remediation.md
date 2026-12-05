@@ -18,10 +18,10 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B01 | Refresh baseline, inspect incoming changes, review repository and CI evidence | Baseline reviewed; full source audit remains B13 |
 | B02 | Latest compatible dependencies and Runwire integration migration | Composer floors updated; HTTP/1.1 and HTTP/2 only; verification pending |
 | B03 | Extension declarations and dependency contracts | Implemented; hosted verification pending |
-| B04 | PHPStan and reference integrity | Five PHPStan findings and QA scanner/Rector remediated; CI pending |
+| B04 | PHPStan and reference integrity | Verified on PHP 8.4/8.5/8.6 at 4824259 |
 | B05 | Psalm first logical group | 51 reported exception diagnostics targeted; hosted verification pending |
 | B06 | Psalm next logical group | 50 reported CLI/type/exception findings targeted; hosted verification pending |
-| B07 | Remaining Psalm findings and zero-error verification | Pending |
+| B07 | Remaining Psalm findings and zero-error verification | B07a: 27 ordinary diagnostics targeted; remaining test contracts and taint paths pending |
 | B08 | Attribute registration and route metadata parity | Pending |
 | B09 | Signed URL and request contract qualification | Pending |
 | B10 | Compiled routing and policy parity | Pending |
@@ -96,3 +96,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B06: FLOW-02/TYPE-01/COMPAT-02: 22 CLI-only mock diagnostics addressed by real CLI execution guards in seven tests, three always-throwing return contracts made explicit (`never`, including covariant read-only stream write), default XML class argument expressed as null, and 24 exception diagnostics targeted in release compilation/loading, artifact serialization, runtime scope integration, host setup, cache fixture and cookie rotation. The actual security and runtime paths, assertions and detector scope remain intact. Propagation and final counts require hosted analysis; no claim of zero findings yet.
 
 - B02 residual protocol audit: removed explicit unsupported transport references from ResponseWriterSupport and PatchSecurityRegressionTest; generic header filtering remains defensive for later numeric major versions reported by a host, without adding a transport or advertising support. Regression scenarios cover supported HTTP/2 and unexpected higher version values. Reviewed 15 transport/response/test files; full-tree scan and hosted verification remain pending.
+
+- B07a: hosted run 47535818343 at 4824259: PHPStan PASS on all three PHP versions; all six QA jobs, clean install and strict Sphinx/no-dev archive PASS. Psalm 101 errors on each PHP (60 ordinary, 41 security-taint traces). Correct 27 ordinary exception contracts and redundant annotations in production/certification/benchmarks; graph identity is guaranteed by current InterMix compile return. Existing certification sanitizer unchanged, checksum refreshed for reviewed edits. No new suppression, gate relaxation or vendor changes. Verify propagation in subsequent hosted CI.

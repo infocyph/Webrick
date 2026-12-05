@@ -123,6 +123,7 @@ final readonly class ExecutionPlan
      * @return array<string,mixed>
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public function toPayload(): array
     {

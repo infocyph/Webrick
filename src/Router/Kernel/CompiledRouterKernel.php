@@ -186,6 +186,8 @@ final readonly class CompiledRouterKernel
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public static function fromReleaseManifest(
         LoggerInterface $log,

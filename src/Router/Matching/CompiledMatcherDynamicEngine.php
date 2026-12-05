@@ -316,7 +316,6 @@ final class CompiledMatcherDynamicEngine
             return false;
         }
 
-        /** @var array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>} $bucket */
         $segments ??= self::pathSegments($path);
         $this->collectLiteralAllowed($bucket, $path, $skip, $allowed, $segments);
 
@@ -393,10 +392,8 @@ final class CompiledMatcherDynamicEngine
 
         foreach ($bucket['steps'] as $step) {
             if ($step['type'] === 'pcre') {
-                /** @var PcreStep $step */
                 $hit = self::findPcreStep($step, $path);
             } else {
-                /** @var FallbackStep $step */
                 $segments ??= self::pathSegments($path);
                 $hit = $this->findFallbackStep($step, $segments);
             }

@@ -88,6 +88,9 @@ function certification_artifacts(string $root): array
     ];
 }
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ */
 function certification_builder(): ContainerBuilder
 {
     $builder = ContainerBuilder::create('webrick.runtime.certification');
@@ -111,6 +114,8 @@ function certification_cleanup_artifact(string $path): void
  * @throws \InvalidArgumentException
  * @throws \RuntimeException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function certification_prepare(string $root): void
 {
@@ -249,13 +254,11 @@ function certification_prepare(string $root): void
         }
     }
     $report = $builder->compile($paths['intermix']);
-    if (isset($report['graph'])) {
-        if (file_put_contents(
-            $paths['intermix'] . '.release.php',
-            "<?php\n\nreturn " . var_export($report['graph'], true) . ";\n",
-        ) === false) {
-            throw new RuntimeException('Unable to write certification deployment graph identity.');
-        }
+    if (file_put_contents(
+        $paths['intermix'] . '.release.php',
+        "<?php\n\nreturn " . var_export($report['graph'], true) . ";\n",
+    ) === false) {
+        throw new RuntimeException('Unable to write certification deployment graph identity.');
     }
     new RouterArtifactCompiler()->compile($build, $paths['router']);
 }
@@ -264,6 +267,8 @@ function certification_prepare(string $root): void
  * @throws \InvalidArgumentException
  * @throws \RuntimeException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function certification_kernel(string $root): CompiledRouterKernel
 {

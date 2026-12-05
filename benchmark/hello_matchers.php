@@ -642,7 +642,6 @@ function benchMatcher(
         }
     }
 
-    /** @var non-empty-list<float> $roundNs Guaranteed by max(1, $rounds). */
     $bestNs = min($roundNs);
     $avgNs = array_sum($roundNs) / (float) count($roundNs);
     $bestOpsS = ((float) $iterations * 1_000_000_000.0) / $bestNs;
@@ -690,7 +689,6 @@ function benchCallable(
         $roundNs[] = (float) (hrtime(true) - $start);
     }
 
-    /** @var non-empty-list<float> $roundNs Guaranteed by max(1, $rounds). */
     $bestNs = min($roundNs);
     $avgNs = array_sum($roundNs) / (float) count($roundNs);
 

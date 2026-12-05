@@ -169,7 +169,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "e475ee5629a111441cf377e87da184c40243aa4fb13c0dc2e3a76c7b8a2fba49",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -184,7 +184,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "e475ee5629a111441cf377e87da184c40243aa4fb13c0dc2e3a76c7b8a2fba49",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -199,7 +199,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "e475ee5629a111441cf377e87da184c40243aa4fb13c0dc2e3a76c7b8a2fba49",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -244,7 +244,7 @@
                         "reason": "Only operator-selected, validated local filesystem names reach these certification I/O calls. URL taints here represent network authority, not URL encoding; never use this boundary for request input or URL construction. Review on path or input-source changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "e475ee5629a111441cf377e87da184c40243aa4fb13c0dc2e3a76c7b8a2fba49",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -259,7 +259,7 @@
                         "reason": "Only operator-selected, validated local filesystem names reach these certification I/O calls. URL taints here represent network authority, not URL encoding; never use this boundary for request input or URL construction. Review on path or input-source changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "e475ee5629a111441cf377e87da184c40243aa4fb13c0dc2e3a76c7b8a2fba49",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
