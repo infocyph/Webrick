@@ -7,6 +7,10 @@ on:
       - 'src/**'
       - 'composer.json'
       - '.github/workflows/playground-candidate.yml'
+  # Exact candidate refs let maintainers run full matrices before this workflow
+  # reaches the default branch (workflow_dispatch requires that registration).
+  push:
+    branches: [qualification/webrick-routing, qualification/webrick-http]
   workflow_dispatch:
     inputs:
       group:
@@ -37,7 +41,7 @@ jobs:
       - id: matrix
         name: Select unchanged frozen playground tuples
         env:
-          GROUP: ${{ inputs.group || 'smoke' }}
+          GROUP: ${{ github.ref_name == 'qualification/webrick-routing' && 'routing' || github.ref_name == 'qualification/webrick-http' && 'http' || inputs.group || 'smoke' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
