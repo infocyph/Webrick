@@ -334,6 +334,61 @@ it('boots sharded version 15 cache directly into ordered compiled matcher shards
     }
 });
 
+it('keeps sharded cache memo bounded for unknown first segments and hosts', function (): void {
+    $root = sys_get_temp_dir() . '/webrick-sharded-memo-' . bin2hex(random_bytes(6));
+    mkdir($root, 0775, true);
+
+    $memoSize = static function (ShardedMatcher $matcher): array {
+        $sizes = [];
+        foreach (['loadedCandidateGroups', 'loadedGroups', 'missingGroups'] as $name) {
+            $value = property_exists($matcher, $name) ? new ReflectionProperty($matcher, $name)->getValue($matcher) : [];
+            $sizes[$name] = is_array($value) ? count($value) + array_sum(array_map(
+                static fn(mixed $entry): int => is_array($entry) && $name === 'loadedCandidateGroups' ? count($entry) : 0,
+                $value,
+            )) : 0;
+        }
+
+        return $sizes;
+    };
+
+    try {
+        $static = matcherRevisionRoute('GET', '/api/ping');
+        $user = matcherRevisionRoute('GET', '/users/{name}');
+        $slug = matcherRevisionRoute('GET', '/{slug}');
+        $builder = ShardedMatcher::make()->enableCache($root)->enableCacheWrite();
+        $builder->add($static);
+        $builder->add($user);
+        $builder->add($slug);
+        $builder->finalize();
+
+        $reader = ShardedMatcher::make()->enableCache($root);
+        expect($reader->canBootFromCache())->toBeTrue();
+        $reader->finalize();
+
+        $ping = $reader->matchCompiled('GET', '*', '/api/ping');
+        expect($reader->matchCompiled('GET', '*', '/users/hasan'))->toBe([$user->getIndex(), ['name' => 'hasan']]);
+        $known = $memoSize($reader);
+
+        for ($i = 0; $i < 3000; $i++) {
+            $segment = 'unknown' . $i . str_repeat('x', 64);
+            // Unknown first segments still reach the catch-all dynamic route.
+            expect($reader->matchCompiled('GET', '*', '/' . $segment))
+                ->toBe([$slug->getIndex(), ['slug' => $segment]]);
+            // Unknown hosts still fall back to the wildcard host.
+            expect($reader->matchCompiled('GET', 'h' . $i . '.example.test', '/api/ping'))->toBe($ping);
+        }
+
+        $after = $memoSize($reader);
+        expect($after['loadedCandidateGroups'])->toBe($known['loadedCandidateGroups'])
+            ->and($after['loadedGroups'])->toBe($known['loadedGroups'])
+            ->and($after['missingGroups'])->toBeLessThanOrEqual(1024)
+            ->and($reader->matchCompiled('GET', '*', '/api/ping'))->toBe($ping)
+            ->and($reader->matchCompiled('GET', '*', '/users/hasan'))->toBe([$user->getIndex(), ['name' => 'hasan']]);
+    } finally {
+        matcherRevisionRemoveTree($root);
+    }
+});
+
 it('compiles one canonical dynamic shape into method-independent terminal metadata', function (): void {
     $index = new CanonicalMatcherIndex();
     foreach (['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as $method) {

@@ -30,6 +30,9 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     private const int INDEX_CACHE_VERSION = 16;
 
+    /** Upper bound for remembered missing shard files; request input chooses their names. */
+    private const int MISSING_GROUPS_LIMIT = 1024;
+
     private const string SHARD_DYNAMIC = '__dynamic';
 
     private const string SHARD_ROOT = '__root';
@@ -69,14 +72,26 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     private CanonicalMatcherIndex $index;
 
-    /** @var array<string,array<string,list<CompiledGroup>>> */
+    /**
+     * Candidate groups per (host, bucket), kept only for buckets that have a shard file.
+     *
+     * @var array<string,array<string,list<CompiledGroup>>>
+     */
     private array $loadedCandidateGroups = [];
 
-    /** @var array<string,CompiledGroup|null> */
+    /** @var array<string,CompiledGroup> */
     private array $loadedGroups = [];
 
     /** @var array<string,true> */
     private array $middlewareRequirements = [];
+
+    /**
+     * Shard files known to be missing, keyed by a hash of the path and capped at
+     * MISSING_GROUPS_LIMIT, so unknown hosts and first segments cannot grow it without limit.
+     *
+     * @var array<string,true>
+     */
+    private array $missingGroups = [];
 
     private function __construct()
     {
@@ -155,6 +170,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         $this->cacheReadable = false;
         $this->cachePreloaded = false;
         $this->loadedCandidateGroups = [];
+        $this->missingGroups = [];
 
         return $this;
     }
@@ -329,7 +345,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     private function loadCandidateGroups(string $host, string $bucket): array
     {
         return $this->loadedCandidateGroups[$host][$bucket]
-            ??= $this->resolveCandidateGroups($host, $bucket);
+            ?? $this->resolveCandidateGroups($host, $bucket);
     }
 
     /**
@@ -344,14 +360,20 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $bucket,
             self::WIN_RESERVED,
         );
-        if (array_key_exists($file, $this->loadedGroups)) {
+        if (isset($this->loadedGroups[$file])) {
             return $this->loadedGroups[$file];
         }
         if ($this->cachePreloaded) {
             return null;
         }
+        $missingKey = hash('xxh128', $file);
+        if (isset($this->missingGroups[$missingKey])) {
+            return null;
+        }
         if (!is_file($file)) {
-            return $this->loadedGroups[$file] = null;
+            $this->rememberMissingGroup($missingKey);
+
+            return null;
         }
 
         $blob = require $file;
@@ -483,6 +505,14 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         );
     }
 
+    private function rememberMissingGroup(string $missingKey): void
+    {
+        if (count($this->missingGroups) >= self::MISSING_GROUPS_LIMIT) {
+            $this->missingGroups = [];
+        }
+        $this->missingGroups[$missingKey] = true;
+    }
+
     /**
      * @throws \RuntimeException
      */
@@ -517,6 +547,10 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             if ($dynamic !== null) {
                 $groups[] = $dynamic;
             }
+        }
+        // Host and bucket come from the request: remember only pairs that have a shard file.
+        if ($primary !== null) {
+            $this->loadedCandidateGroups[$host][$bucket] = $groups;
         }
 
         return $groups;
