@@ -109,6 +109,8 @@ test('swoole normalization stays request local and materializes the request lazi
         public array $header = [
             'host' => 'Example.test:8443',
             'content-type' => 'application/json',
+            'origin' => 'https://experiment.test',
+            'x-csrf-token' => 'synthetic-proof',
         ];
 
         /** @var array<string,mixed> */
@@ -150,6 +152,9 @@ test('swoole normalization stays request local and materializes the request lazi
     expect($request->getMethod())->toBe('POST')
         ->and($request->getUri()->getPath())->toBe('/orders')
         ->and($request->query('page'))->toBe('2')
+        ->and($request->cookie('sid'))->toBe('abc')
+        ->and($request->getHeaderLine('Origin'))->toBe('https://experiment.test')
+        ->and($request->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof')
         ->and($nativeRequest->rawContentCalls)->toBe(1)
         ->and($context->request())->toBe($request)
         ->and($nativeRequest->rawContentCalls)->toBe(1);
@@ -180,7 +185,7 @@ test('workerman normalization stays request local and materializes the request l
         /** @return array<string,string> */
         public function header(): array
         {
-            return ['host' => 'Worker.test', 'content-type' => 'application/json'];
+            return ['host' => 'Worker.test', 'content-type' => 'application/json', 'origin' => 'https://experiment.test', 'x-csrf-token' => 'synthetic-proof'];
         }
 
         public function method(): string
@@ -239,6 +244,9 @@ test('workerman normalization stays request local and materializes the request l
     expect($request->getMethod())->toBe('PATCH')
         ->and($request->getUri()->getPath())->toBe('/workers')
         ->and($request->query('page'))->toBe('3')
+        ->and($request->cookie('sid'))->toBe('xyz')
+        ->and($request->getHeaderLine('Origin'))->toBe('https://experiment.test')
+        ->and($request->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof')
         ->and($nativeRequest->rawBodyCalls)->toBe(1)
         ->and($context->request())->toBe($request)
         ->and($nativeRequest->rawBodyCalls)->toBe(1);

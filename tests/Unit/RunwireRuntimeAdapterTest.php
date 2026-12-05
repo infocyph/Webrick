@@ -264,6 +264,8 @@ test('runwire request normalization remains lazy and exposes live execution stat
         headers: Headers::fromArray([
             'Host' => 'example.test',
             'Cookie' => 'sid=a%20b; theme=dark',
+            'Origin' => 'https://experiment.test',
+            'X-CSRF-Token' => 'synthetic-proof',
             'X-Repeat' => ['a', 'b'],
         ]),
         body: $body,
@@ -296,6 +298,8 @@ test('runwire request normalization remains lazy and exposes live execution stat
         ->and($webRequest->query('page'))->toBe('2')
         ->and($webRequest->cookie('sid'))->toBe('a b')
         ->and($webRequest->cookie('theme'))->toBe('dark')
+        ->and($webRequest->getHeaderLine('Origin'))->toBe('https://experiment.test')
+        ->and($webRequest->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof')
         ->and($webRequest->getHeader('X-Repeat'))->toBe(['a', 'b'])
         ->and($webRequest->server('REMOTE_ADDR'))->toBe('127.0.0.1')
         ->and($webRequest->server('REMOTE_PORT'))->toBe('51000')
