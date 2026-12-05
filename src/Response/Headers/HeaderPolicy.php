@@ -97,7 +97,7 @@ final class HeaderPolicy
             throw new \InvalidArgumentException('Merged header token must be a valid HTTP field name or wildcard.');
         }
 
-        return $token === '*' ? '*' : implode('-', array_map(ucfirst(...), explode('-', strtolower($token))));
+        return ucwords(strtolower($token), '-');
     }
 
     /**
