@@ -6,6 +6,10 @@ use Infocyph\Webrick\Interfaces\BodyStream;
 use Infocyph\Webrick\Support\StreamUtil;
 
 test('unknown stream length is counted in bounded chunks and restores the cursor', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $stream = $this->createMock(BodyStream::class);
     $stream->method('getSize')->willReturn(null);
     $stream->method('isSeekable')->willReturn(true);
@@ -21,6 +25,10 @@ test('unknown stream length is counted in bounded chunks and restores the cursor
 });
 
 test('stream length restores the cursor when reading fails', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $stream = $this->createMock(BodyStream::class);
     $stream->method('getSize')->willReturn(null);
     $stream->method('isSeekable')->willReturn(true);
@@ -34,6 +42,10 @@ test('stream length restores the cursor when reading fails', function (): void {
 });
 
 test('stream length uses existing metadata and nonseekable fallback without reading', function (?int $size, int $expected): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $stream = $this->createMock(BodyStream::class);
     $stream->method('getSize')->willReturn($size);
     $stream->method('isSeekable')->willReturn(false);
@@ -44,6 +56,10 @@ test('stream length uses existing metadata and nonseekable fallback without read
 })->with([[0, 0], [123, 123], [null, 42]]);
 
 test('stream length does not spin when a read produces no bytes', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $stream = $this->createMock(BodyStream::class);
     $stream->method('getSize')->willReturn(null);
     $stream->method('isSeekable')->willReturn(true);
