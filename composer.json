@@ -313,7 +313,7 @@
                         "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
                         "security": {
                             "sanitizer": "src/Request/Core/UploadedFile.php",
-                            "sha256": "1f0a5d5f7c8e9f8b8fb1db338f63ae0010aadae5a243b75a2ab6078cbefb55dd",
+                            "sha256": "579e7ce31e510ff5d279b44f7e197badb5ed639f3854a0232c2eea3c8f344b9c",
                             "tests": [
                                 "tests/Unit/RequestTaintIsolationContractTest.php"
                             ]
@@ -328,7 +328,7 @@
                         "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
                         "security": {
                             "sanitizer": "src/Request/Core/UploadedFile.php",
-                            "sha256": "1f0a5d5f7c8e9f8b8fb1db338f63ae0010aadae5a243b75a2ab6078cbefb55dd",
+                            "sha256": "579e7ce31e510ff5d279b44f7e197badb5ed639f3854a0232c2eea3c8f344b9c",
                             "tests": [
                                 "tests/Unit/RequestTaintIsolationContractTest.php"
                             ]

@@ -47,6 +47,26 @@ final class UploadedFile
     }
 
     /**
+     * Convert a native SAPI upload; only PHP-registered temporary paths may be read.
+     * @param array{tmp_name?:string,size?:int|null,error?:int,name?:string|null,type?:string|null} $spec
+     * @psalm-taint-specialize
+     * @throws \InvalidArgumentException
+     */
+    public static function fromSapiSpec(array $spec): self
+    {
+        $source = $spec['tmp_name'] ?? '';
+        $error = $spec['error'] ?? UPLOAD_ERR_NO_FILE;
+
+        return new self(
+            self::verifiedSapiSource($source, $error),
+            $spec['size'] ?? null,
+            $error,
+            $spec['name'] ?? null,
+            $spec['type'] ?? null,
+        );
+    }
+
+    /**
      * @param array{
      *   tmp_name?: string,
      *   size?: int|null,
@@ -71,26 +91,6 @@ final class UploadedFile
             is_int($error) ? $error : UPLOAD_ERR_NO_FILE,
             is_string($name) ? $name : null,
             is_string($type) ? $type : null,
-        );
-    }
-
-    /**
-     * Convert a native SAPI upload; only PHP-registered temporary paths may be read.
-     * @param array{tmp_name?:string,size?:int|null,error?:int,name?:string|null,type?:string|null} $spec
-     * @psalm-taint-specialize
-     * @throws \InvalidArgumentException
-     */
-    public static function fromSapiSpec(array $spec): self
-    {
-        $source = $spec['tmp_name'] ?? '';
-        $error = $spec['error'] ?? UPLOAD_ERR_NO_FILE;
-
-        return new self(
-            self::verifiedSapiSource($source, $error),
-            $spec['size'] ?? null,
-            $error,
-            $spec['name'] ?? null,
-            $spec['type'] ?? null,
         );
     }
 

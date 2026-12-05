@@ -19,9 +19,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B02 | Latest compatible dependencies and Runwire integration migration | Composer floors updated; HTTP/1.1 and HTTP/2 only; verification pending |
 | B03 | Extension declarations and dependency contracts | Implemented; hosted verification pending |
 | B04 | PHPStan and reference integrity | Verified on PHP 8.4/8.5/8.6 at 4824259 |
-| B05 | Psalm first logical group | 51 reported exception diagnostics targeted; hosted verification pending |
-| B06 | Psalm next logical group | 50 reported CLI/type/exception findings targeted; hosted verification pending |
-| B07 | Remaining Psalm findings and zero-error verification | B07a/b: 60 ordinary diagnostics targeted; security-taint review and hosted verification pending |
+| B05 | Psalm first logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
+| B06 | Psalm next logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
+| B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers PASS on PHP 8.4/8.5/8.6 at e34637d; final style-only follow-up CI pending |
 | B08 | Attribute registration and route metadata parity | Pending |
 | B09 | Signed URL and request contract qualification | Pending |
 | B10 | Compiled routing and policy parity | Pending |
@@ -108,3 +108,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B07e: B07c hosted PHP 8.5 analysis verified PHPStan PASS and Psalm 15 (all 27 matcher taint traces eliminated by stateless host normalization; 14 upload traces plus one propagated exception). Align URI method ordering and document the remaining matcher export exception. B07d upload ownership verification is separate.
 
 - B07f: B07d PHP 8.5 hosted analysis reduced upload sinks to four, but class-level taint specialization incorrectly implied immutability for the mutable upload value object. Remove that annotation; retain actual PHP registry ownership check and scoped source validator. Apply same native normalization to NativeServerRequest::createFromGlobals and fix verified Pint ordering diagnostics. Re-evaluate residual taint traces on the next run.
+
+- B07g/h: hosted [run 47537922108](https://github.com/infocyph/Webrick/actions/runs/47537922108) at e34637d verified PHPStan PASS and Psalm PASS on PHP 8.4, 8.5 and 8.6; zero blocking findings in both analyzers. Clean install, strict Sphinx/no-dev archive and Runwire lifecycle matrix (47537921829) also passed. The remaining QA diagnostic is Pint ordered_class_elements for UploadedFile::fromSapiSpec/fromSpec. Reorder these two methods only; refresh the existing full-file sanitizer checksum with no alteration to its implementation, test or scope. Final CI remains required; no performance or release claim.
