@@ -161,7 +161,7 @@ The Webrick 6 acceptance suite verifies the Runwire application factory against:
 - RoadRunner host driver;
 - Swoole host driver.
 
-HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 acceptance verifies request/stream isolation at the Runwire application boundary. Runwire 4 no longer provides native HTTP/3 or QUIC; Webrick does not implement a QUIC stack. Deployments requiring HTTP/3 can terminate it at a compatible edge and forward supported HTTP traffic to the application.
+HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 acceptance verifies request/stream isolation at the Runwire application boundary.
 
 Direct Webrick runtimes remain valid
 ------------------------------------

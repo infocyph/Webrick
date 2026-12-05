@@ -53,6 +53,7 @@ jobs:
             tests/Integration/RunwireResponsePressureCancellationTest.php \
             tests/Integration/RunwireStreamingLifecycleTest.php \
             tests/Integration/RunwireDeploymentAcceptanceTest.php \
+            tests/Integration/RunwireMultiplexedProtocolIsolationTest.php \
             --fail-on-skipped --compact
       - name: Install live protocol clients
         run: |

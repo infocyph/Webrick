@@ -62,7 +62,7 @@ atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
 
-Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; native HTTP/3 is no longer provided by Runwire. A host that selects the Runwire runtime bridge
+Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2. A host that selects the Runwire runtime bridge
 provides a compatible Runwire 4.0.1+ installation; ordinary Webrick/SAPI use and
 Webrick's direct runtime adapters do not require it. When the host also uses
 InterMix's Runwire integration, Webrick borrows that exact request/scope context
