@@ -29,7 +29,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B12 | Files, streams, response policies and admission regression qualification | B12c/d range and representation QA verified at 8c6cf8c; downstream workload qualification B17/B18 |
 | B13 | Full 13-section engineering review and structural improvements | B13a verified; B13b header token allocation simplification submitted; broader inventory audit remains open |
 | B14 | Matcher, request and dispatcher hot-path optimization | B14a no-string dynamic binding fast path submitted; measured qualification B18 |
-| B15 | Memory, caching, concurrency and lifecycle | Pending |
+| B15 | Memory, caching, concurrency and lifecycle | B15a native file cursor optimization submitted; soak/cache qualification open |
 | B16 | Workflow modernization and certification maintenance | Pending |
 | B17 | Playground routing tuples and HTTP integration | Pending |
 | B18 | Runtime and performance release certification | Pending |
@@ -51,7 +51,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | TYPE | Validation, types and exception contracts | Pending |
 | STRUCT | Cohesion, complexity and abstraction | STRUCT-01/02 dynamic terminal consolidation verified; B13b removes redundant token mapping; full inventory review open |
 | REQUEST | Request processing, loading and serialization | B13b header canonicalization and B14a no-string binding fast path submitted; full review open |
-| MEM | Allocation, streaming and resource lifetimes | Pending |
+| MEM | Allocation, streaming and resource lifetimes | B15a redundant file read seeks removed; bounded cursor regression submitted; soak open |
 | SEC | Trust boundaries and security contracts | Pending |
 | DATA | Cache, external services and concurrency | Pending |
 | OBS | Request-local telemetry and diagnostics | Pending |
@@ -148,3 +148,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B13a verification: Security & Standards 47544665848 and Runwire 4 integration 47544665537 succeeded at ad5efb1. B13b STRUCT-01/02, REQUEST-01, MEM: HeaderPolicy and VaryContext used array splitting/mapping/joining solely for ASCII hyphen-delimited capitalization. Use native ucwords/strtolower, preserving token validation in HeaderPolicy, trim/deduplication and request-local ownership. Add shared behavior regression including repeated separators and wildcard. Retain public helpers and types until evidence establishes safe removals. Hosted verification pending.
 
 - B14a REQUEST-01/02, STRUCT-02, TYPE, PERF: the dynamic dispatcher reflected every callable even when all arguments were already typed or only the Request object was present. Since RouteArgumentBinder converts strings only, skip reflection and binding when no string arguments exist. Keep conversion for string captures, DI invocation and middleware behavior; no shared reflection cache or retained request objects. Add alternating static/integer/static regression. B13b hosted verification may be superseded by this batch; final cumulative CI must pass. No throughput gain claimed until B18.
+
+- B15a MEM, REQUEST, OPS: FileBody owns its Stream exclusively until detach; opening establishes the native offset, explicit seek synchronizes it, and successful reads advance both cursors. Remove repeated seek from sequential reads and update logical cursor only after successful explicit seek. Preserve lazy opening, range bounds, close/reopen and detach behavior. Regression covers chunks, string conversion, cursor restore, end bounds, rewind and close/reopen. No claims of reduced RSS or improved RPM until B18. Broader cache and lifecycle review remains open. Cumulative hosted verification pending.

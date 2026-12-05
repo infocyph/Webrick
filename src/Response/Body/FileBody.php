@@ -172,9 +172,7 @@ final class FileBody implements BodyStream
             return '';
         }
 
-        $stream = $this->stream();
-        $stream->seek($this->offset + $this->position);
-        $chunk = $stream->read(min($length, $this->length - $this->position));
+        $chunk = $this->stream()->read(min($length, $this->length - $this->position));
         $this->position += strlen($chunk);
 
         return $chunk;
@@ -199,10 +197,8 @@ final class FileBody implements BodyStream
             throw new RuntimeException('Cannot seek outside the file body range.');
         }
 
+        $this->stream?->seek($this->offset + $target);
         $this->position = $target;
-        if ($this->stream !== null) {
-            $this->stream->seek($this->offset + $target);
-        }
     }
 
     public function sourceSize(): int
