@@ -101,3 +101,19 @@ test('dispatcher preserves existing non-array route result behavior', function (
     expect($response->getStatusCode())->toBe(202)
         ->and((string) $response->getBody())->toBe('already a response');
 });
+
+test('dynamic dispatch preserves request injection and integer route binding', function (): void {
+    $kernel = RouterKernel::bootWithRegistrar(
+        log: new NullLogger,
+        matcher: FusedMatcher::make(),
+        register: static function (Registrar $registrar): void {
+            $registrar->get('/static', static fn(Request $request): Response => Response::plaintext($request->getUri()->getPath(), 200));
+            $registrar->get('/item/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
+        },
+        invoker: ContainerBuilder::create('webrick.tests.dispatcher-binding')->input(Request::class)->build(),
+    );
+
+    expect($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static')
+        ->and($kernel->handle(mockRequest('GET', '/item/0042'))->getStringBody())->toBe('42')
+        ->and($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static');
+});

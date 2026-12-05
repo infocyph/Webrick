@@ -28,7 +28,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B11 | Browser/session/host integration and ownership classification | Webrick request/token boundaries verified at 2a3d951; downstream session persistence and full host retest pending |
 | B12 | Files, streams, response policies and admission regression qualification | B12c/d range and representation QA verified at 8c6cf8c; downstream workload qualification B17/B18 |
 | B13 | Full 13-section engineering review and structural improvements | B13a verified; B13b header token allocation simplification submitted; broader inventory audit remains open |
-| B14 | Matcher, request and dispatcher hot-path optimization | Pending |
+| B14 | Matcher, request and dispatcher hot-path optimization | B14a no-string dynamic binding fast path submitted; measured qualification B18 |
 | B15 | Memory, caching, concurrency and lifecycle | Pending |
 | B16 | Workflow modernization and certification maintenance | Pending |
 | B17 | Playground routing tuples and HTTP integration | Pending |
@@ -50,7 +50,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | COMPAT | Supported PHP, protocol and public API compatibility | Pending |
 | TYPE | Validation, types and exception contracts | Pending |
 | STRUCT | Cohesion, complexity and abstraction | STRUCT-01/02 dynamic terminal consolidation verified; B13b removes redundant token mapping; full inventory review open |
-| REQUEST | Request processing, loading and serialization | Pending |
+| REQUEST | Request processing, loading and serialization | B13b header canonicalization and B14a no-string binding fast path submitted; full review open |
 | MEM | Allocation, streaming and resource lifetimes | Pending |
 | SEC | Trust boundaries and security contracts | Pending |
 | DATA | Cache, external services and concurrency | Pending |
@@ -146,3 +146,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B13a: EXEC-01/03, CORE-01, STRUCT-01/02, REQUEST, TYPE, COMPAT: remove duplicate dynamic terminal invocation and payload normalization between direct dispatch and middleware terminal. Capture only the original handler in the cached middleware closure; preserve current request metadata, existing DI resolution, public signature and response behavior. Do not merge dynamic and compiled payload normalization: unsupported values currently have different behavior, so parity requires independent contract evidence before any public change. Existing DispatcherResponsePayloadTest exercises direct and middleware result paths; signed-policy and routing tests cover invocation boundaries. No new types, gates or suppressions. Hosted verification pending; no throughput gain claimed. Broader B13 audit and all other pending rules remain open. Latest PHPForge rules blob c1f68be02b22a4d3377b7be91f563b12e7f68955.
 
 - B13a verification: Security & Standards 47544665848 and Runwire 4 integration 47544665537 succeeded at ad5efb1. B13b STRUCT-01/02, REQUEST-01, MEM: HeaderPolicy and VaryContext used array splitting/mapping/joining solely for ASCII hyphen-delimited capitalization. Use native ucwords/strtolower, preserving token validation in HeaderPolicy, trim/deduplication and request-local ownership. Add shared behavior regression including repeated separators and wildcard. Retain public helpers and types until evidence establishes safe removals. Hosted verification pending.
+
+- B14a REQUEST-01/02, STRUCT-02, TYPE, PERF: the dynamic dispatcher reflected every callable even when all arguments were already typed or only the Request object was present. Since RouteArgumentBinder converts strings only, skip reflection and binding when no string arguments exist. Keep conversion for string captures, DI invocation and middleware behavior; no shared reflection cache or retained request objects. Add alternating static/integer/static regression. B13b hosted verification may be superseded by this batch; final cumulative CI must pass. No throughput gain claimed until B18.
