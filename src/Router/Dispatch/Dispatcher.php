@@ -50,7 +50,7 @@ final class Dispatcher
         $request = $this->attachRouteAttributes($route, $request, $vars);
 
         if ($this->preGlobalRaw === [] && $route->getMiddlewares() === [] && $this->postGlobalRaw === []) {
-            return $this->dispatchFinal($route, $request);
+            return $this->dispatchFinal($route->getHandler(), $request);
         }
 
         $routeId = $route->getIndex();
@@ -120,17 +120,7 @@ final class Dispatcher
     {
         $handler = $route->getHandler();
 
-        return function (Request $request) use ($handler): Response {
-            $routeVars = $this->normalizeNamedArguments($request->getAttribute('route_params', []));
-            $result = $this->invokeRouteHandler(
-                $handler,
-                $routeVars + ['request' => $request],
-            );
-
-            return $result instanceof Response
-                ? $result
-                : Response::json($this->normalizeResponsePayload($result));
-        };
+        return fn(Request $request): Response => $this->dispatchFinal($handler, $request);
     }
 
     /**
@@ -212,11 +202,11 @@ final class Dispatcher
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
      */
-    private function dispatchFinal(CompiledRoute $route, Request $request): Response
+    private function dispatchFinal(mixed $handler, Request $request): Response
     {
         $routeVars = $this->normalizeNamedArguments($request->getAttribute('route_params', []));
         $result = $this->invokeRouteHandler(
-            $route->getHandler(),
+            $handler,
             $routeVars + ['request' => $request],
         );
 

@@ -26,8 +26,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B09 | Signed URL and request contract qualification | Verified B09 analyzers on all PHP versions and signed policy regression at d338481 (47540670786; superseded final QA job); downstream qualification pending |
 | B10 | Compiled routing and policy parity | Verified all four policy modes and full hosted QA at 2a3d951 |
 | B11 | Browser/session/host integration and ownership classification | Webrick request/token boundaries verified at 2a3d951; downstream session persistence and full host retest pending |
-| B12 | Files, streams, response policies and admission regression qualification | B12c range/representation QA verified at 4d9d2f9; B12d exact date validator correction pending hosted verification |
-| B13 | Full 13-section engineering review and structural improvements | Pending |
+| B12 | Files, streams, response policies and admission regression qualification | B12c/d range and representation QA verified at 8c6cf8c; downstream workload qualification B17/B18 |
+| B13 | Full 13-section engineering review and structural improvements | In progress: B13a dynamic dispatcher terminal consolidation; broader source audit pending |
 | B14 | Matcher, request and dispatcher hot-path optimization | Pending |
 | B15 | Memory, caching, concurrency and lifecycle | Pending |
 | B16 | Workflow modernization and certification maintenance | Pending |
@@ -45,11 +45,11 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | Family | Review boundary | Status |
 | --- | --- | --- |
 | CORE | Scope, contracts and decision discipline | Pending |
-| FLOW | Quality gates and reproducible evidence | Pending |
+| FLOW | Quality gates and reproducible evidence | B12d analysis/QA verified; nine review threads require reconciliation; performance gates pending |
 | PERF | Sustained throughput, p99 and memory | Pending |
 | COMPAT | Supported PHP, protocol and public API compatibility | Pending |
 | TYPE | Validation, types and exception contracts | Pending |
-| STRUCT | Cohesion, complexity and abstraction | Pending |
+| STRUCT | Cohesion, complexity and abstraction | In progress: STRUCT-01/02 dynamic terminal duplicate removed; QA pending; full inventory review open |
 | REQUEST | Request processing, loading and serialization | Pending |
 | MEM | Allocation, streaming and resource lifetimes | Pending |
 | SEC | Trust boundaries and security contracts | Pending |
@@ -140,3 +140,7 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B12c: hosted run 47542525450 at d18b85c passed all three analyzers, clean install and strict Sphinx/no-dev archive, but all six QA jobs failed the same assertion at ResponseTest.php:171 (884 passed, one failed each). Runwire 4 lifecycle 47542524894 passed all three versions. HeaderBag canonicalizes ETag as Etag; RangeResponder used a different array key for default generation and If-Range lookup, overwriting a caller-supplied validator. Use the existing canonical key at both points rather than change public HeaderBag output. Preserve existing assertions and exercise three input casings, matching and stale strong If-Range, exact bytes and HEAD. CORE-01, FLOW-02, COMPAT, SEC, REQUEST: source correction and regression submitted; hosted verification pending. No quality gates changed.
 
 - B12c verification: hosted 47543234009 at 4d9d2f9 passed all six QA jobs, all three analysis jobs, clean installation and strict Sphinx/no-dev archive. Runwire 47543233619 passed all three PHP versions. Benchmark, release and security report publication were skipped by ordinary PR policy. B12d: COMPAT/REQUEST/FLOW-02 — RFC 9110 §13.1.5 requires exact If-Range HTTP-date equality, unlike If-Unmodified-Since (https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.5). ConditionalValidator previously treated future dates as matches; require exact equality without altering other conditional header semantics. Add older, equal, newer, malformed, missing and epoch metadata checks and direct ranged-file status regressions. No gate changes; hosted B12d verification pending. External host qualification remains B17/B18.
+
+- B12d verification: 47543564324 and 47543563927 at 8c6cf8c passed all three analysis, six QA, three Runwire lifecycle, clean install, matrix preparation and strict archive/Sphinx jobs. Three release/benchmark/report jobs skipped by normal policy. B12 library-level regressions qualified; real downstream host qualification remains open.
+
+- B13a: EXEC-01/03, CORE-01, STRUCT-01/02, REQUEST, TYPE, COMPAT: remove duplicate dynamic terminal invocation and payload normalization between direct dispatch and middleware terminal. Capture only the original handler in the cached middleware closure; preserve current request metadata, existing DI resolution, public signature and response behavior. Do not merge dynamic and compiled payload normalization: unsupported values currently have different behavior, so parity requires independent contract evidence before any public change. Existing DispatcherResponsePayloadTest exercises direct and middleware result paths; signed-policy and routing tests cover invocation boundaries. No new types, gates or suppressions. Hosted verification pending; no throughput gain claimed. Broader B13 audit and all other pending rules remain open. Latest PHPForge rules blob c1f68be02b22a4d3377b7be91f563b12e7f68955.
