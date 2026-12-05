@@ -150,7 +150,7 @@ final readonly class RangeResponder
      */
     private static function fileMetadata(string $absolutePath, array $headers): ?array
     {
-        if (!is_file($absolutePath) || !is_readable($absolutePath)) {
+        if (!FileBody::isLocalPath($absolutePath) || !is_file($absolutePath) || !is_readable($absolutePath)) {
             return null;
         }
 

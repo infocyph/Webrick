@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Infocyph\Webrick\Middleware\CacheValidatorsMiddleware;
+use Infocyph\Webrick\Middleware\CompressionMiddleware;
+use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 
 describe('CacheValidatorsMiddleware', function () {
@@ -68,6 +70,33 @@ describe('CacheValidatorsMiddleware', function () {
 
         expect($response)->toBe($original);
     })->with([301, 403, 404, 412, 500, 503]);
+
+    it('revalidates the selected encoded representation without losing Vary', function (): void {
+        $validator = new CacheValidatorsMiddleware();
+        $compress = new CompressionMiddleware(minBytes: 1, prefOrder: ['gzip'], etagMode: CompressionMiddleware::ETAG_STRONG_RECOMP);
+        $body = str_repeat('report-line', 128);
+        $handler = static fn(): Response => Response::create($body, 200, ['Content-Type' => 'text/plain', 'Cache-Control' => 'public, max-age=60']);
+        $pipeline = static fn(Request $request): Response => $validator($request, static fn(Request $current): Response => $compress($current, $handler));
+        $identity = $pipeline(mockRequest('GET', '/report', ['Accept-Encoding' => 'identity']));
+        $encoded = $pipeline(mockRequest('GET', '/report', ['Accept-Encoding' => 'gzip']));
+        $tag = $encoded->getHeaderLine('ETag');
+        $cached = $pipeline(mockRequest('GET', '/report', ['Accept-Encoding' => 'gzip', 'If-None-Match' => $tag]));
+
+        expect($tag)->not->toBe('')
+            ->and($cached->getStatusCode())->toBe(304)
+            ->and($cached->getHeaderLine('ETag'))->toBe($tag)
+            ->and($cached->getHeaderLine('Vary'))->toBe('Accept-Encoding')
+            ->and($cached->getHeaderLine('Cache-Control'))->toBe('public, max-age=60')
+            ->and($cached->getStringBody())->toBe('');
+        if (function_exists('gzencode') && function_exists('gzdecode')) {
+            expect($encoded->getHeaderLine('Content-Encoding'))->toBe('gzip')
+                ->and(gzdecode((string) $encoded->getBody()))->toBe($body)
+                ->and($tag)->not->toBe($identity->getHeaderLine('ETag'));
+        } else {
+            expect($encoded->getHeaderLine('Content-Encoding'))->toBe('')
+                ->and($encoded->getStringBody())->toBe($body);
+        }
+    });
 
     it('does not reuse synthetic validators across dynamic representations', function () {
         $middleware = new CacheValidatorsMiddleware(autoEtagMinSize: 1);
