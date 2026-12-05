@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use Closure;
-
 use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Router\Build\RouteCompiler;
@@ -25,8 +24,8 @@ use PHPUnit\Framework\Attributes\BackupStaticProperties;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\ExcludeStaticPropertyFromBackup;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use Psr\Log\NullLogger;
+use RuntimeException;
 
 #[BackupStaticProperties(true)]
 #[ExcludeStaticPropertyFromBackup(CodeStream::class, 'isRegistered')]
@@ -75,7 +74,7 @@ final class AttributeMiddlewareParityTest extends TestCase
             }
 
             foreach (['/test/info', '/test/info-public', '/test/info'] as $path) {
-                $response = $kernel->handle(Request::fake(uri: $path));
+                $response = $kernel->handle(Request::fake(uri: 'https://example.test' . $path));
                 self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
                 self::assertSame($path === '/test/info' ? 'passed' : '', $response->getHeaderLine('X-Test-Middleware'));
             }
