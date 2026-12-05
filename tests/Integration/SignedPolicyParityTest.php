@@ -17,6 +17,7 @@ use Infocyph\Webrick\Router\Build\RouterArtifactCompiler;
 use Infocyph\Webrick\Router\Definition\Attribute\Produces;
 use Infocyph\Webrick\Router\Definition\Registrar;
 use Infocyph\Webrick\Router\Kernel\CompiledRouterKernel;
+use Infocyph\Webrick\Router\Kernel\ErrorHandler;
 use Infocyph\Webrick\Router\Kernel\RouterKernel;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
 use Infocyph\Webrick\Router\Matching\MatcherInterface;
@@ -79,14 +80,15 @@ final class SignedPolicyParityTest extends TestCase
         }
 
         try {
+            $errors = new ErrorHandler(debug: true);
             if ($mode === 'compiled') {
                 $built = new RouteCompiler()->compile($register, 'test', 'signed-policy-parity', preGlobalTags: [], postGlobalTags: []);
                 $builder->compile($directory . '/intermix.php');
                 $path = $directory . '/router.php';
                 new RouterArtifactCompiler()->compile($built, $path);
-                $kernel = CompiledRouterKernel::fromCompiledArtifact(new NullLogger(), $matcherFactory(), $builder->production($directory . '/intermix.php'), $path, 'test', 'signed-policy-parity');
+                $kernel = CompiledRouterKernel::fromCompiledArtifact(new NullLogger(), $matcherFactory(), $builder->production($directory . '/intermix.php'), $path, 'test', 'signed-policy-parity', errorHandler: $errors);
             } else {
-                $kernel = RouterKernel::bootWithRegistrar(log: new NullLogger(), matcher: $matcherFactory(), register: $register, invoker: $builder->build());
+                $kernel = RouterKernel::bootWithRegistrar(log: new NullLogger(), matcher: $matcherFactory(), register: $register, invoker: $builder->build(), errorHandler: $errors);
             }
 
             $generator = new UrlGenerator('https://origin.example.test', ['v1.receipt' => ['/v1/receipt/{id:int}', 'api.example.test']], signedConfig: $config);

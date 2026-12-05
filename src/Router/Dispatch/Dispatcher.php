@@ -17,6 +17,8 @@ use JsonSerializable;
  */
 final class Dispatcher
 {
+    private readonly RuntimeDescriptorInvoker $resolver;
+
     private readonly RuntimeAliasInvoker $runtimeAliases;
 
     /** @var array<int, MiddlewarePipeline> */
@@ -32,6 +34,7 @@ final class Dispatcher
         private readonly array $preGlobalRaw = [],
         private readonly array $postGlobalRaw = [],
     ) {
+        $this->resolver = new RuntimeDescriptorInvoker($invoker);
         $this->runtimeAliases = new RuntimeAliasInvoker($invoker);
     }
 
@@ -164,15 +167,6 @@ final class Dispatcher
         return $out;
     }
 
-    /** @param class-string $class */
-    private function canInstantiateWithoutArguments(string $class): bool
-    {
-        $ref = new \ReflectionClass($class);
-        $ctor = $ref->getConstructor();
-
-        return $ctor === null || array_all($ctor->getParameters(), fn($param) => $param->isOptional());
-    }
-
     /**
      * @return array{0:class-string,1:string}|null
      */
@@ -265,33 +259,10 @@ final class Dispatcher
     }
 
     /**
-     * @param class-string $class
      * @throws \InvalidArgumentException
-     */
-    private function instantiateClassViaInterMix(string $class): object
-    {
-        if ($this->invoker->has($class)) {
-            $instance = $this->invoker->get($class);
-            if (!is_object($instance)) {
-                throw new InvalidArgumentException("Middleware service '{$class}' must be an object.");
-            }
-
-            return $instance;
-        }
-
-        try {
-            return $this->invoker->make($class);
-        } catch (\Throwable $e) {
-            if ($this->canInstantiateWithoutArguments($class)) {
-                return new $class();
-            }
-
-            throw new InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $e);
-        }
-    }
-
-    /**
-     * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
     private function invokeClassMiddleware(string $class, Request $req, callable $next): Response
     {
@@ -299,7 +270,7 @@ final class Dispatcher
             throw new InvalidArgumentException("Middleware class '{$class}' not found.");
         }
 
-        $instance = $this->instantiateClassViaInterMix($class);
+        $instance = $this->resolver->instance($class, allowUnboundFallback: true);
         if (!is_callable($instance)) {
             throw new InvalidArgumentException("Middleware {$class} must be invokable (__invoke).");
         }
@@ -313,11 +284,13 @@ final class Dispatcher
      * @param class-string $class
      * @param array<string,mixed> $callArgs
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
     private function invokeInstanceMethod(string $class, string $method, array $callArgs): mixed
     {
-        $instance = $this->invoker->has($class) ? $this->invoker->get($class) : $this->invoker->make($class);
-        $callable = [$instance, $method];
+        $callable = [$this->resolver->instance($class), $method];
         if (!is_callable($callable)) {
             throw new InvalidArgumentException("Route handler {$class}::{$method} is not callable.");
         }

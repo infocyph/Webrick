@@ -14,6 +14,41 @@ final readonly class RuntimeDescriptorInvoker
     public function __construct(private RuntimeContainerInterface $runtime) {}
 
     /**
+     * Resolve declared services with their configured lifetime; fresh construction
+     * is reserved for classes that have no explicit container definition.
+     * @param class-string $class
+     * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
+     */
+    public function instance(string $class, bool $allowUnboundFallback = false): object
+    {
+        if ($this->runtime->has($class)) {
+            $instance = $this->runtime->get($class);
+            if (!is_object($instance)) {
+                throw new UnexpectedValueException('Runtime resolver service must be an object.');
+            }
+
+            return $instance;
+        }
+
+        try {
+            return $this->runtime->make($class);
+        } catch (\Throwable $error) {
+            if (!$allowUnboundFallback) {
+                throw $error;
+            }
+            $constructor = new \ReflectionClass($class)->getConstructor();
+            if ($constructor === null || array_all($constructor->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->isOptional())) {
+                return new $class();
+            }
+
+            throw new \InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $error);
+        }
+    }
+
+    /**
      * @param array<array-key,mixed>|callable|string $descriptor
      * @param array<int|string,mixed> $arguments
      * @throws \Psr\Container\ContainerExceptionInterface
@@ -54,12 +89,7 @@ final readonly class RuntimeDescriptorInvoker
             return $this->runtime->invoke(Closure::fromCallable($descriptor), $arguments);
         }
 
-        $instance = $this->runtime->has($descriptor[0])
-            ? $this->runtime->get($descriptor[0])
-            : $this->runtime->make($descriptor[0]);
-        if (!is_object($instance)) {
-            throw new UnexpectedValueException('Runtime resolver service must be an object.');
-        }
+        $instance = $this->instance($descriptor[0]);
         $callable = [$instance, $descriptor[1]];
         if (!is_callable($callable)) {
             throw new UnexpectedValueException('Runtime resolver method is not callable.');
