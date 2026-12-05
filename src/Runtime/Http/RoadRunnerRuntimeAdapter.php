@@ -8,6 +8,7 @@ use Closure;
 use Generator;
 use Infocyph\Webrick\Interop\Psr7\PsrBodyStreamAdapter;
 use Infocyph\Webrick\Request\Core\UploadedFile;
+use Infocyph\Webrick\Request\Core\UploadedFileCollection;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
@@ -191,11 +192,11 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
 
     /**
      * @param array<array-key,mixed> $files
-     * @return array<string,UploadedFile|array<array-key,mixed>>
+     * @return array{}|UploadedFileCollection
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      */
-    private static function mapUploadedFiles(array $files): array
+    private static function mapUploadedFiles(array $files): array|UploadedFileCollection
     {
         $out = [];
         foreach ($files as $name => $file) {
@@ -208,7 +209,7 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
             }
         }
 
-        return $out;
+        return $out === [] ? [] : new UploadedFileCollection($out);
     }
 
     /**

@@ -304,6 +304,36 @@
                             "src/Request/Request.php"
                         ],
                         "reason": "Native types on BaseEmitter's two protected constants and Request's five public proxy flags reject valid 6.0.4 subclasses with untyped overrides. Keep both compatibility regressions and remove only at an explicitly breaking release or when Psalm supports this extension contract."
+                    },
+                    {
+                        "directive": "@psalm-taint-escape",
+                        "paths": [
+                            "src/Request/Core/UploadedFile.php"
+                        ],
+                        "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
+                        "security": {
+                            "sanitizer": "src/Request/Core/UploadedFile.php",
+                            "sha256": "ca601fc5b3902cf3b52fdf102b0c518ffd51b4a93a8fab1ca25f37c68c105fcf",
+                            "tests": [
+                                "tests/Unit/RequestTaintIsolationContractTest.php"
+                            ]
+                        },
+                        "taint": "file"
+                    },
+                    {
+                        "directive": "@psalm-taint-escape",
+                        "paths": [
+                            "src/Request/Core/UploadedFile.php"
+                        ],
+                        "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
+                        "security": {
+                            "sanitizer": "src/Request/Core/UploadedFile.php",
+                            "sha256": "ca601fc5b3902cf3b52fdf102b0c518ffd51b4a93a8fab1ca25f37c68c105fcf",
+                            "tests": [
+                                "tests/Unit/RequestTaintIsolationContractTest.php"
+                            ]
+                        },
+                        "taint": "ssrf"
                     }
                 ]
             }

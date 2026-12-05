@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Infocyph\Webrick\Request\Core;
 
+use Closure;
+
 final class UploadedFilesNormalizer
 {
     /**
@@ -13,13 +15,31 @@ final class UploadedFilesNormalizer
      */
     public static function normalise(array $spec): array
     {
-        if ($spec === []) {
-            return [];
-        }
+        return $spec === [] ? [] : self::normaliseWith($spec, UploadedFile::fromSpec(...));
+    }
 
+    /**
+     * @param array<string,mixed> $spec
+     * @return array<string,UploadedFile|array<mixed>>
+     * @throws \InvalidArgumentException
+     */
+    public static function normaliseSapi(array $spec): array
+    {
+        return $spec === [] ? [] : self::normaliseWith($spec, UploadedFile::fromSapiSpec(...));
+    }
+
+    /**
+     * @param array<string,mixed> $spec
+     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
+     * @return array<string,UploadedFile|array<mixed>>
+     * @psalm-taint-specialize
+     * @throws \InvalidArgumentException
+     */
+    private static function normaliseWith(array $spec, Closure $factory): array
+    {
         $out = [];
         foreach ($spec as $name => $part) {
-            $normalized = self::normalisePart($part);
+            $normalized = self::normalisePart($part, $factory);
             if ($normalized !== null) {
                 $out[$name] = $normalized;
             }
@@ -30,11 +50,13 @@ final class UploadedFilesNormalizer
 
     /**
      * @param array<int|string,mixed> $part
+     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
-    private static function leafFile(array $part, mixed $tmpName): UploadedFile
+    private static function leafFile(array $part, mixed $tmpName, Closure $factory): UploadedFile
     {
-        return UploadedFile::fromSpec([
+        return $factory([
             'tmp_name' => is_string($tmpName) ? $tmpName : '',
             'size' => isset($part['size']) && is_int($part['size']) ? $part['size'] : null,
             'error' => isset($part['error']) && is_int($part['error']) ? $part['error'] : UPLOAD_ERR_NO_FILE,
@@ -44,10 +66,12 @@ final class UploadedFilesNormalizer
     }
 
     /**
+     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
      * @return UploadedFile|array<array-key,mixed>|null
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
-    private static function normalisePart(mixed $part): UploadedFile|array|null
+    private static function normalisePart(mixed $part, Closure $factory): UploadedFile|array|null
     {
         if ($part instanceof UploadedFile) {
             return $part;
@@ -58,7 +82,7 @@ final class UploadedFilesNormalizer
 
         $tmpName = $part['tmp_name'] ?? '';
         if (!is_array($tmpName)) {
-            return self::leafFile($part, $tmpName);
+            return self::leafFile($part, $tmpName, $factory);
         }
 
         $size = $part['size'] ?? null;
@@ -75,15 +99,17 @@ final class UploadedFilesNormalizer
             'error' => $error,
             'name' => $name,
             'type' => $type,
-        ]);
+        ], $factory);
     }
 
     /**
      * @param array{tmp_name:array<int|string,mixed>,size:array<int|string,mixed>,error:array<int|string,mixed>,name:array<int|string,mixed>,type:array<int|string,mixed>} $bag
+     * @param Closure(array{tmp_name:string,size:?int,error:int,name:?string,type:?string}):UploadedFile $factory
      * @return array<array-key,UploadedFile|array<array-key,mixed>>
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
-    private static function unwindNestedFiles(array $bag): array
+    private static function unwindNestedFiles(array $bag, Closure $factory): array
     {
         $out = [];
         foreach ($bag['tmp_name'] as $idx => $tmpName) {
@@ -102,7 +128,7 @@ final class UploadedFilesNormalizer
                     'error' => $error,
                     'name' => $name,
                     'type' => $type,
-                ]);
+                ], $factory);
 
                 continue;
             }
@@ -112,7 +138,7 @@ final class UploadedFilesNormalizer
                 'error' => $error,
                 'name' => $name,
                 'type' => $type,
-            ], $tmpName);
+            ], $tmpName, $factory);
         }
 
         return $out;

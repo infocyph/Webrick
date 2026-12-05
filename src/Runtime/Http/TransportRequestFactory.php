@@ -8,6 +8,7 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
 use Infocyph\Webrick\Interfaces\BodyStream;
 use Infocyph\Webrick\Request\Core\StringBody;
 use Infocyph\Webrick\Request\Core\Uri;
+use Infocyph\Webrick\Request\Core\UploadedFileCollection;
 use Infocyph\Webrick\Request\Request;
 
 /** Build a full Request only after the compiled execution plan asks for one. */
@@ -17,7 +18,7 @@ final readonly class TransportRequestFactory
      * @param array<string,mixed> $server
      * @param array<string,string|list<string>> $headers
      * @param array<string,mixed>|object|null $parsed
-     * @param array<string,mixed> $files
+     * @param array<string,mixed>|UploadedFileCollection $files
      * @param array<string,mixed>|null $query
      * @param array<string,mixed> $cookies
      * @throws \InvalidArgumentException
@@ -27,7 +28,7 @@ final readonly class TransportRequestFactory
         array $headers,
         string|BodyStream $body = '',
         array|object|null $parsed = null,
-        array $files = [],
+        array|UploadedFileCollection $files = [],
         ?array $query = null,
         array $cookies = [],
     ): Request {

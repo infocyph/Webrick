@@ -8,7 +8,10 @@ use Infocyph\Webrick\Interfaces\BodyStream;
 use InvalidArgumentException;
 use RuntimeException;
 
-/** Allocation-aware uploaded-file value object with caller-owned target paths. */
+/**
+ * Allocation-aware uploaded-file value object with caller-owned target paths.
+ * @psalm-taint-specialize
+ */
 final class UploadedFile
 {
     private readonly int $err;
@@ -54,6 +57,7 @@ final class UploadedFile
      *   name?: string|null,
      *   type?: string|null
      * } $spec
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
     public static function fromSpec(array $spec): self
@@ -71,6 +75,45 @@ final class UploadedFile
             is_string($name) ? $name : null,
             is_string($type) ? $type : null,
         );
+    }
+
+    /**
+     * Convert a native SAPI upload; only PHP-registered temporary paths may be read.
+     * @param array{tmp_name?:string,size?:int|null,error?:int,name?:string|null,type?:string|null} $spec
+     * @psalm-taint-specialize
+     * @throws \InvalidArgumentException
+     */
+    public static function fromSapiSpec(array $spec): self
+    {
+        $source = $spec['tmp_name'] ?? '';
+        $error = $spec['error'] ?? UPLOAD_ERR_NO_FILE;
+
+        return new self(
+            self::verifiedSapiSource($source, $error),
+            $spec['size'] ?? null,
+            $error,
+            $spec['name'] ?? null,
+            $spec['type'] ?? null,
+        );
+    }
+
+    /**
+     * PHP's upload registry, not a filename grammar, establishes source ownership.
+     * Failed uploads have no readable source. Client names and media types remain untrusted.
+     * @psalm-taint-escape file
+     * @psalm-taint-escape ssrf
+     * @throws \InvalidArgumentException
+     */
+    private static function verifiedSapiSource(string $source, int $error): string
+    {
+        if ($error !== UPLOAD_ERR_OK) {
+            return '';
+        }
+        if (!is_uploaded_file($source)) {
+            throw new InvalidArgumentException('Upload source was not registered by PHP.');
+        }
+
+        return $source;
     }
 
     public function getClientFilename(): ?string
