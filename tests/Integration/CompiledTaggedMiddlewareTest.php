@@ -68,6 +68,7 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Throwable
      */
     #[DataProvider('lifetimes')]
     public function testCachedDispatcherDoesNotRetainTaggedRequestInstances(LifetimeEnum $lifetime): void
@@ -93,6 +94,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     #[DataProvider('lifetimes')]
     public function testKernelResolvesTagsInsideEachRequestScopeInOrder(LifetimeEnum $lifetime): void
@@ -115,6 +118,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testInterleavedTaggedMiddlewareKeepsItsOwnRequest(): void
     {
@@ -140,6 +145,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testTaggedRequestsAreReleasedAfterSuccessAndFailure(): void
     {
@@ -160,6 +167,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testEmptyTaggedPipelineReleasesEachRequestAfterDispatch(): void
     {
@@ -185,6 +194,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testEmptyTagsPreserveExplicitMiddleware(): void
     {
@@ -199,6 +210,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testEmptyTagsDoNotRequireAnUndeclaredRequestInput(): void
     {
@@ -270,6 +283,8 @@ final class CompiledTaggedMiddlewareTest extends TestCase
      * @throws \LogicException
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     private function fixture(LifetimeEnum $lifetime, bool $registerTags = true, bool $declareRequest = true, bool $runwire = false): array
     {

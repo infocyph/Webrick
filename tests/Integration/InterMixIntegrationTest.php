@@ -115,6 +115,9 @@ if (! class_exists('InterMixDirectFactoryTaggedMiddleware', false)) {
 if (! class_exists('InterMixTestProvider', false)) {
     final readonly class InterMixTestProvider implements ServiceProviderInterface
     {
+        /**
+         * @throws \Infocyph\InterMix\Exceptions\ContainerException
+         */
         #[\Override]
         public function register(ContainerBuilder $builder): void
         {
@@ -147,6 +150,7 @@ if (! class_exists('InterMixTestProvider', false)) {
 
 /**
  * Test host bootstrap for the Webrick 6 development kernel.
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
  */
 function intermixBuilderForTest(): ContainerBuilder
 {
@@ -182,6 +186,8 @@ function intermixTestTagList(mixed $value): array
  * @throws InvalidArgumentException For invalid provider and middleware tag configuration.
  * @throws \RuntimeException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function intermixKernelForTest(Closure $register, array $preGlobal = [], array $options = []): RouterKernel
 {
