@@ -57,7 +57,7 @@ final class Uri implements \Stringable
         $this->scheme = $scheme;
         $this->user = $parts['user'] ?? '';
         $this->pass = $parts['pass'] ?? '';
-        $this->host = $rawHost !== '' ? $this->asciiHost($rawHost) : '';
+        $this->host = $rawHost !== '' ? self::normalizeHost($rawHost) : '';
         $this->port = $port === $this->defaultPort($scheme) ? null : $port;
         $this->path = self::normalizePath($parts['path'] ?? '');
         $this->query = $this->filterQuery($parts['query'] ?? '');
@@ -112,7 +112,7 @@ final class Uri implements \Stringable
         $uri->scheme = strtolower($scheme);
         $uri->user = $user;
         $uri->pass = $pass;
-        $uri->host = $host !== '' ? $uri->asciiHost($host) : '';
+        $uri->host = $host !== '' ? self::normalizeHost($host) : '';
         $uri->port = $port === $uri->defaultPort($uri->scheme) ? null : $port;
         $uri->path = self::normalizePath($path);
         $uri->query = $uri->filterQuery($query);
@@ -252,7 +252,7 @@ final class Uri implements \Stringable
 
     public function withHost(string $host): self
     {
-        $host = $host !== '' ? $this->asciiHost($host) : '';
+        $host = $host !== '' ? self::normalizeHost($host) : '';
 
         return $host === $this->host ? $this : $this->withComponent('host', $host);
     }
@@ -352,15 +352,17 @@ final class Uri implements \Stringable
     }
 
     /**
+     * Normalize and validate an individual host without constructing a URI.
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
-    private function asciiHost(string $host): string
+    public static function normalizeHost(string $host): string
     {
         if ($host === '' || preg_match('/[\x00-\x20\x7f\/\\\\@?#]/', $host) === 1) {
             throw new InvalidArgumentException("Invalid host: {$host}");
         }
         if ($host[0] === '[') {
-            return $this->ipv6Host($host);
+            return self::ipv6Host($host);
         }
 
         if (function_exists('idn_to_ascii')) {
@@ -406,9 +408,10 @@ final class Uri implements \Stringable
     }
 
     /**
+     * @psalm-taint-specialize
      * @throws \InvalidArgumentException
      */
-    private function ipv6Host(string $host): string
+    private static function ipv6Host(string $host): string
     {
         if (!str_ends_with($host, ']')) {
             throw new InvalidArgumentException("Invalid host: {$host}");

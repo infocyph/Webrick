@@ -56,6 +56,7 @@ final class RouterArtifactCompiler
      * @return array{path:string,meta:string,digest:string,source_sha256:string,fingerprint:string,routes:int}
      * @throws \RuntimeException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public function compile(RouterBuildResult $build, string $path): array
     {
@@ -124,6 +125,7 @@ final class RouterArtifactCompiler
     /**
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public function fingerprint(RouterBuildResult $build): string
     {
@@ -170,6 +172,7 @@ final class RouterArtifactCompiler
      * @return array{0:array<int,mixed>,1:array<int,array<string,mixed>>}
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     private function indexedRuntimePayloads(RouterBuildResult $build): array
     {
