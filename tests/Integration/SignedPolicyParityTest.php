@@ -132,31 +132,7 @@ final class SignedPolicyParityTest extends TestCase
     #[DataProvider('modes')]
     public function testRoutePolicyAndControlParity(string $mode, Closure $matcherFactory): void
     {
-        $register = static function (Registrar $routes): void {
-            $cors = new Cors(origins: ['https://client.example.test'], methods: 'GET, HEAD, OPTIONS', headers: ['X-Client'], maxAgeSeconds: 120, allowCredentials: true);
-            $outer = static fn(Request $request, Closure $next): Response => $next($request->withAttribute('trace', 'outer'))->withHeader('X-Outer', 'yes');
-            $inner = static fn(Request $request, Closure $next): Response => $next($request->withAttribute('trace', 'outer' === $request->getAttribute('trace') ? 'outer,inner' : 'wrong'))->withHeader('X-Inner', 'yes');
-            $routes->group('/v2', 'api.example.test', [VaryAccumulatorMiddleware::class, $outer], 'v2.', static function (Registrar $group) use ($cors, $inner): void {
-                $group->get('/reports/{id:int}', static function (Request $request, int $id): Response {
-                    $trace = $request->getAttribute('trace');
-                    $charset = $request->getAttribute('negotiated.charset');
-
-                    return Response::plaintext('report:' . $id, 200)
-                        ->withHeader('X-Trace', is_string($trace) ? $trace : 'missing')
-                        ->withHeader('X-Charset', is_string($charset) ? $charset : 'missing')
-                        ->withHeader('X-Capture-Parity', $request->getAttribute('route_params') === ['id' => '42'] && $request->getAttribute('route.params') === ['id' => '42'] && $request->getAttribute('params') === ['id' => '42'] ? 'yes' : 'no');
-                }, [
-                    'middleware' => [$inner, CorsMiddleware::class, NegotiationMiddleware::class],
-                    'attributes' => ['cors' => $cors, 'produces' => new Produces(['text/plain'], ['utf-8'])],
-                ]);
-                $group->options('/reports/{id:int}', static fn(): Response => Response::plaintext('unexpected options handler', 500), [
-                    'middleware' => [CorsMiddleware::class],
-                    'attributes' => ['cors' => $cors],
-                ]);
-            });
-            $routes->get('/public', static fn(): Response => Response::plaintext('public', 200));
-            $routes->get('/integer/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
-        };
+        $register = self::policyRoutes();
         $builder = ContainerBuilder::create('webrick.route-policy.' . bin2hex(random_bytes(6)))->input(Request::class);
         $directory = sys_get_temp_dir() . '/webrick-route-policy-' . bin2hex(random_bytes(6));
         if (!mkdir($directory, 0700)) {
@@ -176,7 +152,16 @@ final class SignedPolicyParityTest extends TestCase
             }
 
             $target = 'https://api.example.test/v2/reports/42';
-            $send = static fn(string $method, string $uri, array $headers = []): Response => $kernel->handle(Request::fake(method: $method, uri: $uri, headers: $headers));
+            $send = static function (string $method, string $uri, array $headers = []) use ($kernel): Response {
+                $normalized = [];
+                foreach ($headers as $name => $value) {
+                    if (is_string($name) && is_string($value)) {
+                        $normalized[$name] = $value;
+                    }
+                }
+
+                return $kernel->handle(Request::fake(method: $method, uri: $uri, headers: $normalized));
+            };
             $headers = ['Origin' => 'https://client.example.test', 'Accept' => 'text/plain', 'Accept-Charset' => 'utf-8'];
             $response = $send('GET', $target, $headers);
             self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
@@ -217,5 +202,49 @@ final class SignedPolicyParityTest extends TestCase
         } finally {
             \cleanTestCache($directory);
         }
+    }
+
+    /** @return Closure(Registrar):void */
+    private static function policyRoutes(): Closure
+    {
+        return static function (Registrar $routes): void {
+            $cors = new Cors(origins: ['https://client.example.test'], methods: 'GET, HEAD, OPTIONS', headers: ['X-Client'], maxAgeSeconds: 120, allowCredentials: true);
+            $outer = static function (Request $request, Closure $next): Response {
+                $response = $next($request->withAttribute('trace', 'outer'));
+                if (!$response instanceof Response) {
+                    throw new RuntimeException('Expected outer response.');
+                }
+
+                return $response->withHeader('X-Outer', 'yes');
+            };
+            $inner = static function (Request $request, Closure $next): Response {
+                $response = $next($request->withAttribute('trace', 'outer' === $request->getAttribute('trace') ? 'outer,inner' : 'wrong'));
+                if (!$response instanceof Response) {
+                    throw new RuntimeException('Expected inner response.');
+                }
+
+                return $response->withHeader('X-Inner', 'yes');
+            };
+            $routes->group('/v2', 'api.example.test', [VaryAccumulatorMiddleware::class, $outer], 'v2.', static function (Registrar $group) use ($cors, $inner): void {
+                $group->get('/reports/{id:int}', static function (Request $request, int $id): Response {
+                    $trace = $request->getAttribute('trace');
+                    $charset = $request->getAttribute('negotiated.charset');
+
+                    return Response::plaintext('report:' . $id, 200)
+                        ->withHeader('X-Trace', is_string($trace) ? $trace : 'missing')
+                        ->withHeader('X-Charset', is_string($charset) ? $charset : 'missing')
+                        ->withHeader('X-Capture-Parity', $request->getAttribute('route_params') === ['id' => '42'] && $request->getAttribute('route.params') === ['id' => '42'] && $request->getAttribute('params') === ['id' => '42'] ? 'yes' : 'no');
+                }, [
+                    'middleware' => [$inner, CorsMiddleware::class, NegotiationMiddleware::class],
+                    'attributes' => ['cors' => $cors, 'produces' => new Produces(['text/plain'], ['utf-8'])],
+                ]);
+                $group->options('/reports/{id:int}', static fn(): Response => Response::plaintext('unexpected options handler', 500), [
+                    'middleware' => [CorsMiddleware::class],
+                    'attributes' => ['cors' => $cors],
+                ]);
+            });
+            $routes->get('/public', static fn(): Response => Response::plaintext('public', 200));
+            $routes->get('/integer/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
+        };
     }
 }

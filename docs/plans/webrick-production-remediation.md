@@ -23,7 +23,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B06 | Psalm next logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
 | B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers and QA PASS at 777dda7 |
 | B08 | Attribute registration and route metadata parity | Verified five matcher-mode attribute regressions at 0705a3f (run 47539753453); broader policy qualification B10 |
-| B09 | Signed URL and request contract qualification | Configured middleware and current request binding implemented; typed integer route argument conversion added; full regression pending |
+| B09 | Signed URL and request contract qualification | Verified B09 analyzers on all PHP versions and signed policy regression at d338481 (47540670786; superseded final QA job); downstream qualification pending |
 | B10 | Compiled routing and policy parity | Nonempty route capture aliases aligned; four-mode CORS, negotiation, method/domain and middleware parity regressions added; hosted verification pending |
 | B11 | Browser/session/host integration and ownership classification | Pending |
 | B12 | Files, streams, response policies and admission regression qualification | Pending |
@@ -126,3 +126,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B09 verification: 47540362300 PHP 8.4 lowest QA Pest PASS (including the four signed-policy regressions and padded integer cases); only Pint method ordering failed QA. PHP 8.6 PHPStan PASS, Psalm flagged two propagated InvalidArgumentException contracts. Correct ordering and annotations without weakening checks. Fresh full matrix required.
 
 - B10: upstream compiled-policy workload mirrored with synthetic domains and explicit OPTIONS route; cover CORS allow/deny and preflight, exact Vary token set, rejected media and charset, middleware ordering and isolation, raw capture aliases, HEAD, 404/405 and direct integer argument binding. Align compiled nonempty route metadata aliases with dynamic dispatch; do not hydrate metadata for bare static routes. Full four-mode matrix and upstream playground remain required.
+
+- B10 follow-up: run 47540928685 failed four new policy tests at registration; 866 existing tests passed. Unnamed routes inside a named group incorrectly inherited the prefix as a complete name, colliding with siblings. Prefix only declared names, leave aliases scoped as before; add regression for unnamed siblings. Refactor policy fixture registration and validate middleware response types and header inputs to address six PHPStan diagnostics. No removal of policy assertions. Runwire 4 integration passed all three PHP versions (47540928266).
