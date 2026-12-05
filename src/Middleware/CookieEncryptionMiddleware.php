@@ -50,6 +50,7 @@ final readonly class CookieEncryptionMiddleware
     /**
      * @param string|array<int,string> $keyOrKeys
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -64,6 +65,10 @@ final readonly class CookieEncryptionMiddleware
         private ?string $defaultSameSite = 'Lax',
         int $activeKid = 0,
     ) {
+        if (!\extension_loaded('openssl')) {
+            throw new RuntimeException('Cookie encryption requires ext-openssl.');
+        }
+
         $keys = is_array($keyOrKeys) ? array_values($keyOrKeys) : [$keyOrKeys];
         if ($keys === []) {
             throw new InvalidArgumentException('At least one key is required.');

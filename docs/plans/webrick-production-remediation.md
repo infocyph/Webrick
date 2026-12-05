@@ -17,7 +17,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | --- | --- | --- |
 | B01 | Refresh baseline, inspect incoming changes, review repository and CI evidence | Baseline reviewed; full source audit remains B13 |
 | B02 | Latest compatible dependencies and Runwire integration migration | Pending |
-| B03 | Extension declarations and dependency contracts | Pending |
+| B03 | Extension declarations and dependency contracts | Implemented; hosted verification pending |
 | B04 | PHPStan and reference integrity | Pending |
 | B05 | Psalm first logical group | Pending |
 | B06 | Psalm next logical group | Pending |
@@ -82,3 +82,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - [Patched main CI](https://github.com/infocyph/Webrick/actions/runs/47533501548): PHP 8.5 analysis reports 4 PHPStan and 230 Psalm errors (40 printed extension diagnostics); all three prefer-lowest QA and benchmark jobs passed, all three prefer-stable QA and analysis jobs failed. These are historical counts for that revision, not a final branch result.
 - Rules: EXEC-01/03, CORE-01, FLOW-01/02, CONFIG-02, MEM/SEC/OPS lifecycle boundaries; baseline evidence recorded, broader verification pending. Current PHPForge rules blob `c1f68be02b22a4d3377b7be91f563b12e7f68955`.
 - Dependency release candidates verified: InterMix 11.3, CacheLayer 4.2, Pathwise 4.3, Runwire 4.0.1. Runwire protocol migration requires coordinated source, test, workflow and docs changes.
+
+- B03: CONFIG-02/FLOW-02/COMPAT: declare required ext-filter; declare development ext-curl/ext-redis; document optional compression, XML, OpenSSL and OPcache extensions without requiring them for routing-only consumers. Explicitly reject missing OpenSSL when cookie encryption is selected. Targets 40 reported extension findings; actual analyzer reduction and clean install pending CI. No detector changes.
