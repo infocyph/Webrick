@@ -21,8 +21,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B04 | PHPStan and reference integrity | Verified on PHP 8.4/8.5/8.6 at 4824259 |
 | B05 | Psalm first logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
 | B06 | Psalm next logical group | Verified: PHP 8.4/8.5/8.6 Psalm PASS at e34637d |
-| B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers PASS on PHP 8.4/8.5/8.6 at e34637d; final style-only follow-up CI pending |
-| B08 | Attribute registration and route metadata parity | Pending |
+| B07 | Remaining Psalm findings and zero-error verification | Verified: both analyzers and QA PASS at 777dda7 |
+| B08 | Attribute registration and route metadata parity | Route middleware merge implemented; hosted regression verification pending |
 | B09 | Signed URL and request contract qualification | Pending |
 | B10 | Compiled routing and policy parity | Pending |
 | B11 | Browser/session/host integration and ownership classification | Pending |
@@ -110,3 +110,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B07f: B07d PHP 8.5 hosted analysis reduced upload sinks to four, but class-level taint specialization incorrectly implied immutability for the mutable upload value object. Remove that annotation; retain actual PHP registry ownership check and scoped source validator. Apply same native normalization to NativeServerRequest::createFromGlobals and fix verified Pint ordering diagnostics. Re-evaluate residual taint traces on the next run.
 
 - B07g/h: hosted [run 47537922108](https://github.com/infocyph/Webrick/actions/runs/47537922108) at e34637d verified PHPStan PASS and Psalm PASS on PHP 8.4, 8.5 and 8.6; zero blocking findings in both analyzers. Clean install, strict Sphinx/no-dev archive and Runwire lifecycle matrix (47537921829) also passed. The remaining QA diagnostic is Pint ordered_class_elements for UploadedFile::fromSapiSpec/fromSpec. Reorder these two methods only; refresh the existing full-file sanitizer checksum with no alteration to its implementation, test or scope. Final CI remains required; no performance or release claim.
+
+- B08: baseline 777dda7 green (47538236847, 47538236654). WEB-002: AttributeRouteLoader now appends each Route attribute's own middleware to method middleware without contaminating sibling repeatable declarations. Existing group/class scope composition remains unchanged. Add registration and execution coverage across dynamic fused/sharded/generated and compiled fused/sharded. Hosted tests pending; further policy and authorization qualification remains B10.

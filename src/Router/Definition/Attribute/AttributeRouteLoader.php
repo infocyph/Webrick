@@ -94,7 +94,7 @@ final class AttributeRouteLoader
         }
 
         $opts = [
-            'middleware' => $methodMw,
+            'middleware' => [...$methodMw, ...$rAttr->middleware],
             'attributes' => $attributes,
         ];
 

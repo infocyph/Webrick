@@ -37,6 +37,7 @@ final class TestController
      * @throws \RuntimeException
      */
     #[Route(method: 'GET', path: '/info', name: 'test.info', middleware: [TestMiddleware::class])]
+    #[Route(method: 'GET', path: '/info-public', name: 'test.info-public')]
     public function info(): Response
     {
         return Response::json([
