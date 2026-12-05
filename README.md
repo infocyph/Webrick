@@ -33,16 +33,17 @@ runtime from an environment string.
 - Optional Runwire 4.0.1+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
 - Request-local state and explicit InterMix scopes for persistent workers.
 - Signed/temporary URLs, range requests, conditional responses and cache policy handling.
-- Negotiation, compression, response cache, throttling, telemetry, request limits,
-  CORS/security policies and optional cookie encryption.
-- Optional [risk admission](docs/middleware/risk-admission.rst) with host-supplied
+- Negotiation, compression, cache validators, PSR-6 response caching and Vary handling.
+- Gateway hardening, request limits, CORS/security policies, optional cookie encryption, atomic throttling and route-specific risk admission.
+- Request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
+- Optional route-specific risk admission with host-supplied
   allow/challenge/deny/unavailable decisions, route opt-in and explicit shadow mode.
 - Optional PSR-7 and CacheLayer interoperability without making either part of the hot core.
 
 ## Requirements
 
-- PHP 8.4+
-- Composer 2.x
+- PHP 8.4+ (CI covers PHP 8.4, 8.5 and 8.6)
+- Composer 2.x and `ext-filter`
 - InterMix `^11.3`
 
 Install:
@@ -62,7 +63,7 @@ atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
 
-Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2. A host that selects the Runwire runtime bridge
+Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; HTTP/3 is outside its supported Webrick integration scope. A host that selects the Runwire runtime bridge
 provides a compatible Runwire 4.0.1+ installation; ordinary Webrick/SAPI use and
 Webrick's direct runtime adapters do not require it. When the host also uses
 InterMix's Runwire integration, Webrick borrows that exact request/scope context
@@ -222,8 +223,7 @@ Classic synchronous SAPIs use `DefaultEmitter`; CLI uses `CliEmitter`. If a host
 framework owns response emission, return/adapt the Webrick response instead of
 emitting it twice.
 
-See [`docs/deployments/runwire.rst`](docs/deployments/runwire.rst) for the Runwire
-and Foundation/application handoff contract.
+See the Runwire deployment guide in the [Webrick documentation](https://docs.infocyph.com/projects/webrick/) for the host/application handoff contract.
 
 ## Matcher cache tooling
 
@@ -311,8 +311,10 @@ acceptance is tested without making either project a Webrick dependency.
 
 Use same-run ratios against controls and judge sustainable successful full HTTP
 throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
-release diagnostics; tune production code only when representative measurements
-show a regression.
+release diagnostics, not an end-to-end throughput claim. Hosted release certification
+compares an exact candidate with a reviewed compatible reference; candidate playground
+qualification installs the actual candidate archive through Composer. Published-package
+consumer checks remain separate.
 
 ## Security
 

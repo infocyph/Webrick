@@ -42,10 +42,13 @@ native types only in an explicitly breaking release.
 Runtime release certification
 -----------------------------
 
-For Webrick 6.1, normal PR QA runs Security & Standards, Sphinx and
-functional integration. Code-relevant feature-branch pushes run the
-independent 6.0.4-to-candidate A/B acceptance workflow; source-identical
-A/A measurement diagnostics remain separately manual.
+Normal PR QA runs Security & Standards, Sphinx, functional integration and
+focused candidate playground qualification. The full routing and HTTP candidate
+matrices are selectable through the qualification workflow or by advancing the
+explicit qualification/webrick-routing and qualification/webrick-http branches
+to the reviewed PR SHA. The candidate is installed through Composer from its
+archive, not by editing vendor files. Published-package consumer qualification
+is separate. Source-identical A/A measurement diagnostics remain separately manual.
 The PHPForge benchmark matrix is also deferred on intermediate pull requests
 without disabling PHPForge's QA, PHPStan, Psalm, taint analysis, security, or
 package checks. On the final candidate SHA, manually invoke
@@ -55,17 +58,20 @@ runs retain normal benchmark coverage.
 
 After all non-performance work passes at the final SHA, invoke
 ``Runtime Release Certification`` via GitHub Actions
-``workflow_dispatch`` on that exact branch and require every SAPI/Runwire
-performance aggregation and protocol/soak job to pass. Do not treat
-the deferral as a waived release gate or lower the budgets.
+``workflow_dispatch`` on that exact branch, or advance the explicit
+qualification/webrick-runtime branch to that SHA. The branch launch verifies
+successful ordinary PR checks before invoking timed certification and runs the
+PHPForge benchmark matrix. Require every SAPI/Runwire performance aggregation
+and protocol/soak job to pass. Do not treat deferral as a waived release gate
+or lower the budgets.
 
 The ``.github/certification/load-benchmark.sh`` harness measures nine
 unprotected routing workloads, one optional admission workload and six
 contention/worker-stress workloads: deterministic admission, Redis
 counters, atomic clearance consumption, valid and invalid bcrypt-cost-10 logins,
-and bounded synthetic provider latency. Baseline uses ordinary host middleware;
-candidate uses ``RiskAdmissionMiddleware`` with the same host policy and account
-lookup. Wrong-password responses are measured separately from successful logins.
+and bounded synthetic provider latency. The legacy 6.0.4 reference uses ordinary host middleware; the reviewed
+post-migration reference uses ``RiskAdmissionMiddleware`` on both sides with the
+same host policy and account lookup. Wrong-password responses are measured separately from successful logins.
 Persistent Runwire workers reuse an immutable middleware binding per protected
 workload. PHP-FPM constructs the binding within each request's PHP lifecycle.
 Both runtimes evaluate each request afresh. Risk middleware is registered
@@ -136,7 +142,7 @@ checking their queues within the ordinary two-second control deadline. Runwire's
 queue gauge is sampled after request completion; idle time alone does not refresh
 it. All settling observations and lifecycle events are retained on failure too.
 
-The performance reference is immutable Webrick ``6.0.4`` (the PR base source
+The historical performance reference is immutable Webrick ``6.0.4`` (the historical base source
 SHA ``981d095``), with the reviewed cancellation-only backport in
 ``baseline-cancellation.diff``. The old adapter lets asynchronous
 transport cancellation escape and kills workers; it cannot provide a valid
@@ -149,6 +155,14 @@ against corrected main; it does not certify unpatched main. Once main contains a
 recognized correction, no patch is applied. Any other adapter revision requires
 review and renewed pins. Dependency equivalence and every existing correctness,
 worker-lifecycle and performance gate remain mandatory.
+
+The reviewed post-migration reference is the green B12d commit
+``8c6cf8cd669623e9fe127c3752f247a6db7e2809``. It has identical runtime,
+admission and Composer requirements to the pre-optimization candidate. The
+same-runtime profile requires distinct source revisions, identical manifests
+and identical complete resolved Composer locks, and publishes lock hashes.
+It measures regression relative to that reference, not a claim of equivalence
+with a published historical release. Unreviewed reference selection is rejected.
 
 The local provider HTTP tests exercise configurable endpoints, strict reply
 binding, bounded bodies, 4xx/5xx responses, redirects and timeouts without a retry.
@@ -183,108 +197,36 @@ Unit Testing Middleware
 Example: ThrottleMiddleware
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+Test the fixed-window behavior without a distributed service using an explicitly
+enabled development-only approximate pool. Production requires an atomic
+counter; direct middleware rejection raises an HTTP exception which the kernel
+renders as 429.
+
 .. code:: php
 
-   <?php
-
-   use PHPUnit\Framework\TestCase;
+   use Infocyph\CacheLayer\Cache\Cache;
+   use Infocyph\Webrick\Exceptions\HttpException;
    use Infocyph\Webrick\Middleware\ThrottleMiddleware;
    use Infocyph\Webrick\Request\Request;
    use Infocyph\Webrick\Response\Response;
 
-   class ThrottleMiddlewareTest extends TestCase
-   {
-       private \Infocyph\CacheLayer\Cache\Adapter\ArrayCacheAdapter $cache;
+   $middleware = new ThrottleMiddleware(
+       max: 2,
+       window: 60,
+       pool: Cache::memory('webrick-throttle-test'),
+       identifierResolver: static fn(Request $request): string => 'test-client',
+       allowApproximateFallback: true,
+   );
+   $request = Request::fake(method: 'GET', uri: '/api/test');
+   $next = static fn(Request $request): Response => Response::json(['ok' => true]);
 
-       protected function setUp(): void
-       {
-           $this->cache = new \Infocyph\CacheLayer\Cache\Adapter\ArrayCacheAdapter();
-       }
+   expect($middleware($request, $next)->getStatusCode())->toBe(200);
+   expect($middleware($request, $next)->getStatusCode())->toBe(200);
+   expect(fn() => $middleware($request, $next))->toThrow(HttpException::class);
 
-       public function testAllowsRequestsWithinLimit(): void
-       {
-           $throttle = new ThrottleMiddleware(
-               max: 5,
-               window: 60,
-               pool: $this->cache
-           );
-
-           $req = $this->createRequest('/api/test');
-           $next = fn($r) => Response::json(['ok' => true]);
-
-           // First 5 should pass
-           for ($i = 0; $i < 5; $i++) {
-               $resp = $throttle($req, $next);
-               $this->assertEquals(200, $resp->getStatusCode());
-               $this->assertEquals(5, (int)$resp->getHeaderLine('X-RateLimit-Limit'));
-               $this->assertEquals(5 - $i - 1, (int)$resp->getHeaderLine('X-RateLimit-Remaining'));
-           }
-
-           // 6th should be throttled
-           $resp = $throttle($req, $next);
-           $this->assertEquals(429, $resp->getStatusCode());
-           $this->assertNotEmpty($resp->getHeaderLine('Retry-After'));
-       }
-
-       public function testResetsAfterWindow(): void
-       {
-           $throttle = new ThrottleMiddleware(
-               max: 2,
-               window: 1,  // 1 second window
-               pool: $this->cache
-           );
-
-           $req = $this->createRequest('/api/test');
-           $next = fn($r) => Response::json(['ok' => true]);
-
-           // Exhaust limit
-           $throttle($req, $next);
-           $throttle($req, $next);
-
-           // Should be throttled
-           $resp = $throttle($req, $next);
-           $this->assertEquals(429, $resp->getStatusCode());
-
-           // Wait for window to pass
-           sleep(2);
-
-           // Should work again
-           $resp = $throttle($req, $next);
-           $this->assertEquals(200, $resp->getStatusCode());
-       }
-
-       public function testDifferentIpsGetSeparateLimits(): void
-       {
-           $throttle = new ThrottleMiddleware(
-               max: 2,
-               window: 60,
-               pool: $this->cache
-           );
-
-           $next = fn($r) => Response::json(['ok' => true]);
-
-           // IP 1
-           $req1 = $this->createRequest('/api/test', '203.0.113.1');
-           $throttle($req1, $next);
-           $throttle($req1, $next);
-           $resp1 = $throttle($req1, $next);
-           $this->assertEquals(429, $resp1->getStatusCode());
-
-           // IP 2 should still work
-           $req2 = $this->createRequest('/api/test', '203.0.113.2');
-           $resp2 = $throttle($req2, $next);
-           $this->assertEquals(200, $resp2->getStatusCode());
-       }
-
-       private function createRequest(string $path, string $ip = '203.0.113.10'): Request
-       {
-           return Request::fake(
-               headers: ['X-Forwarded-For' => $ip],
-               method: 'GET',
-               uri: $path,
-           );
-       }
-   }
+The repository also verifies concurrent exact admission through an atomic
+counter adapter. A passing local approximate test does not certify distributed
+throttling.
 
 --------------
 

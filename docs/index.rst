@@ -11,8 +11,11 @@ What you get
 - Signed URLs: relative or absolute signing, TTL or explicit expiry, ignored query parameters and key rotation.
 - Error boundary: typed HTTP exceptions, negotiated error rendering and an optional process-level ``PhpErrorBridge``.
 - Middleware: explicit pre-global/post-global stacks, aliases, tagged application middleware and compiled execution plans.
+- Representation policies: negotiation, compression, conditional validators, response caching and Vary handling.
+- Security and admission: gateway hardening, request limits, CORS/security policies, signed URL verification, atomic throttling, optional encrypted cookies and route-specific host-owned risk decisions.
+- Operations: request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
 - Responses: JSON, plaintext, redirects, streaming, ranged files/downloads and views.
-- Runtime boundaries: synchronous emitters, direct persistent-runtime adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers.
+- Runtime boundaries: synchronous emitters, direct persistent-runtime adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers (HTTP/1.1 and HTTP/2 only).
 - DI lifecycle: the application owns InterMix; Webrick receives the host ``RuntimeContainerInterface`` in development and the host ``ProductionContainer`` in compiled production.
 - Deployment artifacts: matcher caches are independent from the strict compiled Webrick + InterMix production release artifact.
 
