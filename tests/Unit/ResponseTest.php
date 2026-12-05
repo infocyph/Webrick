@@ -188,6 +188,22 @@ describe('Response', function () {
         }
     })->with(['ETag', 'etag', 'eTaG']);
 
+    it('serves a file range only for an exact If-Range date', function (string $date, int $status): void {
+        $response = Response::rangedFile(
+            Request::fake(headers: ['Range' => 'bytes=0-9', 'If-Range' => $date], uri: '/file'),
+            __FILE__,
+            'text/plain',
+            ['Last-Modified' => 'Tue, 14 Nov 2023 22:13:20 GMT'],
+        );
+
+        expect($response->getStatusCode())->toBe($status);
+        $response->getBody()->close();
+    })->with([
+        ['Tue, 14 Nov 2023 22:13:19 GMT', 200],
+        ['Tue, 14 Nov 2023 22:13:20 GMT', 206],
+        ['Tue, 14 Nov 2023 22:13:21 GMT', 200],
+    ]);
+
     it('rejects nonlocal ranged-file paths before metadata lookup', function (string $path): void {
         $response = Response::rangedFile(Request::fake(uri: '/file'), $path);
 
