@@ -82,7 +82,7 @@ final class CompiledTaggedMiddlewareTest extends TestCase
                 static fn(): Response => $dispatcher->dispatch(0, $plan, $request, ['id' => $id]),
                 [Request::class => $request],
             );
-            self::assertInstanceOf(Response::class, $response);
+            self::assertSame(200, $response->getStatusCode());
             self::assertSame('/tag/' . $id, $response->getHeaderLine('X-Tagged-pre'));
             self::assertSame('/tag/' . $id, $response->getHeaderLine('X-Tagged-post'));
         }

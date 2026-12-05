@@ -433,15 +433,15 @@ final readonly class CookieEncryptionMiddleware
     /** @return list<array{0:int,1:string}> */
     private function keysToTry(?int $kid): array
     {
-        if ($kid !== null) {
-            return isset($this->keys[$kid]) ? [[$kid, $this->keys[$kid]]] : [];
+        if ($kid === null) {
+            return array_map(
+                static fn(int $index, string $key): array => [$index, $key],
+                array_keys($this->keys),
+                $this->keys,
+            );
         }
 
-        return array_map(
-            static fn(int $index, string $key): array => [$index, $key],
-            array_keys($this->keys),
-            $this->keys,
-        );
+        return isset($this->keys[$kid]) ? [[$kid, $this->keys[$kid]]] : [];
     }
 
     /**

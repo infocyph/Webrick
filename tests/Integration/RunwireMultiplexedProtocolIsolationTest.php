@@ -161,7 +161,7 @@ final class RunwireMultiplexedWriterFixture implements ResponseWriterInterface
     #[\Override]
     public function onDrain(callable $callback): ResponseWriterInterface
     {
-        Closure::fromCallable($callback);
+        unset($callback);
 
         return $this;
     }

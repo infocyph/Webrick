@@ -18,7 +18,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B01 | Refresh baseline, inspect incoming changes, review repository and CI evidence | Baseline reviewed; full source audit remains B13 |
 | B02 | Latest compatible dependencies and Runwire integration migration | Composer floors updated; HTTP/1.1 and HTTP/2 only; verification pending |
 | B03 | Extension declarations and dependency contracts | Implemented; hosted verification pending |
-| B04 | PHPStan and reference integrity | Pending |
+| B04 | PHPStan and reference integrity | Five PHPStan findings and QA scanner/Rector remediated; CI pending |
 | B05 | Psalm first logical group | Pending |
 | B06 | Psalm next logical group | Pending |
 | B07 | Remaining Psalm findings and zero-error verification | Pending |
@@ -88,3 +88,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B02: CORE-01/COMPAT-01/CONFIG-02/FLOW-02: updated direct Composer floors to InterMix 11.3, CacheLayer 4.2, Pathwise 4.3, Runwire 4.0.1. PHPForge stays on dev-main; Opis Closure 4.5.0 and PSR Cache 3.0.0, Log 3.0.2, HTTP Factory 1.1.0, HTTP Message 2.0 already satisfy current stable floors. The maintainer explicitly approved limiting supported protocols to HTTP/1.1 and HTTP/2. Retain two-stream success and cancellation isolation in HTTP/2, real H1/H2 certification, and all supported runtime gates. Remove obsolete transport tooling, jobs, API references and deployment guidance. Preserve historic upgrade notes. Existing 6.0.4 comparison requires identical runtime package versions; B18 must establish a valid comparable performance control without relaxing budgets. Hosted clean install, PHP matrix, reference scan and remaining documentation audit pending. No release version chosen.
 
 - B02 follow-up: removed remaining unsupported protocol guidance from the README and runtime docs; explicitly included both supported multiplexing scenarios in the focused integration gate. No change to performance limits or security gates. Full-tree reference scan and hosted verification remain pending.
+
+- B04: FLOW-02/TYPE-01/STRUCT/SEC: five PHPStan diagnostics targeted (redundant quality and response type checks, cookie key selection nesting, scoped response assertion replaced by status assertion, unused test callback conversion). Apply Rector's two equivalent class-name constants. Reviewed cert-server against the previously hashed source byte-for-byte: only retired transport argument, import and option removed, sanitizer and path authority unchanged; refresh existing whole-file sanitizer hashes without expanding taint policy. CertificationPathBoundaryTest remains unchanged. Prior run 47534849057 had 5 PHPStan / 191 Psalm, clean install and archive/Sphinx passed; run 47534848705 passed all PHP versions. B03 extension diagnostics absent in post-upgrade logs. All new results pending hosted CI.
