@@ -126,6 +126,61 @@ jobs:
           }
           ' "$consumer"
 
+      - name: Verify optional OpenTelemetry SDK integration in archived consumer
+        shell: bash
+        run: |
+          consumer="$RUNNER_TEMP/webrick-consumer"
+          composer config --working-dir="$consumer" prefer-stable true
+          composer require --working-dir="$consumer" --no-update "open-telemetry/sdk:^1"
+          composer update --working-dir="$consumer" --no-dev --no-interaction --no-progress --prefer-dist
+          php -r '
+          require $argv[1] . "/vendor/autoload.php";
+          $exporter = new \OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter();
+          $provider = \OpenTelemetry\SDK\Trace\TracerProvider::builder()
+              ->addSpanProcessor(new \OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor($exporter))
+              ->build();
+          $sdkScope = \OpenTelemetry\SDK\Sdk::builder()->setTracerProvider($provider)->buildAndRegisterGlobal();
+          try {
+              $previous = \OpenTelemetry\Context\Context::getCurrent();
+              $middleware = new \Infocyph\Webrick\Middleware\TelemetryMiddleware(enableOtelIntegration: true);
+              $request = \Infocyph\Webrick\Request\Request::fake(uri: "https://example.test/otel");
+              $started = (int) (microtime(true) * 1_000_000_000);
+              $response = $middleware($request, static fn(): \Infocyph\Webrick\Response\Response
+                  => \Infocyph\Webrick\Response\Response::plaintext("ok", 200));
+              if ($response->getStatusCode() !== 200 || $response->getStringBody() !== "ok"
+                  || \OpenTelemetry\Context\Context::getCurrent() !== $previous) {
+                  throw new RuntimeException("Successful telemetry request or scope cleanup failed.");
+              }
+              $failure = new RuntimeException("fixture handler failure");
+              try {
+                  $middleware($request, static fn(): never => throw $failure);
+                  throw new RuntimeException("Expected handler failure.");
+              } catch (RuntimeException $error) {
+                  if ($error !== $failure || \OpenTelemetry\Context\Context::getCurrent() !== $previous) {
+                      throw new RuntimeException("Telemetry changed the handler exception or leaked its scope.", 0, $error);
+                  }
+              }
+              $spans = $exporter->getSpans();
+              if (count($spans) !== 2) {
+                  throw new RuntimeException("Expected two completed exported spans.");
+              }
+              foreach ($spans as $index => $span) {
+                  if ($span->getKind() !== \OpenTelemetry\API\Trace\SpanKind::KIND_SERVER
+                      || $span->getStartEpochNanos() < $started - 1_000_000
+                      || $span->getEndEpochNanos() < $span->getStartEpochNanos()
+                      || $span->getStatus()->getCode() !== ($index === 0
+                          ? \OpenTelemetry\API\Trace\StatusCode::STATUS_OK
+                          : \OpenTelemetry\API\Trace\StatusCode::STATUS_ERROR)) {
+                      throw new RuntimeException("Invalid exported span kind, epoch timestamps or status.");
+                  }
+              }
+              echo "Verified real SDK span status, epoch timestamps and scope cleanup.\n";
+          } finally {
+              $sdkScope->detach();
+              $provider->shutdown();
+          }
+          ' "$consumer"
+
       - name: Verify archived package with PHP 8.4
         uses: shivammathur/setup-php@v2
         with:
