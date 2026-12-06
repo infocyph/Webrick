@@ -34,50 +34,6 @@ final class CompiledMatcherPatternCompiler
 
     /**
      * @param list<SegmentSpec> $segments
-     * @return array{0:string,1:array<string,string>}
-     * @throws \UnexpectedValueException
-     * @throws \LogicException
-     */
-    public static function namedPattern(array $segments, int $routeOrdinal): array
-    {
-        if ($segments === []) {
-            return ['/*', []];
-        }
-
-        $parts = [];
-        $params = [];
-        $parameterOrdinal = 0;
-        foreach ($segments as $segment) {
-            $type = $segment['type'] ?? null;
-            if ($type === 'lit') {
-                $literal = $segment['val'] ?? null;
-                if (!is_string($literal)) {
-                    throw new UnexpectedValueException('Compiled matcher literal is invalid.');
-                }
-                $parts[] = preg_quote($literal, '~');
-
-                continue;
-            }
-            if ($type !== 'var') {
-                throw new UnexpectedValueException('Compiled matcher segment type is invalid.');
-            }
-
-            $regex = $segment['regex'] ?? null;
-            $name = $segment['name'] ?? null;
-            if (!is_string($regex) || !is_string($name) || $name === '') {
-                throw new LogicException('Non-PCRE matcher segment cannot enter the PCRE fast lane.');
-            }
-
-            $capture = 'w' . $routeOrdinal . 'p' . $parameterOrdinal++;
-            $parts[] = '(?<' . $capture . '>' . self::segmentInner($regex) . ')';
-            $params[$capture] = $name;
-        }
-
-        return ['/*' . implode('/', $parts) . '/*', $params];
-    }
-
-    /**
-     * @param list<SegmentSpec> $segments
      * @return array{0:string,1:list<string>}
      * @throws \UnexpectedValueException
      * @throws \LogicException
