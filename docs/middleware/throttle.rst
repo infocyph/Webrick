@@ -147,7 +147,10 @@ Algorithm (Fixed Window)
 ------------------------
 
 Windows are aligned to Unix timestamps. Webrick derives a bounded, hashed
-cache key from the scope, resolved identity and window start. Atomic
+cache key from the scope, resolved identity and window start, using an
+explicit scope-length boundary. Version 4 counter keys replace version 3;
+coordinate worker upgrades because existing windows use a different namespace
+and counters restart on the new version. Atomic
 reservation increments the counter by the request cost and associates the
 remaining window TTL. A value above capacity rejects the request. Rejected
 attempts remain counted until the current window expires.

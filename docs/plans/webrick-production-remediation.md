@@ -35,7 +35,6 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B18 | Runtime and performance release certification | Deferred by maintainer; previous c1 p99 and soak failure retained; optional rerun 47614085828 not required for current release |
 | B19 | README, documentation and distribution verification | Strict Sphinx and archive verified at 26ac368; final README/intro and optional measurement wording submitted |
 | B20 | Cleanup and release readiness review | Historical reduced CI passed at 8af1e76; cleanup superseded by B21 onward; tracker restored |
-
 | B21a | RoadRunner failed upload metadata | Verified at 8846590, runs 47617986111 / 47617985870 |
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
 | B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
@@ -47,7 +46,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B27 | Routing/matcher/dispatch audit | B27a verified cumulatively at 4ace14b; broader review open |
 | B28 | Request/response/serialization audit | B28a verified 15/15 at 4ace14b; broader review open |
 | B29 | Middleware, security and trust boundaries | B29a redirect and request-framing correction submitted; broader review open |
-| B30 | Memory/cache/worker isolation audit | Pending |
+| B30 | Memory/cache/worker isolation audit | B30a throttle scope-key isolation and overflow-safe admission submitted; broader review open |
 | B31 | Telemetry, configuration and dependencies | Pending |
 | B32 | Documentation and distribution | Pending |
 | B33 | Final engineering audit and mandatory QA | Pending |
@@ -265,3 +264,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B28a REQUEST-03/MEM-09/TYPE-01: StringBody::getContents previously moved a cursor past EOF backward to the body length; advance by actual bytes read. Empty writes previously allocated zero padding for a beyond-EOF cursor (including potentially enormous offsets) despite writing zero bytes. Return zero before any body allocation, reuse byte count on nonempty writes. Regression covers past-EOF reads, empty writes at beginning/middle/end/PHP_INT_MAX, and subsequent real sparse writes. No interface changes or timed performance claim. B26d 79e752a verified all 15 applicable jobs in 47621616349 / 47621616107; exact-head B27a cumulative run 47621878033 / 47621877815 pending at time of implementation.
 
 - B28a verification: 4ace14b passed all 15 applicable jobs in Security & Standards 47622041010 and Runwire lifecycle 47622040730, cumulatively verifying B27a numeric matcher regressions and B28a body operations. B29a SEC-01/REQUEST-03: reject multiple Location field values rather than validating their comma-joined representation; validate Content-Length syntax and mutually exclusive framing headers even when body-size budget is disabled or method excluded. Preserve existing method-specific byte-limit semantics and Connection close policy. Add regression coverage and document behavior. Exact-head hosted verification pending.
+
+- B30a DATA-06/SEC-01/TYPE-01/OPS-02: throttle key concatenation allowed distinct scope/identity pairs (`a|b`, `c` versus `a`, `b|c`) to share an admission counter. Prefix scope with its byte length before hashing, retain bounded PSR-6-safe digest and version the namespace v4; document coordinated upgrade/counter reset. Preserve one atomic increment, TTL and existing admission semantics. Approximate admission compares cost against remaining capacity before adding, preventing overflow. Add independent delimiter-pair regression and update key-version assertion. No Foundation or Runwire edits, no performance claim. Hosted verification pending. B29a c456e79 CI 47622411661 / 47622411166 still running at review; two informational MixedAssignment threads remain open.
