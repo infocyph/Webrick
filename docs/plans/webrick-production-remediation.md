@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39c.5 analyzer corrections submitted; B39d.1 Generated method-discovery allocation reduction submitted. Hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B39c.5 analyzer corrections and B39d.1/2 method discovery submitted; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -77,7 +77,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39c.4 | Variable-depth adaptive decision indexes across all three matchers | All six QA, archive, clean install, Runwire and PR passed at ce36199; analysis failed |
 | B39c.5 | Resolve variable-depth analysis diagnostics | Submitted; hosted verification pending |
 | B39d.1 | Generated method discovery without parameter allocation | Implemented; hosted verification pending |
-| B39d.2 | Compact method existence discovery | Planned; Fused/Sharded |
+| B39d.2 | Compact method existence discovery | Implemented; hosted verification pending |
 | B39e | Sharded generation directory, single publication and known-only lookup | Planned; Sharded |
 | B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
 | B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
@@ -493,3 +493,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B39c.5 TYPE/STRUCT: ce36199 [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47658282293) all six QA passed, archive and clean install passed, three analysis jobs failed; representative 146109770850 reported PHPStan decision validator 13/12, dynamic engine 84/80, Psalm 5 findings (possibly undefined leaf steps/null argument, mixed numeric operands, two reference list mutations). Use a guarded iterative node lookup with empty-step miss, validate depths at every reachable node, use exact integer 75% threshold, build integer-indexed nodes and normalize list at publication. No analyzer suppression or gate relaxation. Runwire 47658281898 and PR 47658277643 passed. Hosted verification pending.
 
 - B39d.1 REQUEST/MEM: Generated previously assigned a named parameter array before its verb switch, even when the request method was not registered and only Allow discovery was needed. Emit the parameter expression exclusively in successful compact/rich returns, including implicit HEAD; no extra runtime branch, no change to route condition evaluation or Allow ordering. Add generated cache source regression and HEAD/DELETE behavioral check. Trade-off: parameter expressions repeat in mutually exclusive generated return branches; assess generated code footprint in B40c. Cache format unchanged; rebuild to receive optimized code. Compact existence-only lane remains B39d.2. Hosted verification pending.
+
+- B39d.2 REQUEST/MEM/STRUCT: unify adaptive and ordinary PCRE leaf execution, share method predicate evaluation, and pass capture intent through the existing method/bucket traversal. Cross-method fallback discovery verifies regex status and route MARK but skips named map construction; segment-local callable/regex/opcode checks retain order and skip parameter assignment on existence-only requests. Successful routes preserve named parameters. Native preg_match still collects positional captures/mark (needed for route-mark integrity); no claim of eliminating all allocations. Add mixed-lane regression, retain existing Allow/HEAD/OPTIONS/precedence coverage. No cache schema change. B39c.5 Runwire/PR passed, ordinary CI superseded; hosted verification pending.

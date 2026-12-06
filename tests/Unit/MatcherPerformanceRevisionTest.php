@@ -607,3 +607,23 @@ it('partitions dense literal cross-products into variable-depth leaves', functio
     expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($malformed))
         ->toThrow(UnexpectedValueException::class, 'decision tree link');
 });
+
+
+it('discovers allowed methods across mixed pcre and fallback lanes without changing named matches', function (Closure $factory): void {
+    $matcher = makeTestMatcher($factory);
+    $get = matcherRevisionRoute('GET', '/exist/{id:int}/{name}');
+    $post = matcherRevisionRoute('POST', '/exist/{id}/{name}');
+    $put = matcherRevisionRoute('PUT', '/exist/{id:alpha}/{name}');
+    $matcher->add($get);
+    $matcher->add($post);
+    $matcher->add($put);
+    $matcher->finalize();
+
+    $miss = $matcher->matchCompiled('DELETE', '*', '/exist/42/alice');
+    if (!$miss instanceof MatchOutcome) {
+        throw new UnexpectedValueException('Expected a method control outcome.');
+    }
+    expect($miss->type)->toBe(MatchOutcomeType::METHOD_NOT_ALLOWED)
+        ->and($matcher->matchCompiled('GET', '*', '/exist/42/alice'))->toBe([$get->getIndex(), ['id' => '42', 'name' => 'alice']])
+        ->and($matcher->matchCompiled('POST', '*', '/exist/42/alice'))->toBe([$post->getIndex(), ['id' => '42', 'name' => 'alice']]);
+})->with('compiled pcre ir matchers');
