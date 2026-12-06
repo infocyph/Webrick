@@ -106,9 +106,10 @@ test('runtime execution metadata stays request local and observes authoritative 
         cancelled: static fn(): bool => $state->cancelled,
         cancellationReason: static fn(): ?string => $state->reason,
     );
+    $original = Request::fake(uri: '/execution')->withAttribute('existing', 'preserved');
     $context = new RuntimeRequestContext(
         new RoutingInput('GET', '/execution'),
-        static fn(): Request => Request::fake(uri: '/execution'),
+        static fn(): Request => $original,
         new RuntimeCapabilities(
             'test-runtime',
             persistent: true,
@@ -128,7 +129,11 @@ test('runtime execution metadata stays request local and observes authoritative 
         ->and($execution->cancellationReason())->toBeNull();
 
     $request = $context->request();
-    expect($request->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBe($execution)
+    expect($request)->not->toBe($original)
+        ->and($request->getAttribute('existing'))->toBe('preserved')
+        ->and($original->getAttribute(RuntimeCapabilities::ATTRIBUTE))->toBeNull()
+        ->and($original->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBeNull()
+        ->and($request->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBe($execution)
         ->and($request->getAttribute(RuntimeCapabilities::ATTRIBUTE))->toBe($context->capabilities)
         ->and($context->capabilities->nativeRequestStreaming)->toBeTrue()
         ->and($context->capabilities->cancellationVisibility)->toBeTrue()
