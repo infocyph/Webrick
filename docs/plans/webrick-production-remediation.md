@@ -28,28 +28,28 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B11 | Browser/session/host integration and ownership classification | Webrick boundary and compiled middleware parity verified; Foundation readiness handed off, outside library scope |
 | B12 | Files, streams, response policies and admission regression qualification | Range, response policies and native multipart verified at 6f19ea1; B12h ordinary CI green at 6090fa7 |
 | B13 | Full 13-section engineering review and structural improvements | B13a/b verified; B13c cache token normalization and review reconciliation; broader inventory audit remains open |
-| B14 | Matcher, request and dispatcher hot-path optimization | B14a/b verified; B14c removes duplicate native request normalization; measured c1 regression remains open until B18 retest |
-| B15 | Memory, caching, concurrency and lifecycle | B15a/b/c verified at 92a53fc; soak/cache qualification open |
+| B14 | Matcher, request and dispatcher hot-path optimization | B14a–d implemented; historical B18 rerun passed at b2a52bf; current-head timing deferred |
+| B15 | Memory, caching, concurrency and lifecycle | B15a–c implemented; historical persistent soak passed at b2a52bf; current-head soak deferred |
 | B16 | Workflow modernization and certification maintenance | B16a/b verified at 92a53fc (ordinary gates); full certification B18 |
 | B17 | Playground routing tuples and HTTP integration | Prior 99/99 routing and 23/23 focused passed; additional matrices now optional per maintainer; external host defects independently tracked |
-| B18 | Runtime and performance release certification | Deferred by maintainer; previous c1 p99 and soak failure retained; optional rerun 47614085828 not required for current release |
+| B18 | Runtime and performance release certification | Historical optional rerun 47614085828 passed 14/14 at b2a52bf; current-head timing/soak deferred by maintainer |
 | B19 | README, documentation and distribution verification | Strict Sphinx and archive verified at 26ac368; final README/intro and optional measurement wording submitted |
 | B20 | Cleanup and release readiness review | Historical reduced CI passed at 8af1e76; cleanup superseded by B21 onward; tracker restored |
 | B21a | RoadRunner failed upload metadata | Verified at 8846590, runs 47617986111 / 47617985870 |
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
 | B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
-| B22 | Swoole/OpenSwoole streaming and file delivery | B22a corrects regression fixture syntax; hosted recheck pending |
-| B23 | Native multipart, upload and header parity | B23a–d implementation; B23e corrects mis-targeted fixture; cumulative QA pending, external host classification open |
-| B24 | Cancellation, partial writes and cleanup | B24a cancellation fast-path and accepted-write regressions submitted; host abort qualification pending |
-| B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative verification pending |
-| B26 | Structural simplification and inventory audit | B26a–d verified 15/15 at 79e752a; broader structural review and informational scan findings open |
+| B22 | Swoole/OpenSwoole streaming and file delivery | B22/B22a regressions verified cumulatively at 7c7c869; native Swoole-family live acceptance remains open |
+| B23 | Native multipart, upload and header parity | B23a–e verified cumulatively at 7c7c869; external host classification remains open |
+| B24 | Cancellation, partial writes and cleanup | B24a verified cumulatively at 7c7c869; broader host abort qualification pending |
+| B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative QA and Runwire verified at 7c7c869 |
+| B26 | Structural simplification and inventory audit | B26a–d verified; informational scan threads closed; focused inventory recheck B33a, full structural review open |
 | B27 | Routing/matcher/dispatch audit | B27a verified cumulatively at 4ace14b; broader review open |
-| B28 | Request/response/serialization audit | B28a verified 15/15 at 4ace14b; B28b cursor arithmetic submitted; broader review open |
-| B29 | Middleware, security and trust boundaries | B29a redirect and request-framing correction submitted; broader review open |
-| B30 | Memory/cache/worker isolation audit | B30a throttle key isolation and B30b response-cache identity isolation submitted; broader review open |
-| B31 | Telemetry, configuration and dependencies | B31a native response length logging submitted; dependency and broader observability review open |
-| B32 | Documentation and distribution | B32a strict Sphinx and archive verified at 9e43d5b |
-| B33 | Final engineering audit and mandatory QA | Pending |
+| B28 | Request/response/serialization audit | B28a–b verified cumulatively at 7c7c869; broader review open |
+| B29 | Middleware, security and trust boundaries | B29a verified cumulatively at 7c7c869; broader review open |
+| B30 | Memory/cache/worker isolation audit | B30a–b verified cumulatively at 7c7c869; broader review open |
+| B31 | Telemetry, configuration and dependencies | B31a verified at 7c7c869; Infocyph stable floors confirmed; optional live SDK/broader observability review open |
+| B32 | Documentation and distribution | B32a and subsequent migration docs verified at 7c7c869 |
+| B33 | Final engineering audit and mandatory QA | B33a reconciles 15/15 green at 7c7c869; full rule audit/remaining host classification open; tracker-only head recheck required |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -59,19 +59,19 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 
 | Family | Review boundary | Status |
 | --- | --- | --- |
-| CORE | Scope, contracts and decision discipline | Pending |
-| FLOW | Quality gates and reproducible evidence | Cumulative analysis/QA verified at f333a26; all nine historical analyzer review threads reconciled; performance gates pending |
-| PERF | Sustained throughput, p99 and memory | Pending |
-| COMPAT | Supported PHP, protocol and public API compatibility | Pending |
-| TYPE | Validation, types and exception contracts | Pending |
-| STRUCT | Cohesion, complexity and abstraction | STRUCT-01/02 dynamic terminal consolidation verified; B13b removes redundant token mapping; full inventory review open |
-| REQUEST | Request processing, loading and serialization | B13b header canonicalization and B14a no-string binding fast path submitted; full review open |
-| MEM | Allocation, streaming and resource lifetimes | B15a redundant file read seeks removed; bounded cursor regression submitted; soak open |
-| SEC | Trust boundaries and security contracts | Pending |
-| DATA | Cache, external services and concurrency | Pending |
-| OBS | Request-local telemetry and diagnostics | Pending |
-| CONFIG | Dependencies, artifacts and configuration | B16a exact reference selection and shard pinning submitted; comparable baseline review B18 |
-| OPS | Runtime lifecycle and deployment | Runwire lifecycle verified at ad5efb1; B16a broadened PR integration triggers; soak remains B18 |
+| CORE | Scope, contracts and decision discipline | Applied to authorized Workerman/protocol removals and retained boundaries; exhaustive rule audit open |
+| FLOW | Quality gates and reproducible evidence | Mandatory analysis/QA and all review threads verified at 7c7c869; no gate weakening; optional performance current-head deferred |
+| PERF | Sustained throughput, p99 and memory | 47614085828 all 14 jobs passed on b2a52bf; historical failure retained; current-head measurement deferred, no current certification claim |
+| COMPAT | Supported PHP, protocol and public API compatibility | PHP 8.4–8.6 matrix green; H1/H2 retained; Workerman removed by approval; native alternate-host live parity and exhaustive public API audit open |
+| TYPE | Validation, types and exception contracts | PHPStan/Psalm all three versions green; B23/B28 typed boundaries verified; exhaustive manual review open |
+| STRUCT | Cohesion, complexity and abstraction | B13/B26 improvements verified; B33a focused inventory recheck (210 files); executable-line/ratio review and remaining call-hop audit open |
+| REQUEST | Request processing, loading and serialization | B13/B14/B23/B25/B27/B28/B29 regressions cumulatively verified; remaining native host and exhaustive path audit open |
+| MEM | Allocation, streaming and resource lifetimes | B15/B22/B24/B28/B30 bounded allocation/lifecycle regressions verified; historical soak passed; current-head measurement deferred |
+| SEC | Trust boundaries and security contracts | Taint analysis and Composer audit green; header/framing, risk, upload and cache regressions verified; alternate-host negative controls not fully classified |
+| DATA | Cache, external services and concurrency | B30a/b key boundaries and atomic/approximate paths verified; Redis service in QA; broader cache/worker review open |
+| OBS | Request-local telemetry and diagnostics | B31a logging regression verified; optional OpenTelemetry SDK exception/cleanup behavior remains a review candidate |
+| CONFIG | Dependencies, artifacts and configuration | B16 controlled reference, B31 Infocyph releases, B32 strict docs/archive verified; full dependency/configuration review open |
+| OPS | Runtime lifecycle and deployment | Runwire lifecycle 3/3 at 7c7c869; earlier optional soak passed; direct host/live abort classification open; current-head soak deferred |
 
 ## Working policy
 
@@ -88,7 +88,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 
 ## Acceptance
 
-All applicable engineering rules evidenced; Webrick-owned production feedback resolved or independently classified; static analysis and QA green on supported PHP versions; essential library-owned functional integration green; documentation and clean distribution verified. Timed performance, soak and large consumer qualification are explicitly deferred by the maintainer; no claim of performance certification. Foundation-owned application readiness is an explicit maintainer-approved scope handoff, not a passing Webrick assertion or a requirement to modify Foundation before Webrick release. Full ecosystem qualification retains its original matrix and actual outcomes. Remove temporary planning artifacts before final release as appropriate.
+All applicable engineering rules evidenced; Webrick-owned production feedback resolved or independently classified; static analysis and QA green on supported PHP versions; essential library-owned functional integration green; documentation and clean distribution verified. Timed performance, soak and large consumer qualification are explicitly deferred by the maintainer; no claim of performance certification. Foundation-owned application readiness is an explicit maintainer-approved scope handoff, not a passing Webrick assertion or a requirement to modify Foundation before Webrick release. Full ecosystem qualification retains its original matrix and actual outcomes. Keep this tracker in the active PR throughout implementation and verification. Removal requires explicit final release-cleanup approval; it is already excluded from distribution.
 
 ## Evidence log
 
@@ -278,3 +278,8 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B30b DATA-06/SEC-01/TYPE-01/COMPAT-04: response-cache identity used unescaped NUL delimiters across application-owned negotiation attributes and explicit Vary pairs, allowing distinct scalar tuples to share a key. Encode the existing ordered string fields and sorted string map as a binary-safe length-delimited serialized array before SHA-256, with no object deserialization or new dependency. Bump disposable response namespace v5 to v6; preserve bounded PSR-6 key, raw query, HEAD reuse and Vary semantics. Add collision/independent-hit regression for NUL-containing attributes; align README and cache/throttle namespace documentation and CacheLayer example. Old entries expire naturally. No throughput claim or gate changes. B23e 503ea79 runs 47623688401 / 47623688069 started; cumulative verification pending.
 
 - B28b TYPE-01/MEM-09/REQUEST-03: StringBody seek arithmetic could promote out-of-range sums to float and fail with TypeError rather than the BodyStream RuntimeException contract. Validate signed relative offset against the nonnegative base and PHP_INT_MAX before addition. Reject unrepresentable write end before allocating sparse padding, preserve zero-byte behavior and successful seeks. Regression covers maximum cursor, overflow in SEEK_CUR/SEEK_END, nonempty write overflow, negative seek and unchanged content/cursor. This is a representational bound, not a new arbitrary application memory quota. B30b b1c9c5f runs 47623787616 / 47623787435 started; cumulative verification pending.
+
+- B33a EXEC-02/03/FLOW-02: cumulative implementation head 7c7c8695e8f25bced7be3a2ab18367ffff98d9c5 passed Security & Standards 47623878815 (12 applicable jobs: matrix, install, analysis 3/3, QA 6/6, strict Sphinx/no-dev archive) and Runwire lifecycle 47623878504 (3/3), total 15/15. Benchmark, tag release and security-report publication skipped by existing policy. Zero unresolved PR review threads. B23e fixed both fixture failures; B28b/B30a/B30b/B31a/B32a now covered cumulatively. No production changes in this evidence-only update; new head must still pass ordinary CI. Prior intermediate runs canceled by superseding commits are not passes.
+- Historical optional runtime qualification 47614085828 completed success on exact b2a52bfd2e36a2839a2dc844ce24206993b5a89a: all 14 jobs passed (preflight, shared dependencies, persistent soak, live H1/H2, eight load shards, two aggregate budget checks). Historical earlier c1/soak failure remains recorded. Routing 47614090933 passed 30/30 jobs (99 tuples), focused 47613687325 passed 24/24 jobs (23 workloads). These outcomes apply to their historical revisions, not current code; timed/current full consumer matrices remain optional per maintainer.
+- B33a STRUCT-02/03/06/07/12/13 focused inventory: current source 210 files, tests 112; router 79, response 29, middleware 27, runtime 23, request 22, remaining 30. Two Workerman source files removed since 212-file baseline. 38 files below 1300 bytes screened as candidates (byte count is not executable-line metric). Reviewed GeneratedMatcherRouteIndexer (separate build-local payload state), GeneratedMatcherIndexCompiler (index construction), MatcherCachePayloadNormalizer (recursive normalization), MatcherFactoryTrait (shared factory contract), RouteCoreAccessors (shared route contract), RouteIdentity (shared canonical route identity) and CacheControlNumber (trivial public helper used at two call sites). Retain these pending full review/public compatibility authorization; no automatic class removal or complexity waiver. Full executable-line/type/pass-through ratios and rule-by-rule manual audit still open; do not infer full compliance from green CI.
+- Remaining: exhaustive B13/B26–B31 audit, classify alternate host multipart/session/cancellation failures and upstream ownership, optional SDK lifecycle qualification, final evidence/PR reconciliation. Foundation source stays out of scope; prior explicit maintainer decision makes performance and large consumer qualification optional. No merge, tag, release or version selection.
