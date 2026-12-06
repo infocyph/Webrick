@@ -606,6 +606,11 @@ it('partitions dense literal cross-products into variable-depth leaves', functio
     ];
     expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($malformed))
         ->toThrow(UnexpectedValueException::class, 'decision tree link');
+
+    $outOfRange = $compiled['*'];
+    $outOfRange['dynamic']['GET'][6]['cross']['fast_dispatch']['nodes'][0]['segment'] = 6;
+    expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($outOfRange))
+        ->toThrow(UnexpectedValueException::class, 'decision branch is invalid');
 });
 
 

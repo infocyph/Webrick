@@ -168,7 +168,7 @@ final class CompactMatcherDynamicValidator
      * @phpstan-return DynamicBucket
      * @throws \UnexpectedValueException
      */
-    private static function validateBucket(mixed $raw, array $routes, bool $validateRegex): array
+    private static function validateBucket(mixed $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         if (!is_array($raw)) {
             throw new \UnexpectedValueException('Compact matcher dynamic bucket is invalid.');
@@ -179,7 +179,7 @@ final class CompactMatcherDynamicValidator
                 throw new \UnexpectedValueException('Compact matcher adaptive bucket cannot contain ordinary steps.');
             }
 
-            return ['steps' => [], 'fast_dispatch' => self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex)];
+            return ['steps' => [], 'fast_dispatch' => self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex, $segmentCount)];
         }
 
         $stepsRaw = self::listValue($raw['steps'] ?? null, 'Compact matcher dynamic steps are invalid.', true);
@@ -205,7 +205,7 @@ final class CompactMatcherDynamicValidator
             if (!is_int($count) || $count < 0 || !is_array($prefixes)) {
                 throw new \UnexpectedValueException('Compact matcher segment-count map is invalid.');
             }
-            $counts[$count] = self::validatePrefixes($prefixes, $routes, $validateRegex);
+            $counts[$count] = self::validatePrefixes($prefixes, $routes, $validateRegex, $count);
         }
 
         return $counts;
@@ -236,7 +236,7 @@ final class CompactMatcherDynamicValidator
      * @phpstan-return FastDispatch
      * @throws \UnexpectedValueException
      */
-    private static function validateFastDispatch(mixed $raw, array $routes, bool $validateRegex): array
+    private static function validateFastDispatch(mixed $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         if (!is_array($raw)) {
             throw new \UnexpectedValueException('Compact matcher adaptive dispatch is invalid.');
@@ -248,7 +248,7 @@ final class CompactMatcherDynamicValidator
                 throw new \UnexpectedValueException('Compact matcher decision node is invalid.');
             }
             $nodes[] = isset($node['segment'])
-                ? CompactMatcherIndexValidator::validateDecisionBranch($node)
+                ? CompactMatcherIndexValidator::validateDecisionBranch($node, $segmentCount)
                 : ['steps' => self::validateFastSteps(self::listValue($node['steps'] ?? null, 'Compact matcher decision leaf is invalid.', true), $routes, $validateRegex)];
         }
         CompactMatcherIndexValidator::validateDecisionTree($nodes);
@@ -356,11 +356,11 @@ final class CompactMatcherDynamicValidator
      * @return array<array-key,DynamicBucket>
      * @throws \UnexpectedValueException
      */
-    private static function validatePrefixes(array $raw, array $routes, bool $validateRegex): array
+    private static function validatePrefixes(array $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         $prefixes = [];
         foreach ($raw as $prefix => $bucket) {
-            $prefixes[$prefix] = self::validateBucket($bucket, $routes, $validateRegex);
+            $prefixes[$prefix] = self::validateBucket($bucket, $routes, $validateRegex, $segmentCount);
         }
 
         return $prefixes;

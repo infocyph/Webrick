@@ -21,11 +21,11 @@ final class CompactMatcherIndexValidator
      * @return array{segment:int,groups:array<array-key,int>}
      * @throws \UnexpectedValueException
      */
-    public static function validateDecisionBranch(array $node): array
+    public static function validateDecisionBranch(array $node, int $segmentCount): array
     {
         $segment = $node['segment'] ?? null;
         $groups = $node['groups'] ?? null;
-        if (!is_int($segment) || $segment < 0 || !is_array($groups) || count($groups) < 2 || array_key_exists('steps', $node)) {
+        if (!is_int($segment) || $segment < 0 || $segment >= $segmentCount || !is_array($groups) || count($groups) < 2 || array_key_exists('steps', $node)) {
             throw new \UnexpectedValueException('Compact matcher decision branch is invalid.');
         }
 

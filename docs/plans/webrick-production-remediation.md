@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: d2d4d0e8 passed all six QA, PHPStan, archive, clean install, Runwire and PR checks; B41a.3 corrects three blocking Psalm diagnostics and two informational compiler annotations. Hosted verification pending; timing deferred; no release or merge authorized.
+Status: B41a.3 Psalm fixes and B41a.4 decision-offset hardening submitted; changed-path engineering review recorded. B41b exact-head verification and feedback reconciliation outstanding. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -94,7 +94,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B41a.1 | Generation pinning and directory corruption regression | Implemented; hosted verification pending |
 | B41a.2 | Typed trust-boundary review and open Psalm annotations | Corrections submitted; re-scan and resolution pending |
 | B41a.3 | Resolve final Psalm diagnostics and open compiler annotations | Submitted; hosted verification pending |
-| B41a.4 | Remaining thirteen-family engineering review | Planned |
+| B41a.4 | Decision-boundary hardening and changed-path engineering review | Review recorded; correction submitted; hosted verification pending |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
@@ -537,3 +537,25 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B41a.2 TYPE/SEC: PR 61 review threads PRRT_kwDON6UoHs7AUPnS and PRRT_kwDON6UoHs7AUu2x flagged Psalm MixedAssignment (Fused normalized hosts and sharded directory entry). Feed normalized mixed value directly to its validating boundary; directory uses an explicitly typed mixed predicate and reconstructs a true-valued map after validation, retaining empty-host/root/hash/version and malformed-entry checks. No suppression, no manual claim that code-scanning alerts have closed; verify rescan and resolve only after confirmed. Remaining thirteen-family review and exact-head acceptance open. Hosted verification pending.
 
 - B41a.3 TYPE/QA: [Security & Standards 47662855255](https://github.com/infocyph/Webrick/actions/runs/47662855255) all six QA, archive and clean install passed; PHPStan passed, three analysis jobs blocked by identical Psalm diagnostics (146124285578: dynamic require in corruption fixture, two preg_match pattern type coercions). Build corrupt fixture from validated directory data via production reader, declare predicate non-empty-string (always anchored), and avoid mixed foreach route-value assignment at compiler trust boundaries by passing entries directly into routeIndex validation. Two previous review annotations auto-closed; five new annotations addressed, pending rescan. Runwire 47662855089 and PR 47662853836 passed. No suppression or schema change.
+
+- B41a.4 TYPE/SEC: propagate canonical segment-count metadata through compact bucket validation and reject decision offsets outside the enclosing segment count before activation. Existing forward-only/unique-parent/depth checks and route-ID validation remain. Add malformed out-of-range offset regression beside cycle rejection. No format bump (valid artifacts unchanged). Refresh PHPForge engineering-principles blob c1f68be02b22a4d3377b7be91f563b12e7f68955; changed-path review below, not a claim of a new exhaustive whole-repository audit.
+
+### B41a.4 changed-path engineering review (B39–B41)
+
+| Family | Disposition |
+| --- | --- |
+| CORE | Preserve correctness and existing contracts first; no claims of measured throughput improvement. |
+| FLOW | Hosted verification only, one commit per logical batch, cancel superseded runs, no analyzer/gate exceptions. |
+| PERF | Direct compact IR, exclusive dispatch, adaptive depth, pattern/reflection reuse, lazy segmentation; quantitative qualification explicitly deferred. |
+| COMPAT | Preserve Fused/Sharded/Generated selection, rich/compact outcomes, public named parameters and InterMix binding; Fused 19/Sharded 21 rebuild notes; Generated format unchanged. |
+| TYPE | Route IDs, MARK, parameter names, predicate types, node offsets/links and directory shape validated; final analyzer run required. |
+| STRUCT | Remove obsolete compactor/named helper; share validators/executor and move generation logic to existing compiler; no fourth matcher or runtime forwarding layer. |
+| REQUEST | Static lookup first, dynamic work after eligibility; method existence avoids unnecessary named maps; direct argument/scopeless paths retained. |
+| MEM | Bounded decision depth and disjoint leaves, compile-bucket-only fragments, registered shard directory and known-only positive memo; 3,000-input flood regression. No arbitrary URL cache. |
+| SEC | Host isolation, collision-resistant shard names, directory integrity, missing-known shard rejection, generation pinning, malformed decision rejection; independent trust-boundary validation retained. |
+| DATA | No new DB/external dependency; immutable cache publication and lazy shard payloads retained. |
+| OBS | Preserve existing profiler marks and exception/control rendering, no per-request diagnostic work added. |
+| CONFIG | Existing immutable artifact validation and version checks retained; documentation records rebuild requirements. |
+| OPS | PHP 8.4–8.6 hosted gates, Runwire 4.0.1+, archive/clean install, rollout generation isolation; no timing, merge, tag or release. |
+
+B41b requires exact-head ordinary green, current review-thread reconciliation, external feedback update and documentation consistency. Historical alternate-host HTTP candidate issues remain open, and optional native acceleration is future-only.
