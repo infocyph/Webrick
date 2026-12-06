@@ -43,7 +43,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B23 | Native multipart, upload and header parity | B23a–c override parity and bounded multipart preflight submitted; external host classification remains open |
 | B24 | Cancellation, partial writes and cleanup | B24a cancellation fast-path and accepted-write regressions submitted; host abort qualification pending |
 | B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative verification pending |
-| B26 | Structural simplification and inventory audit | B26a/b existing-owner consolidation and type narrowing submitted; broader review open |
+| B26 | Structural simplification and inventory audit | B26a–d existing-owner consolidation, type/exception contracts and Pint ordering submitted; broader review open |
 | B27 | Routing/matcher/dispatch audit | Pending |
 | B28 | Request/response/serialization audit | Pending |
 | B29 | Middleware, security and trust boundaries | Pending |
@@ -257,3 +257,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B26b TYPE-01/FLOW-02: address inline Psalm MixedAssignment 13227 by narrowing the existing server entry before testing its nonempty value, without changing header precedence. CLI mock correction in B26a addresses 13229. At 7f4f272 Runwire lifecycle 47621073280 passed 3/3; clean install passed in 47621073754, other checks running. New cumulative verification required.
 
 - B26c: hosted 47621073754 confirmed PHPStan pass (including both complexity limits), Composer audit pass and one Psalm MissingThrowsDocblock on the extracted rejection helper (145992089450). Declare its existing Response::json RuntimeException contract; the caller already declares it. No runtime behavior change or suppression. B26b cumulative run 47621215446 / 47621215210 was in progress; reverify new head.
+
+- B26d: cumulative 0afb588 Runwire 47621342717 passed 3/3, 47621342832 clean install/docs and PHP 8.5 analysis passed; QA failed Pint on RoutingFormInput ordered_class_elements/class_attributes_separation. Follow PHPForge resources/pint.json alphabetical public static method ordering and one blank line between methods. No policy or functional changes. B27 investigation identified PHP integer coercion of numeric first-segment keys: canonical and compact cache validators reject those keys, and sharded partition passes them to string-typed boundaries. Confirm all backends and cache round-trips before closing B27; existing numeric discriminator tests only cover a later segment. Cumulative verification pending.

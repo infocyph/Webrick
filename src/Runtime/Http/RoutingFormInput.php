@@ -11,18 +11,6 @@ use Infocyph\Webrick\Support\HttpUtils;
 
 final readonly class RoutingFormInput
 {
-    /**
-     * Resolve form data only when routing can observe a `_method` field.
-     *
-     * @param array<string,mixed> $server
-     * @param Closure():array<string,mixed> $resolve
-     * @return array<string,mixed>
-     */
-    public static function resolve(array $server, Closure $resolve): array
-    {
-        return self::requiresForm($server) ? $resolve() : [];
-    }
-
     /** @param array<string,mixed> $server */
     public static function requiresForm(array $server): bool
     {
@@ -46,5 +34,17 @@ final readonly class RoutingFormInput
         }
 
         return true;
+    }
+
+    /**
+     * Resolve form data only when routing can observe a `_method` field.
+     *
+     * @param array<string,mixed> $server
+     * @param Closure():array<string,mixed> $resolve
+     * @return array<string,mixed>
+     */
+    public static function resolve(array $server, Closure $resolve): array
+    {
+        return self::requiresForm($server) ? $resolve() : [];
     }
 }
