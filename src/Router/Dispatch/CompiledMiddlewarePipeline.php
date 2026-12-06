@@ -105,6 +105,7 @@ final readonly class CompiledMiddlewarePipeline
             static fn(Request $request, Closure $next): mixed => $resolver->resolve(
                 $descriptor,
                 [$request, $next],
+                middleware: true,
             ),
             true,
         ];
@@ -130,6 +131,7 @@ final readonly class CompiledMiddlewarePipeline
             return $resolver->resolve(
                 $resolved,
                 [$request, $next],
+                middleware: true,
             );
         }
 

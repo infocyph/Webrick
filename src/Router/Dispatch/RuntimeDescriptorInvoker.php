@@ -57,10 +57,10 @@ final readonly class RuntimeDescriptorInvoker
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
      */
-    public function resolve(array|callable|string $descriptor, array $arguments = []): mixed
+    public function resolve(array|callable|string $descriptor, array $arguments = [], bool $middleware = false): mixed
     {
         if (is_array($descriptor)) {
-            return $this->resolveArray($descriptor, $arguments);
+            return $this->resolveArray($descriptor, $arguments, $middleware);
         }
         if (is_string($descriptor)) {
             return $this->resolveString($descriptor, $arguments);
@@ -77,7 +77,7 @@ final readonly class RuntimeDescriptorInvoker
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \InvalidArgumentException
      */
-    private function resolveArray(array $descriptor, array $arguments): mixed
+    private function resolveArray(array $descriptor, array $arguments, bool $middleware): mixed
     {
         if (
             count($descriptor) !== 2
@@ -92,7 +92,7 @@ final readonly class RuntimeDescriptorInvoker
             return $this->runtime->invoke(Closure::fromCallable($descriptor), $arguments);
         }
 
-        $instance = $this->instance($descriptor[0]);
+        $instance = $this->instance($descriptor[0], allowUnboundFallback: $middleware && $descriptor[1] === '__invoke');
         $callable = [$instance, $descriptor[1]];
         if (!is_callable($callable)) {
             throw new UnexpectedValueException('Runtime resolver method is not callable.');

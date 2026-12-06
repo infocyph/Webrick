@@ -7,6 +7,7 @@ namespace Tests\Integration;
 use Closure;
 use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\InterMix\DI\Support\FactoryDefinition;
+use Infocyph\Webrick\Middleware\CacheValidatorsMiddleware;
 use Infocyph\Webrick\Middleware\CompressionMiddleware;
 use Infocyph\Webrick\Middleware\CorsMiddleware;
 use Infocyph\Webrick\Middleware\NegotiationMiddleware;
@@ -69,7 +70,7 @@ final class SignedPolicyParityTest extends TestCase
             $routes->group('/v1', 'api.example.test', [], 'v1.', static function (Registrar $group): void {
                 $group->get('/receipt/{id:int}', [SignedPolicyController::class, 'report'], [
                     'as' => 'receipt',
-                    'middleware' => [VerifySignedUrlMiddleware::class, NegotiationMiddleware::class, CompressionMiddleware::class],
+                    'middleware' => [VerifySignedUrlMiddleware::class, NegotiationMiddleware::class, CacheValidatorsMiddleware::class, CompressionMiddleware::class],
                     'attributes' => ['produces' => new Produces(['text/plain'], ['utf-8'])],
                 ]);
             });
@@ -110,6 +111,7 @@ final class SignedPolicyParityTest extends TestCase
             self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
             self::assertSame(str_repeat('report:42;', 512), $response->getStringBody());
             self::assertSame('text/plain', $response->getHeaderLine('X-Policy'));
+            self::assertNotSame('', $response->getHeaderLine('ETag'));
             self::assertSame(400, $dispatch($target, 'image/png')->getStatusCode());
             self::assertSame(403, $dispatch(str_replace('tenant=alpha', 'tenant=foreign', $url))->getStatusCode());
             self::assertSame(406, $dispatch($url, 'image/png')->getStatusCode());

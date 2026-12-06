@@ -58,7 +58,7 @@ final readonly class RuntimeAliasInvoker
                 ? [$resolved, '__invoke']
                 : $resolved;
 
-            return $this->resolver->resolve($spec, $parameters);
+            return $this->resolver->resolve($spec, $parameters, middleware: true);
         }
         if (is_callable($resolved)) {
             return $this->resolver->resolve($resolved, $parameters);
