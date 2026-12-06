@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B36b shard prefix parity submitted. B35a–d ordinary CI verified cumulatively at 4e71971; B35e functional tests passed but PHPCS/Psalm rejected legacy argument; B35f/B36a Runwire green, latest ordinary PHP QA pending. Timing deferred; no release or merge authorized.
+Status: B36b ordinary Pest and Runwire passed, analyzer and formatting issues identified; B36b.1 quality correction submitted. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -58,8 +58,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B35d | Static lookup and rich-result allocation reductions | Verified all ordinary CI at 4e71971 |
 | B35e | Shard identity and generation version hardening | Functional Pest, archive and Runwire passed; unused parameter quality failure corrected by B35f; exact-head verification open |
 | B35f | Remove obsolete shard filename parameter | Runwire passed; ordinary CI superseded by B36a |
-| B36a | Worst-case literal discriminator | Implemented; Runwire and PR checks passed; ordinary CI in progress at 6725851 |
-| B36b | Routing index shard prefix parity | Submitted; hosted verification pending |
+| B36a | Worst-case literal discriminator | Functional QA passed cumulatively at 726e587; analyzer corrections in B36b.1 |
+| B36b | Routing index shard prefix parity | Pest, archive and Runwire passed at 726e587; quality correction pending |
+| B36b.1 | Resolve compiler complexity/type and ShardedMatcher formatting | Submitted; hosted verification pending |
 | B36c | Dispatcher and middleware hot paths | Planned |
 | B36d | Request and response allocation reduction | Planned |
 | B36e | Persistent-worker memory and cache lifecycle | Planned; original security constraints mandatory |
@@ -359,3 +360,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 
 - B36b REQUEST/ALGO: the cache-backed sharded selector consumed only one leading slash, while compiled dynamic matching deliberately tolerates multiple leading/trailing slashes. This could route a request to the root shard instead of its literal shard. Use native strspn/strpos offsets to select the first non-empty leading segment without copying the whole remainder; preserve empty/root handling and static exact-path semantics. Same helper serves build and lookup; no cache schema change. Add cache-booted PCRE and opcode regression cases with multiple leading/trailing slashes. Hosted verification pending.
 - Tracker reconciliation: B35a–d cumulative ordinary [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648774222), [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648773859) and [PR checks](https://github.com/infocyph/Webrick/actions/runs/47648769966) all succeeded. B35e quality failure retained in history; B35f Runwire 47649574556 passed, ordinary run canceled by superseding B36a. B36a Runwire 47649720748 and PR checks 47649719027 succeeded; Security & Standards 47649721048 in progress at review. Update execution table to distinguish implementation from actual verification and list all remaining engineering batches. No release certification inferred.
+
+- B36b.1 QA/STRUCT: [47649892065](https://github.com/infocyph/Webrick/actions/runs/47649892065) representative Pest passed, strict archive and clean install passed; PHPStan reported cognitive complexity 81/15, Psalm reported potentially empty max(array), Pint rejected extra blank lines left by obsolete constant removal. Track largest group incrementally with scalar max, compare lexicographic [largest,-distinct] score, remove unnecessary early-break branch and correct spacing. Exact routing selection remains equivalent, no assertion/threshold weakened. [Runwire](https://github.com/infocyph/Webrick/actions/runs/47649891919) and PR checks succeeded. Hosted revalidation pending.

@@ -37,8 +37,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     private const string SHARD_ROOT = '__root';
 
-
-
     private ?string $activeCacheDir = null;
 
     /** @var array<string,array{0:string,1:?string}> */

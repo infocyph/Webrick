@@ -122,24 +122,24 @@ final readonly class CompiledMatcherIndexCompiler
         }
 
         $best = null;
+        $bestScore = [PHP_INT_MAX, 0];
         foreach ($routes[0]['segments'] as $segment => $_spec) {
             $values = [];
+            $largest = 0;
             foreach ($routes as $route) {
                 $literal = self::literalSegment($route['segments'], $segment);
                 if ($literal === null) {
                     continue 2;
                 }
-                $values[$literal] = ($values[$literal] ?? 0) + 1;
+                $count = $values[$literal] = ($values[$literal] ?? 0) + 1;
+                $largest = max($largest, $count);
             }
 
             $distinct = count($values);
-            $largest = max($values);
-            if ($best === null || $largest < $best['largest']
-                || ($largest === $best['largest'] && $distinct > $best['distinct'])) {
+            $score = [$largest, -$distinct];
+            if ($score < $bestScore) {
                 $best = ['segment' => $segment, 'distinct' => $distinct, 'largest' => $largest];
-                if ($largest === 1) {
-                    break;
-                }
+                $bestScore = $score;
             }
         }
 
