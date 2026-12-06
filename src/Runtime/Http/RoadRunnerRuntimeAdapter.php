@@ -234,10 +234,12 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
             return null;
         }
 
+        $error = $file->getError();
+
         return new UploadedFile(
-            new PsrBodyStreamAdapter($file->getStream()),
+            $error === UPLOAD_ERR_OK ? new PsrBodyStreamAdapter($file->getStream()) : '',
             $file->getSize(),
-            $file->getError(),
+            $error,
             $file->getClientFilename(),
             $file->getClientMediaType(),
         );

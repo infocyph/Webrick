@@ -366,3 +366,43 @@ test('runtime adapters reject missing native transport handles', function (): vo
     expect(fn(): RuntimeRequestContext => $roadRunner->context(new \stdClass()))
         ->toThrow(\RuntimeException::class, 'RoadRunner runtime requires a PSR-style server request object.');
 });
+
+
+test('roadrunner preserves failed nested PSR uploads without opening their streams', function (int $error): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
+    $upload = $this->createMock(\Psr\Http\Message\UploadedFileInterface::class);
+    $upload->method('getError')->willReturn($error);
+    $upload->method('getSize')->willReturn(0);
+    $upload->method('getClientFilename')->willReturn('example.bin');
+    $upload->method('getClientMediaType')->willReturn('application/octet-stream');
+    $upload->expects($this->never())->method('getStream');
+    $native = $this->createMock(\Psr\Http\Message\ServerRequestInterface::class);
+    $uri = $this->createMock(\Psr\Http\Message\UriInterface::class);
+    $uri->method('getPath')->willReturn('/upload');
+    $uri->method('getHost')->willReturn('example.test');
+    $uri->method('getScheme')->willReturn('http');
+    $native->method('getUri')->willReturn($uri);
+    $native->method('getMethod')->willReturn('POST');
+    $native->method('getProtocolVersion')->willReturn('1.1');
+    $native->method('getUploadedFiles')->willReturn(['attachments' => ['document' => $upload]]);
+    $native->method('getBody')->willReturn($this->createMock(\Psr\Http\Message\StreamInterface::class));
+
+    $adapter = new RoadRunnerRuntimeAdapter(static function (int $status, string|\Generator $body, array $headers, bool $final): void {
+        unset($status, $body, $headers, $final);
+    });
+    $request = $adapter->context($native)->request();
+    $attachments = $request->file('attachments');
+    if (!is_array($attachments) || !($attachments['document'] ?? null) instanceof \Infocyph\Webrick\Request\Core\UploadedFile) {
+        throw new UnexpectedValueException('Failed upload metadata was lost.');
+    }
+
+    $document = $attachments['document'];
+    expect($document->getError())->toBe($error)
+        ->and($document->getSize())->toBe(0)
+        ->and($document->getClientFilename())->toBe('example.bin')
+        ->and($document->getClientMediaType())->toBe('application/octet-stream');
+    expect(fn() => $document->getStream())->toThrow(RuntimeException::class);
+})->with([UPLOAD_ERR_NO_FILE, UPLOAD_ERR_PARTIAL, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_EXTENSION]);
