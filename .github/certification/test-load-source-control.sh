@@ -66,14 +66,25 @@ grep -Fq 'aa_control: false' "$release"
 grep -Fq 'uses: ./.github/workflows/runtime-release-certification.yml' "$release"
 grep -Fq 'aa_control: true' "$aa"
 grep -Eq '^[[:space:]]+workflow_dispatch:' "$aa"
-if grep -Eq '^[[:space:]]+(push|pull_request|schedule):' "$aa"; then
-    echo 'Source-identical A/A must remain an explicit isolated diagnostic.' >&2; exit 1
-fi
-grep -Fq 'baseline_ref: ${{ inputs.baseline_ref }}' "$release"
-grep -Eq '^[[:space:]]+workflow_dispatch:' "$release"
-if grep -Eq '^[[:space:]]+(push|pull_request|schedule):' "$release"; then
-    echo 'Full runtime certification must remain isolated from ordinary PRs.' >&2; exit 1
-fi
+# Push is allowed only on the two exact, deliberate qualification refs.
+# Check the complete top-level trigger block, not merely the presence of a
+# safe branch alongside a broad or privileged trigger.
+for kind in aa release; do
+    if [[ "$kind" == aa ]]; then
+        workflow="$aa"
+    else
+        workflow="$release"
+    fi
+    triggers="$(sed -n '/^on:$/,/^[^[:space:]]/p' "$workflow" | sed '1d;$d')"
+    expected="$(printf '  push:\n    branches: [qualification/webrick-%s]\n  workflow_dispatch:' "$kind")"
+    actual="$(printf '%s\n' "$triggers" | sed -n '1,3p')"
+    if [[ "$actual" != "$expected" ]] ||
+       grep -Eq '^  (pull_request|pull_request_target|schedule|workflow_run|repository_dispatch|push|workflow_dispatch):' <<<"$(printf '%s\n' "$triggers" | tail -n +4)" ||
+       grep -Eq '^    (branches|branches-ignore|tags|tags-ignore|paths|paths-ignore):' <<<"$(printf '%s\n' "$triggers" | tail -n +4)"; then
+        echo "Unexpected qualification trigger configuration for $kind." >&2; exit 1
+    fi
+done
+grep -Fq "baseline_ref: \${{ inputs.baseline_ref || '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}" "$release"
 standards="$workflow_root/security-standards.yml"
 grep -Eq '^[[:space:]]+run_benchmark: false$' "$standards"
 [[ -f "$workflow_root/runwire-integration.yml" && ! -e "$workflow_root/runwire-3.1-integration.yml" ]]
