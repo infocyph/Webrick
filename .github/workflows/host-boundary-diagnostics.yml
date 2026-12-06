@@ -1,0 +1,40 @@
+name: Standalone Webrick host boundary diagnostics
+on:
+  push:
+    branches: [qualification/webrick-host-boundaries]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        extension: [swoole, openswoole]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ${{ matrix.extension }}, curl, redis
+          coverage: none
+      - name: Install exact candidate and supported transport
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          php -r 'require "vendor/autoload.php"; $v = Composer\InstalledVersions::getVersion("infocyph/runwire"); if (!is_string($v) || version_compare($v, "4.0.1", "<")) { exit(1); } echo $v, PHP_EOL;'
+          php --ri "${{ matrix.extension }}"
+      - name: Verify independent request and cookie response parity
+        run: bash .github/certification/host-boundary-probe.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: host-boundary-${{ matrix.extension }}
+          path: host-boundary-evidence/
+          if-no-files-found: warn
