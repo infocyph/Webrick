@@ -69,7 +69,9 @@ final readonly class CompiledMiddlewarePipeline
     }
 
     /**
-     * @return array{0:Closure(Request,Closure):mixed,1:bool}
+     * Native callable descriptors have dynamic signatures; the pipeline invokes
+     * them with Request and next and validates the returned Response.
+     * @return array{0:Closure,1:bool}
      * @throws \UnexpectedValueException
      */
     private static function compileInvoker(RuntimeDescriptorInvoker $resolver, mixed $descriptor): array
