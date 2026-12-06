@@ -37,7 +37,7 @@ final class CompiledMatcherDynamicEngine
      * @param MatcherGroup $group
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     public function collectAllowedGroup(
@@ -75,7 +75,7 @@ final class CompiledMatcherDynamicEngine
      * @param list<MatcherGroup> $groups
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     public function collectAllowedGroups(
@@ -94,14 +94,15 @@ final class CompiledMatcherDynamicEngine
 
     /**
      * @param list<MatcherGroup> $groups
+     * @param list<string>|null $segments Lazy segments for this path only.
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    public function matchGroups(array $groups, string $method, string $path, int $count, string $prefix): int|array|null
+    public function matchGroups(array $groups, string $method, string $path, int $count, string $prefix, ?array &$segments = null): int|array|null
     {
         foreach ($groups as $group) {
-            $hit = $this->matchRequested($group, $method, $path, $count, $prefix);
+            $hit = $this->matchRequested($group, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }
@@ -112,13 +113,13 @@ final class CompiledMatcherDynamicEngine
 
     /**
      * @param MatcherGroup $group
+     * @param list<string>|null $segments Lazy segments for this path only.
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    public function matchRequested(array $group, string $method, string $path, int $count, string $prefix): int|array|null
+    public function matchRequested(array $group, string $method, string $path, int $count, string $prefix, ?array &$segments = null): int|array|null
     {
-        $segments = null;
         $entry = $this->findMethod($group, $method, $path, $count, $prefix, $segments);
         if ($entry === null && $method === HttpMethodEnum::HEAD->value) {
             $entry = $this->findMethod($group, HttpMethodEnum::GET->value, $path, $count, $prefix, $segments);
@@ -290,7 +291,7 @@ final class CompiledMatcherDynamicEngine
      * @param AllowedBucket $bucket
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     private function collectAllowedBucket(
@@ -326,7 +327,7 @@ final class CompiledMatcherDynamicEngine
      * @param MatcherGroup $group
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      */
     private function collectFallbackAllowed(
         array $group,

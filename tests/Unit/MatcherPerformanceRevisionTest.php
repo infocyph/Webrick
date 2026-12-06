@@ -407,3 +407,24 @@ it('compiles one canonical dynamic shape into method-independent terminal metada
 
     expect($methods)->toContain('GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE');
 });
+
+
+it('keeps fallback segments request-local across head and allowed-method dispatch', function (Closure $factory): void {
+    $get = matcherRevisionRoute('GET', '/shared/{id:int}');
+    $post = matcherRevisionRoute('POST', '/shared/{name:alpha}');
+    $matcher = makeTestMatcher($factory);
+    $matcher->add($get);
+    $matcher->add($post);
+    $matcher->finalize();
+
+    expect($matcher->matchCompiled('HEAD', '*', '/shared/42'))
+        ->toBe([$get->getIndex(), ['id' => '42']]);
+    $miss = $matcher->matchCompiled('GET', '*', '/shared/name');
+    if (!$miss instanceof MatchOutcome) {
+        throw new UnexpectedValueException('Expected a method control outcome.');
+    }
+    expect($miss->type)->toBe(MatchOutcomeType::METHOD_NOT_ALLOWED)
+        ->and($miss->allowed)->toBe(['POST'])
+        ->and($matcher->matchCompiled('POST', '*', '/shared/other'))
+        ->toBe([$post->getIndex(), ['name' => 'other']]);
+})->with('compiled pcre ir matchers');

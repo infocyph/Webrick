@@ -51,11 +51,12 @@ final readonly class CompiledMatcherFastEngine
         }
 
         [$count, $prefix] = self::pathShape($path);
-        $hit = $this->dynamic->matchGroups($hostGroups, $method, $path, $count, $prefix);
+        $segments = null;
+        $hit = $this->dynamic->matchGroups($hostGroups, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
-        $hit = $this->dynamic->matchGroups($wildcardGroups, $method, $path, $count, $prefix);
+        $hit = $this->dynamic->matchGroups($wildcardGroups, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
@@ -64,7 +65,6 @@ final readonly class CompiledMatcherFastEngine
         $skip = self::alreadyTestedMethods($method);
         self::collectCompiledStaticAllowed($hostGroups, $path, $skip, $allowed);
         self::collectCompiledStaticAllowed($wildcardGroups, $path, $skip, $allowed);
-        $segments = null;
         $this->dynamic->collectAllowedGroups($hostGroups, $path, $count, $prefix, $skip, $allowed, $segments);
         $this->dynamic->collectAllowedGroups($wildcardGroups, $path, $count, $prefix, $skip, $allowed, $segments);
 
@@ -97,7 +97,8 @@ final readonly class CompiledMatcherFastEngine
         }
 
         [$count, $prefix] = self::pathShape($path);
-        $hit = $this->matchSingleDynamic($hostGroup, $wildcardGroup, $method, $path, $count, $prefix);
+        $segments = null;
+        $hit = $this->matchSingleDynamic($hostGroup, $wildcardGroup, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
@@ -110,7 +111,6 @@ final readonly class CompiledMatcherFastEngine
         if ($wildcardGroup !== null) {
             self::collectCompiledStaticAllowedGroup($wildcardGroup, $path, $skip, $allowed);
         }
-        $segments = null;
         if ($hostGroup !== null) {
             $this->dynamic->collectAllowedGroup($hostGroup, $path, $count, $prefix, $skip, $allowed, $segments);
         }
@@ -232,6 +232,7 @@ final readonly class CompiledMatcherFastEngine
     /**
      * @param MatcherGroup|null $hostGroup
      * @param MatcherGroup|null $wildcardGroup
+     * @param list<string>|null $segments
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
@@ -243,15 +244,16 @@ final readonly class CompiledMatcherFastEngine
         string $path,
         int $count,
         string $prefix,
+        ?array &$segments,
     ): int|array|null {
         if ($hostGroup !== null) {
-            $hit = $this->dynamic->matchRequested($hostGroup, $method, $path, $count, $prefix);
+            $hit = $this->dynamic->matchRequested($hostGroup, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }
         }
         if ($wildcardGroup !== null) {
-            $hit = $this->dynamic->matchRequested($wildcardGroup, $method, $path, $count, $prefix);
+            $hit = $this->dynamic->matchRequested($wildcardGroup, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }
