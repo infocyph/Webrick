@@ -242,3 +242,23 @@ Recommendation
 - From roughly **2,250 routes onward**, Fused is the generally safer warm-latency/artifact choice, while Generated remains available only when representative application measurements prove an exception. Do not auto-select by route count.
 - Around several thousand routes, especially **~5,000+**, evaluate **``ShardedMatcher``** when cold boot or loaded working set is a material constraint. Around **10,000+**, a Fused-versus-Sharded deployment benchmark is recommended.
 - Rebuild route-cache artifacts after Webrick upgrades or route-definition changes; matcher artifact schemas are versioned and stale artifacts fail closed.
+
+Future investigation: optional native acceleration
+--------------------------------------------------
+
+A future release may investigate an optional native PHP extension (C or Rust)
+for matcher execution if representative profiling shows PHP-side matcher
+overhead is a material bottleneck after the compact compiler and adaptive
+index improvements. This is a research direction, not a scheduled feature,
+dependency or current performance claim.
+
+The existing Fused, Sharded and Generated strategies must remain available
+without the extension, including on shared hosting. Any prototype must reuse
+the established route identity and named-parameter contract, preserve host
+isolation, precedence, arbitrary PHP callable constraints, cache trust and
+worker lifecycle, and fall back to the PHP implementation without changing
+routing behavior. Evaluate build and deployment portability, PHP ABI and
+platform support, native memory safety, extension-to-PHP call overhead,
+artifact compatibility and long-running worker stability. Adoption requires
+reproducible end-to-end profiling and correctness parity, not an isolated
+native microbenchmark. No mandatory native extension is planned.

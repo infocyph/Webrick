@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35–B38 engineering implementation and ordinary acceptance verified at 36f2e808 (16/16 applicable jobs, zero unresolved review threads). B38c records completed evidence; tracker-only head requires ordinary CI. Earlier alternate-host HTTP failures remain open; timing deferred; no release or merge authorized.
+Status: B35–B38 verified including tracker-only head 8b8d64f6. B39–B41 planned: further build/request-plane optimization for Fused, Sharded and Generated before timing qualification. Earlier alternate-host HTTP failures remain open; timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -67,6 +67,18 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B37 | Full 13-section engineering review | Incremental review and regressions verified at 36f2e808; exhaustive manual rule/path audit not claimed |
 | B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
+| B39a | Direct compact IR compilation; compatibility and caller inventory | Planned; Fused/Sharded |
+| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Planned; Fused/Sharded |
+| B39c | Bounded multi-level adaptive literal discrimination | Planned; Fused/Sharded; Generated shared decision rules where suitable |
+| B39d | Method existence discovery without capture allocation | Planned; all three |
+| B39e | Sharded generation directory, single publication and known-only lookup | Planned; Sharded |
+| B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
+| B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
+| B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
+| B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
+| B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
+| B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
+
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
 ## Engineering rule coverage
@@ -76,7 +88,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | Family | Review boundary | Status |
 | --- | --- | --- |
 | CORE | Scope, contracts and decision discipline | Authorized scope and retained contracts reviewed; no automatic merge/release; exhaustive manual certification not asserted |
-| FLOW | Quality gates and reproducible evidence | All 16 applicable jobs green at 36f2e808; zero unresolved threads; B38c is tracker-only and has its own ordinary CI |
+| FLOW | Quality gates and reproducible evidence | All 16 applicable jobs green at 36f2e808 and tracker-only 8b8d64f6; zero unresolved threads at prior review; B39–B41 require fresh gates |
 | PERF | Sustained throughput, p99 and memory | Historical 30303b41 A/B run 47641938636 passed 14/14; same-source A/A failed its SAPI aggregate; current-head timing deferred by maintainer |
 | COMPAT | Supported PHP, protocol and public API compatibility | PHP 8.4–8.6 green; H1/H2 retained; authorized removals documented; broad live-host parity deferred |
 | TYPE | Validation, types and exception contracts | PHPStan/Psalm green on all three versions; B33e/g/h/j typed boundaries verified; six informational notes retained |
@@ -415,3 +427,42 @@ Historical candidate `30303b416230a794db96c8059b87f48600f5b161`, not the new rou
 | [A/A](https://github.com/infocyph/Webrick/actions/runs/47641949259) | 10 passed, 2 skipped, SAPI aggregate failed (146078000872); diagnostic, not A/B gate |
 
 HTTP residuals: 8 browser/browser-file cases on Swoole/OpenSwoole return 419 on session POST (representative jobs 146058937728/146058938808; previously reproduced native Runwire cookie ingress/egress issue, exact current transport verification not established); 4 RoadRunner/FrankenPHP multipart cases return 400 (146058940091/146058940352); 6 RoadRunner/FrankenPHP/Swoole transfer-cleanup cases report producer did not stop at expected boundary (146058941576/146058942078). Both matcher variants affected. Multipart and cleanup attribution is still open; do not classify them as fixed or purely upstream without a minimal real-host reproducer. The 62 Foundation-owned tuples remain excluded from Webrick scope as previously documented. No workload or assertion removed. Do not automatically repeat large matrices merely to obtain a green result; the remaining host diagnoses require isolated evidence. No fresh speed/soak certification requested. B35–38 essential engineering acceptance is complete at the verified source revision, not full ecosystem certification or exhaustive manual compliance.
+
+
+## B39–B41 — Three-matcher optimization plan (2026-12-06)
+
+Maintainer requested further hot-path and compile-path work before timed qualification. The baseline `8b8d64f6b32dd3edd95732c06929985a0238138e` passed [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47651764663), [Runwire](https://github.com/infocyph/Webrick/actions/runs/47651764484) and [PR checks](https://github.com/infocyph/Webrick/actions/runs/47651762855). This is a planned engineering extension, not measured performance evidence. Follow PHPForge rule blob `c1f68be02b22a4d3377b7be91f563b12e7f68955` (refresh before implementation).
+
+### Architecture and mandatory boundaries
+
+- Fused remains the default/general fully resident compact matcher: static hash lookup, selective dynamic index, positional PCRE and ordered segment-local fallback.
+- Sharded shares Fused's compact IR and matching semantics but must retain its separate lazy immutable generation and working-set behavior. Do not preload all shards merely to improve warm hits.
+- Generated remains the explicit generated-PHP matcher, optimized for small/selective route families. Investigate bounded generated branches with compact data-driven dispatch for dense families, not an unconditional delegation to Fused or route-count-based matcher switching.
+- No fourth standalone trie matcher. Develop bounded multi-level literal decision indexes within the existing compiler; reuse safe partitioning rules for Generated only where its emitted code benefits. No new abstraction without distinct ownership or measurable benefit.
+- No arbitrary request URL/result persistent cache, no cached request-dependent constraint outcomes, no unbounded request-controlled host/prefix state. Preserve `6fa12c0`, 1,024-entry negative memo ceiling where retained, 3,000-input regression, SHA-256 tuple identities, metadata namespace isolation and generation trust/integrity.
+- Preserve public matcher interfaces, factory/selection semantics, compact and rich results, registration precedence (including literal/wildcard, host and method ordering), static/dynamic semantics, HEAD fallback, explicit/automatic OPTIONS, full Allow and 404/405, extension methods, encoded paths and slash behavior, custom/callable constraints and exception/side-effect semantics.
+- Positional captures are an internal representation only. For `/a/b/{c}/d` and `/a/b/hello/d`, return route identity plus `['c' => 'hello']`. Preserve multiple named parameters, order, integer conversion, middleware route_params, direct invocation, InterMix named argument and dependency resolution, request-local lifecycle, aliases and metadata. Do not remove user-visible parameter names.
+- Preserve current persisted formats when actual output/loader compatibility is unchanged. If structural changes cannot safely reuse a schema, version only affected artifacts, reject stale formats clearly, document rebuild/rolling deployment, keep immutable publication and trusted artifact digest/validation. No migration or release version decision implied.
+- Optional native extension explicitly deferred to future documentation; current package remains pure PHP plus existing supported extensions. No mandatory new extension or dependency.
+
+### Ordered implementation and acceptance
+
+| Batch | Work and evidence |
+| --- | --- |
+| B39a | Inventory all rich compiler/compactor callers including tests and documented/internal APIs. Emit central route payloads, scalar IDs, positional parameter lists and PCRE/fallback metadata directly for Fused/Sharded; compare compact output and deterministic IDs with baseline fixtures. Remove named capture generation, temporary rich IR and compactor only after proving no supported consumer needs them. Preserve validation and named binding; no schema bump merely for removing a transient representation. |
+| B39b | Choose adaptive vs ordinary representation before compiling; avoid unused PCRE chunks and duplicate parameter metadata. Reuse safe compile-local transformed segments/patterns across ordinary/adaptive/predicate construction and methods where applicable. Bound build-local data lifetime; retain PCRE validation, fallback barriers, exact matching and Allow semantics. Verify adaptive/non-adaptive output and old-format policy; do not retain dead ordinary steps just for convenience. |
+| B39c | Extend one-level discriminator into bounded recursive partitioning only for provably disjoint universally literal branches. Score worst-case leaf size and cost, deterministic tie ordering; only split when reducing candidate work; cap depth, fan-out/node budget and artifact growth; use ordered PCRE/fallback leaves if no safe split. Keep static hash lane unchanged. Test skewed, cross-product, numeric literal, overlapping, mixed constraints, literal-star, host and precedence cases; assert candidate reduction structurally, not elapsed time. Generated may reuse partition decisions but retain separate execution form. |
+| B39d | Add existence-only method discovery where safe; do not build named capture maps or route result objects merely to establish allowed methods. For Generated inspect emitted wrong-method paths and avoid unnecessary parameter arrays; retain custom callable evaluation count/order and exceptions, HEAD and complete overlapping Allow. No predicate shortcut if semantic equivalence is not proven. |
+| B39e | Compile/publish each shard once (wildcard root included once). Investigate trusted generation-level host/bucket directory with collision-resistant identity and immutable validated metadata; known-only lookups and zero nonexistent-shard filesystem probes where directory available. Keep shard loading lazy, avoid request-keyed growth; compare directory footprint/boot work to fallback. Test missing/corrupt/stale directory, publication interruption, deployment switching, wildcard, domain collisions, bounded unknown floods and first-hit behavior. Version format if necessary; preserve secure fallback or reject unsupported old format explicitly. |
+| B40a | Replace URI allocation for host normalization with same existing validation helper; preserve IDNA/IPv6, invalid Host rejection and trailing-dot rules. Skip ineligible dynamic lanes/path parsing; reuse request-local path shape/segments between routing phases only when useful. For Generated retain lazy segmentation for static successes and host/method exclusions; test normalization and all modes. |
+| B40b | Inspect reflection parameters once per route compilation; reuse compile-local descriptors/pattern metadata only where identity and lifetime safe. Avoid duplicate validation of unchanged internally validated IR; retain independent validation of cache/load/publish/trust boundaries. Reduce intermediate collection copies, compiler instance churn and duplicate traversal across all modes. Test invalid artifacts and reflection/handler parity including dependency and default arguments. |
+| B40c | Inspect Generated code-size cliff and emitted branch duplication. Prototype bounded code generation with compact tables/PCRE leaves for dense families, lazy path segmentation and no duplicate payloads. Keep small/static topology specialization and explicit selection. Use structural code size/branch count and correctness evidence, not invented crossover thresholds. If hybrid complicates semantics or offers no structural benefit, retain simpler Generated path and document why. |
+| B40d | Review compiled kernel route-plan, direct invocation, middleware and argument binding hot paths. Cache only trusted route-identity metadata bounded by compiled routes; specialize zero-arg/request/named route-arg plans, avoid redundant conversion and lookup while preserving DI/request scope and metadata. Do not introduce a second execution contract for any matcher. Test mixed handler arguments, constraints, middleware, HEAD/OPTIONS and repeated requests. |
+| B41a | Re-audit all thirteen rule families against changed paths; remove dead helpers/classes/representations only with caller evidence. Regression matrix: Fused, Sharded, Generated; cacheless and cache-backed, compact/rich, compiled kernel, all supported host and constraint semantics. Add structural tests for no redundant PCRE generation, bounded leaves, immutable directory, known-only memo and artifact parity as applicable. Keep historical alternate-host issues independently tracked; no Foundation modifications or false closure. |
+| B41b | Verify all ordinary GitHub-hosted gates on exact candidate: PHP 8.4–8.6 PHPStan/Psalm, stable/lowest QA, Runwire 4.0.1+ lifecycle, CodeQL/Actions, clean install, strict docs/archive; reconcile review threads and README/reference/deployment notes; keep tracker and external feedback aligned. Freeze candidate only once green. Timed qualification, A/A/A/B and extended soak stay deferred until explicit maintainer instruction. |
+
+### Later measurement protocol (not authorized by this plan)
+
+When timing is explicitly resumed, compare all three matchers on identical supported PHP/runtime/dependency versions and route corpus (small, medium, large, skewed, overlapping, shared-prefix, mixed methods/constraints and multiple hosts). Separate registration/compile time, artifact bytes, cold boot, first hit, warm static/dynamic/miss/405/OPTIONS, p50/p95/p99, memory and persistent-worker lifecycle; include OPcache/runtime context and real handler dispatch. Preserve existing budgets and A/A diagnostic isolation; no claim of universal win or changed recommendation before evidence. No timed workflow triggered by this planning batch.
+
+Plan-only update: no PHP source change, benchmark, release, merge or Foundation work. Native accelerator future investigation documented in the durable matcher reference; the active tracker remains the execution record.
