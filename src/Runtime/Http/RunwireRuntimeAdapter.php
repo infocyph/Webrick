@@ -16,7 +16,6 @@ use Infocyph\Runwire\Network\Enum\WriteState;
 use Infocyph\Runwire\Network\WriteResult;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
 use Infocyph\Webrick\Constants\MediaTypeEnum;
-use Infocyph\Webrick\Exceptions\HttpException;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
@@ -48,9 +47,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         if ($maxRoutingFormBytes <= 0) {
             throw new \InvalidArgumentException('maxRoutingFormBytes must be positive.');
         }
-        if ($maxMultipartBytes !== null && $maxMultipartBytes <= 0) {
-            throw new \InvalidArgumentException('maxMultipartBytes must be positive.');
-        }
+        MultipartForm::validateLimit($maxMultipartBytes);
         $this->binding = new RunwireRuntimeBinding(
             $runtimeContext,
             $interMix,
@@ -142,7 +139,16 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
         return new RuntimeRequestContext(
             RoutingInput::fromServer($routingServer, $withHost, $routingForm),
-            fn(): Request => $this->materializeRequest($nativeRequest, $bodyStream, $rawForm, $formResolved ? $form : null),
+            fn(): Request => TransportRequestFactory::fromRunwireParts(
+                self::serverParams($nativeRequest, true),
+                self::headerArray($nativeRequest->headers),
+                $bodyStream,
+                $rawForm,
+                $formResolved ? $form : null,
+                $nativeRequest->headers->first('content-type') ?? '',
+                $this->maxMultipartBytes,
+                self::cookies($nativeRequest->headers),
+            ),
             $this->runtimeCapabilities,
             $nativeRequest,
             $nativeResponse,
@@ -389,49 +395,6 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         }
 
         return $normalized;
-    }
-
-    /**
-     * @param array<string,mixed>|null $form
-     * @throws \Infocyph\Webrick\Exceptions\HttpException
-     * @throws \InvalidArgumentException
-     * @throws \RuntimeException
-     * @throws \LogicException
-     * @throws \Infocyph\Runwire\Exception\CancelledException
-     * @throws \OverflowException
-     */
-    private function materializeRequest(HttpRequest $nativeRequest, RunwireRequestBodyStream $bodyStream, ?string $rawForm, ?array $form): Request
-    {
-        $contentType = $nativeRequest->headers->first('content-type') ?? '';
-        if ($this->maxMultipartBytes !== null && HttpUtils::baseMediaType($contentType) === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
-            try {
-                $body = $bodyStream->getContentsUpTo($this->maxMultipartBytes);
-                if ($body === null) {
-                    throw HttpException::payloadTooLarge('Multipart request body exceeds the configured limit.');
-                }
-                $multipart = MultipartForm::decode($body, $contentType);
-
-                return TransportRequestFactory::fromParts(
-                    self::serverParams($nativeRequest, true),
-                    self::headerArray($nativeRequest->headers),
-                    $body,
-                    $multipart['fields'],
-                    $multipart['files'],
-                    cookies: self::cookies($nativeRequest->headers),
-                );
-            } finally {
-                // Only this view is closed; Runwire still owns transport cleanup.
-                $bodyStream->close();
-            }
-        }
-
-        return TransportRequestFactory::fromParts(
-            self::serverParams($nativeRequest, true),
-            self::headerArray($nativeRequest->headers),
-            $rawForm ?? $bodyStream,
-            $form,
-            cookies: self::cookies($nativeRequest->headers),
-        );
     }
 
     private static function requestUri(string $target): string

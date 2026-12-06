@@ -24,54 +24,17 @@ final class MultipartForm
      */
     public static function decode(string $body, string $contentType): array
     {
-        $boundary = self::parameters($contentType, 'multipart/form-data')['boundary'] ?? '';
-        if (preg_match("~\A[0-9A-Za-z'()+_,./:=? -]{1,70}\z~D", $boundary) !== 1 || str_ends_with($boundary, ' ')) {
-            throw HttpException::badRequest('Invalid multipart boundary.');
-        }
-        $delimiter = '--' . $boundary;
-        if (!str_starts_with($body, $delimiter)) {
-            throw HttpException::badRequest('Invalid multipart opening delimiter.');
-        }
-
+        $delimiter = self::delimiter($body, $contentType);
         $cursor = strlen($delimiter);
         $fields = [];
         $files = [];
         $parts = 0;
         while (substr($body, $cursor, 2) !== '--') {
-            if (substr($body, $cursor, 2) !== "\r\n") {
-                throw HttpException::badRequest('Invalid multipart delimiter.');
-            }
             if (++$parts > self::MAX_PARTS) {
                 throw HttpException::payloadTooLarge('Too many multipart parts.');
             }
-            $start = $cursor + 2;
-            $end = strpos($body, "\r\n\r\n", $start);
-            if ($end === false || $end - $start > self::MAX_HEADER_BYTES) {
-                throw HttpException::badRequest('Invalid multipart part headers.');
-            }
-            $headers = self::headers(substr($body, $start, $end - $start));
-            $disposition = self::parameters($headers['content-disposition'] ?? '', 'form-data');
-            $name = $disposition['name'] ?? '';
-            $filename = $disposition['filename'] ?? null;
-            $start = $end + 4;
-            $end = self::nextDelimiter($body, "\r\n" . $delimiter, $start);
-            $value = substr($body, $start, $end - $start);
-            $cursor = $end + 2 + strlen($delimiter);
-
-            if ($filename === null) {
-                self::insert($fields, $name, $value);
-            } else {
-                if ($filename === '' && $value !== '') {
-                    throw HttpException::badRequest('Invalid empty multipart filename.');
-                }
-                self::insert($files, $name, new UploadedFile(
-                    new StringBody($value),
-                    strlen($value),
-                    $filename === '' ? UPLOAD_ERR_NO_FILE : UPLOAD_ERR_OK,
-                    $filename,
-                    $headers['content-type'] ?? null,
-                ));
-            }
+            [$headers, $value, $cursor] = self::part($body, $delimiter, $cursor);
+            self::storePart($fields, $files, $headers, $value);
         }
 
         $tail = substr($body, $cursor + 2);
@@ -87,6 +50,32 @@ final class MultipartForm
         }
 
         return ['fields' => $fields, 'files' => new UploadedFileCollection($uploads)];
+    }
+
+    /** @throws \InvalidArgumentException */
+    public static function validateLimit(?int $limit): void
+    {
+        if ($limit !== null && $limit <= 0) {
+            throw new \InvalidArgumentException('maxMultipartBytes must be positive.');
+        }
+    }
+
+    /**
+     * @throws \Infocyph\Webrick\Exceptions\HttpException
+     * @throws \InvalidArgumentException
+     */
+    private static function delimiter(string $body, string $contentType): string
+    {
+        $boundary = self::parameters($contentType, 'multipart/form-data')['boundary'] ?? '';
+        if (preg_match("~\A[0-9A-Za-z'()+_,./:=? -]{1,70}\z~D", $boundary) !== 1 || str_ends_with($boundary, ' ')) {
+            throw HttpException::badRequest('Invalid multipart boundary.');
+        }
+        $delimiter = '--' . $boundary;
+        if (!str_starts_with($body, $delimiter)) {
+            throw HttpException::badRequest('Invalid multipart opening delimiter.');
+        }
+
+        return $delimiter;
     }
 
     /**
@@ -199,11 +188,15 @@ final class MultipartForm
     /**
      * @return array<string,string>
      * @throws \Infocyph\Webrick\Exceptions\HttpException
+     * @throws \InvalidArgumentException
      */
     private static function parameters(string $header, string $expected): array
     {
         $tokens = HttpUtils::splitQuoted($header, ';', true);
-        if ($tokens === null || strtolower(array_shift($tokens) ?? '') !== $expected) {
+        if ($tokens === null) {
+            throw HttpException::badRequest('Invalid multipart media type or disposition.');
+        }
+        if (strtolower(array_shift($tokens) ?? '') !== $expected) {
             throw HttpException::badRequest('Invalid multipart media type or disposition.');
         }
         $parameters = [];
@@ -213,24 +206,80 @@ final class MultipartForm
                 throw HttpException::badRequest('Invalid multipart parameter.');
             }
             $name = strtolower(trim(substr($token, 0, $equals)));
-            $value = trim(substr($token, $equals + 1));
             if (preg_match('/\A[A-Za-z0-9_-]+\z/D', $name) !== 1 || isset($parameters[$name])) {
                 throw HttpException::badRequest('Invalid or duplicate multipart parameter.');
             }
-            if (preg_match('/\A"(?:[^"\\\\\x00-\x1F\x7F]|\\\\[\x20-\x7E])*"\z/D', $value) === 1) {
-                $value = preg_replace('/\\\\(.)/s', '$1', substr($value, 1, -1));
-                if (!is_string($value)) {
-                    throw HttpException::badRequest('Invalid multipart quoted parameter.');
-                }
-            } elseif (preg_match("/\A[A-Za-z0-9!#$%&'*+.^_|~\x60-]+\z/D", $value) !== 1) {
-                throw HttpException::badRequest('Invalid multipart token parameter.');
-            }
-            if (preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
-                throw HttpException::badRequest('Invalid multipart parameter bytes.');
-            }
-            $parameters[$name] = $value;
+            $parameters[$name] = self::parameterValue(trim(substr($token, $equals + 1)));
         }
 
         return $parameters;
+    }
+
+    /** @throws \Infocyph\Webrick\Exceptions\HttpException */
+    private static function parameterValue(string $value): string
+    {
+        if (preg_match('/\A"(?:[^"\\\\\x00-\x1F\x7F]|\\\\[\x20-\x7E])*"\z/D', $value) === 1) {
+            $value = preg_replace('/\\\\(.)/s', '$1', substr($value, 1, -1));
+            if (!is_string($value)) {
+                throw HttpException::badRequest('Invalid multipart quoted parameter.');
+            }
+        } elseif (preg_match("/\A[A-Za-z0-9!#$%&'*+.^_|~\x60-]+\z/D", $value) !== 1) {
+            throw HttpException::badRequest('Invalid multipart token parameter.');
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+            throw HttpException::badRequest('Invalid multipart parameter bytes.');
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return array{0:array<string,string>,1:string,2:int}
+     * @throws \Infocyph\Webrick\Exceptions\HttpException
+     */
+    private static function part(string $body, string $delimiter, int $cursor): array
+    {
+        if (substr($body, $cursor, 2) !== "\r\n") {
+            throw HttpException::badRequest('Invalid multipart delimiter.');
+        }
+        $start = $cursor + 2;
+        $end = strpos($body, "\r\n\r\n", $start);
+        if ($end === false || $end - $start > self::MAX_HEADER_BYTES) {
+            throw HttpException::badRequest('Invalid multipart part headers.');
+        }
+        $headers = self::headers(substr($body, $start, $end - $start));
+        $start = $end + 4;
+        $end = self::nextDelimiter($body, "\r\n" . $delimiter, $start);
+
+        return [$headers, substr($body, $start, $end - $start), $end + 2 + strlen($delimiter)];
+    }
+
+    /**
+     * @param array<string,mixed> $fields
+     * @param array<string,mixed> $files
+     * @param array<string,string> $headers
+     * @throws \Infocyph\Webrick\Exceptions\HttpException
+     * @throws \InvalidArgumentException
+     */
+    private static function storePart(array &$fields, array &$files, array $headers, string $value): void
+    {
+        $disposition = self::parameters($headers['content-disposition'] ?? '', 'form-data');
+        $name = $disposition['name'] ?? '';
+        $filename = $disposition['filename'] ?? null;
+        if ($filename === null) {
+            self::insert($fields, $name, $value);
+
+            return;
+        }
+        if ($filename === '' && $value !== '') {
+            throw HttpException::badRequest('Invalid empty multipart filename.');
+        }
+        self::insert($files, $name, new UploadedFile(
+            new StringBody($value),
+            strlen($value),
+            $filename === '' ? UPLOAD_ERR_NO_FILE : UPLOAD_ERR_OK,
+            $filename,
+            $headers['content-type'] ?? null,
+        ));
     }
 }
