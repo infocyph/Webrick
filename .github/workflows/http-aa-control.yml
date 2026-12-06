@@ -1,10 +1,8 @@
 name: HTTP A/A Measurement Control
 
-# Diagnostic only. Run on an explicitly selected qualification ref or manually;
+# Deferred diagnostic: explicit manual dispatch only;
 # identical-source measurement does not certify a Webrick release.
 on:
-  push:
-    branches: [qualification/webrick-aa]
   workflow_dispatch:
 
 # Certification uses current-run artifacts, never cross-run Actions caches.

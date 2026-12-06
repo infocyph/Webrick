@@ -54,15 +54,14 @@ measurement budgets remain unchanged.
 
 Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
 security analysis, dependency and package checks), strict Sphinx and no-dev
-archive checks, and Runwire 4 functional integration on PHP 8.4, 8.5 and 8.6.
+archive checks, and Runwire 4.0.1+ functional integration on PHP 8.4, 8.5 and 8.6.
 The functional integration includes live HTTP/1.1 and HTTP/2, streaming and
-cancellation assertions. The harness self-tests and PHPForge benchmarks run
-as part of ordinary PR QA. Security & Standards also runs on main/master
-pushes, schedules and manual dispatch; dedicated runtime qualification
-pushes do not repeat that workflow.
+cancellation assertions. Harness correctness self-tests run as part of ordinary PR QA, without timed
+benchmarks. Security & Standards also runs on main/master pushes, schedules
+and manual dispatch. PHPForge timing benchmarks are deferred.
 
-Full timed runtime certification, persistent-worker soak and playground
-qualification are restored for release candidates. To run playground matrices,
+Timed runtime certification, A/A measurement and extended soak are deferred.
+Functional playground qualification remains available. To run playground matrices,
 advance the isolated
 qualification/webrick-smoke, qualification/webrick-routing or
 qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 96
@@ -72,15 +71,14 @@ The 62 Foundation-owned readiness tuples (36 database-session, 12 OAuth and
 14 application HTTP) remain in the original playground inventory and belong
 to Foundation's qualification, not Webrick's release gate. No workload
 assertions are modified, and historical failures remain recorded. Webrick's
-independent runtime soak remains enabled. Candidate archives are installed
+independent extended runtime soak remains available for later measurement. Candidate archives are installed
 through Composer, not by modifying vendor files.
 
-Advance qualification/webrick-runtime to the exact reviewed candidate SHA
-for full runtime acceptance, or dispatch Webrick — Full
-Runtime Release Acceptance from Actions when registered. The acceptance workflow
-waits for successful exact-candidate ordinary PR checks before measuring.
-Source-identical A/A diagnostics run separately via qualification/webrick-aa
-or manual dispatch and do not gate A/B. All thresholds below remain unchanged;
+When timing certification is resumed, manually dispatch Webrick — Full
+Runtime Release Acceptance on the reviewed candidate when the workflow is
+registered. It requires successful exact-candidate ordinary PR checks before
+measuring. Source-identical A/A diagnostics are also manual-only and do not
+gate A/B. All thresholds below remain unchanged;
 a pending or failing measurement is not evidence of a pass.
 
 The ``.github/certification/load-benchmark.sh`` harness measures nine
@@ -178,7 +176,7 @@ against corrected main; it does not certify unpatched main. Once main contains a
 recognized correction, no patch is applied. Any other adapter revision requires
 review and renewed pins. Dependency equivalence and every existing correctness,
 worker-lifecycle and performance assertion remain mandatory within an explicitly
-launched certification run. Full candidate qualification is restored for release.
+launched certification run. Timed qualification is currently deferred.
 
 The reviewed post-migration reference is the green B12d commit
 ``8c6cf8cd669623e9fe127c3752f247a6db7e2809``. It has identical runtime,

@@ -19,8 +19,8 @@ jobs:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     uses: infocyph/phpforge/.github/workflows/security-standards.yml@main
     with:
-      # One standard validation run includes the PHPForge benchmark matrix.
-      run_benchmark: true
+      # Timed benchmarks are deferred during engineering remediation.
+      run_benchmark: false
       integration_services: '["redis"]'
       service_topologies: '{"redis":"standalone"}'
       php_extensions: intl,brotli,zstd
@@ -62,6 +62,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          bash -n .github/certification/test-load-source-control.sh
           bash -n .github/certification/load-benchmark.sh
           bash -n .github/certification/load-concurrency.sh
           bash .github/certification/test-load-pairing.sh

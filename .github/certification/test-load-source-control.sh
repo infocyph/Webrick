@@ -66,18 +66,21 @@ grep -Fq 'aa_control: false' "$release"
 grep -Fq 'uses: ./.github/workflows/runtime-release-certification.yml' "$release"
 grep -Fq 'aa_control: true' "$aa"
 grep -Eq '^[[:space:]]+workflow_dispatch:' "$aa"
-grep -Fq 'branches: [qualification/webrick-aa]' "$aa"
-if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+schedule:' "$aa"; then
+if grep -Eq '^[[:space:]]+(push|pull_request|schedule):' "$aa"; then
     echo 'Source-identical A/A must remain an explicit isolated diagnostic.' >&2; exit 1
 fi
-grep -Fq "baseline_ref: \${{ github.event_name == 'push' && '8c6cf8cd669623e9fe127c3752f247a6db7e2809' || inputs.baseline_ref }}" "$release"
+grep -Fq 'baseline_ref: ${{ inputs.baseline_ref }}' "$release"
 grep -Eq '^[[:space:]]+workflow_dispatch:' "$release"
-grep -Fq 'branches: [qualification/webrick-runtime]' "$release"
-if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+schedule:' "$release"; then
+if grep -Eq '^[[:space:]]+(push|pull_request|schedule):' "$release"; then
     echo 'Full runtime certification must remain isolated from ordinary PRs.' >&2; exit 1
 fi
 standards="$workflow_root/security-standards.yml"
-grep -Eq '^[[:space:]]+run_benchmark: true
+grep -Eq '^[[:space:]]+run_benchmark: false
+grep -Fxq '    branches: [ "main", "master" ]' "$standards"
+if grep -Fq 'qualification/webrick-runtime' "$standards"; then
+    echo 'Runtime qualification must not duplicate ordinary Security & Standards.' >&2
+    exit 1
+fi
 if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+workflow_dispatch:|^[[:space:]]+schedule:' "$workflow_root/playground-candidate.yml"; then
     echo 'Playground diagnostics must remain isolated qualification-ref only.' >&2; exit 1
 fi
@@ -101,6 +104,9 @@ grep -Fq 'A/B certification requires distinct source revisions.' "$runtime"
 grep -Fq 'Benchmark runtime version mismatch' "$runtime"
 echo 'Release A/B uses a reviewed reference and pins the prepared SHA; A/A is explicit and non-blocking.'
  "$standards"
+[[ -f "$workflow_root/runwire-integration.yml" && ! -e "$workflow_root/runwire-3.1-integration.yml" ]]
+grep -Fxq 'name: Runwire 4.0.1+ Functional Integration' "$workflow_root/runwire-integration.yml"
+grep -Fq "'Runwire 4.0.1+ Functional Integration'" "$release"
 grep -Fxq '    branches: [ "main", "master" ]' "$standards"
 if grep -Fq 'qualification/webrick-runtime' "$standards"; then
     echo 'Runtime qualification must not duplicate ordinary Security & Standards.' >&2

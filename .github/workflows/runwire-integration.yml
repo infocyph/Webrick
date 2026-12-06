@@ -1,4 +1,4 @@
-name: Runwire 4 Functional Integration
+name: Runwire 4.0.1+ Functional Integration
 on:
   workflow_dispatch:
   pull_request:
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   functional:
-    name: Runwire lifecycle PHP ${{ matrix.php-version }}
+    name: Runwire functional lifecycle PHP ${{ matrix.php-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -65,7 +65,7 @@ jobs:
             --root="$PWD" --address=127.0.0.1:18453 --workers=2 \
             --tls-cert="$PWD/.runtime-certification/tls/cert.pem" \
             --tls-key="$PWD/.runtime-certification/tls/key.pem" \
-            > .runtime-certification/runwire-4-live.log 2>&1 &
+            > .runtime-certification/runwire-live.log 2>&1 &
           server_pid=$!
           cleanup() {
             kill -TERM "$server_pid" 2>/dev/null || true
@@ -79,7 +79,7 @@ jobs:
               break
             fi
             if ! kill -0 "$server_pid" 2>/dev/null; then
-              cat .runtime-certification/runwire-4-live.log
+              cat .runtime-certification/runwire-live.log
               exit 1
             fi
             sleep 0.25
@@ -90,8 +90,8 @@ jobs:
           curl -kfsS --http2 https://127.0.0.1:18453/cert/json | jq -e '.ok == true and .protocol == "2"'
           test "$(curl -kfsS https://127.0.0.1:18453/cert/file -H 'Range: bytes=0-15' | wc -c | tr -d ' ')" = "16"
           h2load -n 120 -c 6 -m 4 https://127.0.0.1:18453/cert/static \
-            | tee .runtime-certification/runwire-4-h2.txt
-          grep -Eq '0 failed, 0 errored' .runtime-certification/runwire-4-h2.txt
+            | tee .runtime-certification/runwire-h2.txt
+          grep -Eq '0 failed, 0 errored' .runtime-certification/runwire-h2.txt
           for attempt in {1..20}; do
             curl -kfsS --http1.1 --max-time 0.5 --limit-rate 64B \
               https://127.0.0.1:18453/cert/file >/dev/null 2>&1 || true
@@ -107,9 +107,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: runwire-4-php${{ matrix.php-version }}
+          name: runwire-functional-php${{ matrix.php-version }}
           path: |
-            .runtime-certification/runwire-4-live.log
-            .runtime-certification/runwire-4-h2.txt
+            .runtime-certification/runwire-live.log
+            .runtime-certification/runwire-h2.txt
             .runtime-certification/router.php.supervisor-events.jsonl
           if-no-files-found: warn

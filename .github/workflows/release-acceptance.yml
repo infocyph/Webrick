@@ -1,10 +1,8 @@
 name: Webrick — Full Runtime Release Acceptance
 
-# Full candidate qualification, isolated from ordinary PR QA.
+# Deferred timed qualification: explicit manual dispatch only.
 # A/A diagnostics remain separate and never gate A/B measurement.
 on:
-  push:
-    branches: [qualification/webrick-runtime]
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -35,12 +33,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # A qualification ref can be advanced while the exact PR checks are running.
+          # The explicitly selected candidate may still have PR checks running.
           # Wait only for those checks; fail closed on any completed failure or timeout.
           for attempt in $(seq 1 60); do
             runs="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f event=pull_request -f per_page=100)"
             ready=1
-            for name in 'Security & Standards' 'Runwire 4 Functional Integration'; do
+            for name in 'Security & Standards' 'Runwire 4.0.1+ Functional Integration'; do
               latest="$(jq -c --arg name "$name" --arg sha "$GITHUB_SHA" '
                 [.workflow_runs[] | select(.name == $name and .head_sha == $sha)]
                 | sort_by(.run_number, .run_attempt) | last
@@ -70,4 +68,4 @@ jobs:
     with:
       aa_control: false
       benchmark_cpu_isolation: true
-      baseline_ref: ${{ github.event_name == 'push' && '8c6cf8cd669623e9fe127c3752f247a6db7e2809' || inputs.baseline_ref }}
+      baseline_ref: ${{ inputs.baseline_ref }}

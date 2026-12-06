@@ -318,10 +318,10 @@ Use same-run ratios against controls and judge sustainable successful full HTTP
 throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
 diagnostics, not an end-to-end throughput claim. Routine PR CI runs QA,
 static/security analysis, functional integration, harness self-tests and
-package checks, including PHPForge benchmarks. Security & Standards runs on
-ordinary pull requests, main/master pushes, schedules and manual dispatch.
-Dedicated runtime qualification refs trigger only the full HTTP performance
-and soak acceptance workflow, not duplicate Security & Standards checks.
+package checks. Security & Standards runs on ordinary pull requests,
+main/master pushes, schedules and manual dispatch. Timed PHPForge benchmarks,
+HTTP A/B, A/A and extended soak are deferred; dedicated performance workflows
+are retained for explicit manual dispatch. Functional integration remains active.
 
 ## Security
 
