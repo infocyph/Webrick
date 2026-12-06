@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: additional remediation active (B21 onward); previous B20 cleanup was premature. Foundation-owned application readiness remains independently tracked. Keep this tracker in the active branch until implementation and mandatory QA are complete; no release or merge authorized.
+Status: scoped implementation and mandatory QA verified at bbe4b82; B33k reconciles the tracker and removes the temporary inventory workflow. Final-head CI required. Current-head performance/soak and broad ecosystem qualification remain maintainer-deferred; exhaustive manual rule/path certification is not asserted. Foundation readiness remains independently tracked. Keep this tracker until explicit cleanup approval; no release or merge authorized.
 
 ## Scope and references
 
@@ -27,7 +27,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B10 | Compiled routing and policy parity | Verified all four policy modes and full hosted QA at 2a3d951 |
 | B11 | Browser/session/host integration and ownership classification | Webrick boundary and compiled middleware parity verified; Foundation readiness handed off, outside library scope |
 | B12 | Files, streams, response policies and admission regression qualification | Range, response policies and native multipart verified at 6f19ea1; B12h ordinary CI green at 6090fa7 |
-| B13 | Full 13-section engineering review and structural improvements | B13a/b verified; B13c cache token normalization and review reconciliation; broader inventory audit remains open |
+| B13 | Full 13-section engineering review and structural improvements | B13a–c verified; B33i/j full production graph and small-type ownership review completed; exhaustive manual rule/path certification not claimed |
 | B14 | Matcher, request and dispatcher hot-path optimization | B14a–d implemented; historical B18 rerun passed at b2a52bf; current-head timing deferred |
 | B15 | Memory, caching, concurrency and lifecycle | B15a–c implemented; historical persistent soak passed at b2a52bf; current-head soak deferred |
 | B16 | Workflow modernization and certification maintenance | B16a/b verified at 92a53fc (ordinary gates); full certification B18 |
@@ -38,18 +38,18 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B21a | RoadRunner failed upload metadata | Verified at 8846590, runs 47617986111 / 47617985870 |
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
 | B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
-| B22 | Swoole/OpenSwoole streaming and file delivery | B22/B22a regressions verified cumulatively at 7c7c869; native Swoole-family live acceptance remains open |
-| B23 | Native multipart, upload and header parity | B23a–e verified cumulatively at 7c7c869; external host classification remains open |
-| B24 | Cancellation, partial writes and cleanup | B24a verified cumulatively at 7c7c869; broader host abort qualification pending |
+| B22 | Swoole/OpenSwoole streaming and file delivery | B22/B22a verified cumulatively; live native Swoole-family acceptance deferred with ecosystem matrix; historical Runwire cookie defects independently attributed |
+| B23 | Native multipart, upload and header parity | B23a–e verified cumulatively; historical alternate-host multipart symptoms remain tracked in upstream feedback; broad live matrix deferred |
+| B24 | Cancellation, partial writes and cleanup | B24a verified cumulatively; historical alternate-host abort symptoms retained; broad live matrix deferred |
 | B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative QA and Runwire verified at 7c7c869 |
-| B26 | Structural simplification and inventory audit | B26a–d verified; informational scan threads closed; focused inventory recheck B33a, full structural review open |
-| B27 | Routing/matcher/dispatch audit | B27a verified cumulatively at 4ace14b; broader review open |
-| B28 | Request/response/serialization audit | B28a–b verified cumulatively at 7c7c869; broader review open |
-| B29 | Middleware, security and trust boundaries | B29a verified cumulatively at 7c7c869; broader review open |
-| B30 | Memory/cache/worker isolation audit | B30a–b verified cumulatively at 7c7c869; broader review open |
-| B31 | Telemetry, configuration and dependencies | B31a verified at 7c7c869; Infocyph stable floors confirmed; optional live SDK/broader observability review open |
+| B26 | Structural simplification and inventory audit | B26a–d and B33i/j verified; complete deterministic inventory and 30 single-operation candidates classified; no further contract-safe deletion justified by this review |
+| B27 | Routing/matcher/dispatch audit | B27a and B33e/g verified cumulatively; integer binding and descriptor fallback corrected |
+| B28 | Request/response/serialization audit | B28a–b verified cumulatively; typed normalization and stream regressions retained |
+| B29 | Middleware, security and trust boundaries | B29a and B33b/c verified cumulatively; security gates and immutable checkout evidence retained |
+| B30 | Memory/cache/worker isolation audit | B30a–b verified cumulatively; full current-head timed soak deferred |
+| B31 | Telemetry, configuration and dependencies | B31a and B33f–h/j verified; real OpenTelemetry SDK archive consumer passes; dependency floors confirmed |
 | B32 | Documentation and distribution | B32a and subsequent migration docs verified at 7c7c869 |
-| B33 | Final engineering audit and mandatory QA | B33a reconciles 15/15 green at 7c7c869; B33b cache isolation retained; B33c immutable reviewed checkout targets submitted; exact-head CodeQL required; full rule audit/host classification open |
+| B33 | Final engineering audit and mandatory QA | B33a–j implementation and mandatory CI verified at bbe4b82; B33k tracker reconciliation and temporary inventory workflow removal; final-head rerun required; residual exhaustive manual/live-host qualification explicitly retained |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -59,19 +59,19 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 
 | Family | Review boundary | Status |
 | --- | --- | --- |
-| CORE | Scope, contracts and decision discipline | Applied to authorized Workerman/protocol removals and retained boundaries; exhaustive rule audit open |
-| FLOW | Quality gates and reproducible evidence | Mandatory analysis/QA and all review threads verified at 7c7c869; no gate weakening; optional performance current-head deferred |
-| PERF | Sustained throughput, p99 and memory | 47614085828 all 14 jobs passed on b2a52bf; historical failure retained; current-head measurement deferred, no current certification claim |
-| COMPAT | Supported PHP, protocol and public API compatibility | PHP 8.4–8.6 matrix green; H1/H2 retained; Workerman removed by approval; native alternate-host live parity and exhaustive public API audit open |
-| TYPE | Validation, types and exception contracts | PHPStan/Psalm all three versions green; B23/B28 typed boundaries verified; exhaustive manual review open |
-| STRUCT | Cohesion, complexity and abstraction | B13/B26 improvements verified; B33a focused inventory recheck (210 files); executable-line/ratio review and remaining call-hop audit open |
-| REQUEST | Request processing, loading and serialization | B13/B14/B23/B25/B27/B28/B29 regressions cumulatively verified; remaining native host and exhaustive path audit open |
-| MEM | Allocation, streaming and resource lifetimes | B15/B22/B24/B28/B30 bounded allocation/lifecycle regressions verified; historical soak passed; current-head measurement deferred |
-| SEC | Trust boundaries and security contracts | Taint analysis and Composer audit green; header/framing, risk, upload and cache regressions verified; alternate-host negative controls not fully classified |
-| DATA | Cache, external services and concurrency | B30a/b key boundaries and atomic/approximate paths verified; Redis service in QA; broader cache/worker review open |
-| OBS | Request-local telemetry and diagnostics | B31a logging regression verified; optional OpenTelemetry SDK exception/cleanup behavior remains a review candidate |
-| CONFIG | Dependencies, artifacts and configuration | B16 controlled reference, B31 Infocyph releases, B32 strict docs/archive verified; full dependency/configuration review open |
-| OPS | Runtime lifecycle and deployment | Runwire lifecycle 3/3 at 7c7c869; earlier optional soak passed; direct host/live abort classification open; current-head soak deferred |
+| CORE | Scope, contracts and decision discipline | Authorized scope and retained contracts reviewed; no automatic merge/release; exhaustive manual certification not asserted |
+| FLOW | Quality gates and reproducible evidence | All mandatory jobs green at bbe4b82; no detector or assertion weakening; exact-head final rerun required |
+| PERF | Sustained throughput, p99 and memory | Historical b2a52bf run 47614085828 passed 14/14; current-head performance deferred by maintainer |
+| COMPAT | Supported PHP, protocol and public API compatibility | PHP 8.4–8.6 green; H1/H2 retained; authorized removals documented; broad live-host parity deferred |
+| TYPE | Validation, types and exception contracts | PHPStan/Psalm green on all three versions; B33e/g/h/j typed boundaries verified; six informational notes retained |
+| STRUCT | Cohesion, complexity and abstraction | PHPProbe all 210 production files; 30 single-operation candidates classified, small-file proxy 83/210; no additional safe deletion justified; not an exhaustive line-by-line certification |
+| REQUEST | Request processing, loading and serialization | B13/B14/B23/B25/B27/B28/B29 and B33e/g verified in ordinary QA; broad external native-host qualification deferred |
+| MEM | Allocation, streaming and resource lifetimes | Bounded allocation, streaming and lifecycle regressions verified; historical soak passed; current-head soak deferred |
+| SEC | Trust boundaries and security contracts | Taint analysis, Composer audit, CodeQL and checkout controls green; upstream transport cookie defect classified; broad host matrix deferred |
+| DATA | Cache, external services and concurrency | B30a/b atomic/approximate cache boundaries and Redis QA verified; cache adapter ownership retained |
+| OBS | Request-local telemetry and diagnostics | B31a and real SDK 1.19.0 archive consumer verified, including actual exported spans, status, epoch time and context cleanup |
+| CONFIG | Dependencies, artifacts and configuration | B16 reference control, B31 stable floors, B32 strict docs/archive and B33c checkout isolation verified |
+| OPS | Runtime lifecycle and deployment | Essential Runwire lifecycle 3/3 green; historical optional soak passed; historical external host failures retained with attribution limits |
 
 ## Working policy
 
@@ -303,3 +303,12 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B33i EXEC-02/STRUCT-03/12/13/FLOW-03/04: run the existing installed PHPProbe deterministic graph extractor over all production src PHP files in an isolated hosted diagnostic. Report actual declaration counts, edges, code-bearing noncomment line proxy (not a calibrated executable-line measurement), small-file and single-operation review candidates. These are review signals, not gates; inspect candidates for real responsibility/extension/interop/lifecycle before consolidation. Temporary read-only workflow, cache denied, no release or benchmark changes; remove after evidence collection. B33h 0b914e2 has passed real SDK consumer, strict archive, CodeQL and Runwire 3/3; remaining cumulative analysis/QA running at observation.
 
 - B33j FLOW-02/TYPE-01/STRUCT-13: 0b914e2 real SDK test passed in 47626385657/job 146008729711 (SDK 1.19.0), CodeQL clear and Runwire 3/3 passed. PHPStan passed; Psalm strict binary operands reported the sole blocking error for mixed float/int timestamp multiplication. Use explicit floating-point nanosecond scale, retaining int result. The first PHPProbe graph extraction 47626619506/job 146009427914 succeeded across all 210 src files, 184 classes, 12 interfaces, 8 enums, 3 traits, 2020 methods, 13842 edges, 60.5 median noncomment code-bearing lines, 83/210 <=40-line proxy. Its method owner aggregation was incorrect because graph method names are unqualified; use fully qualified method IDs and explicit constructor-name exclusion (verified upstream CodeGraphVisitor). Do not report the invalid first single-operation count. Re-run structural diagnostic and inspect candidates, then remove temporary workflow. Exact-head CI pending.
+
+
+### B33k — structural and final tracker reconciliation
+
+- Exact implementation revision `bbe4b82a7cc6ec66d37fe5f3797fcfa0cf3a4e77`: [Security & Standards run 47626753648](https://github.com/infocyph/Webrick/actions/runs/47626753648) passed all 12 applicable jobs (analysis 3/3, QA 6/6, install, matrix, strict Sphinx/no-dev archive including real SDK consumer); [Runwire 47626753385](https://github.com/infocyph/Webrick/actions/runs/47626753385) passed 3/3. CodeQL, PHPStan, Psalm and Actions analysis check-runs succeeded; six Psalm notes are nonblocking, down from nine. No new suppressions. Optional benchmark, release and security report skipped by policy, not failures. B33e test-header simplification was reverted in B33g to retain runtime validation after PHPStan rejected closure PHPDoc. B33j strict float operand verified.
+- STRUCT-03/12/13: [corrected full inventory run 47626753410](https://github.com/infocyph/Webrick/actions/runs/47626753410), job 146009861743, scanned all 210 production files: 184 classes, 12 interfaces, 8 enums, 3 traits, 2020 defined methods, 13842 graph edges; median 60.5 noncomment code-bearing lines, 83 files <=40 (39.5%). This token-based proxy is a review trigger, not an exact executable-line metric. Corrected single-operation count 30/184 (16.3%); invalid initial owner aggregation superseded. No claim that all single-operation classes are trivial wrappers.
+- Ownership classification of all 30 candidates: 4 typed failure/control exceptions; 10 value/metadata/configuration types (Outcome, RouteCapability, RouterBuildResult, RuntimeCapabilities, TelemetryOptions and five route attributes Cors, Group, Middleware, Produces, Route); 5 middleware composition/policy/tag boundaries (CorsAndPoliciesMiddleware, MaintenanceModeMiddleware, RiskAdmissionMiddleware, SecurityPolicyMiddleware, RuntimeTaggedMiddleware); FileMaintenanceState owns mutable worker-local state; AtomicCounterAdapter bridges a dependency result to the Webrick interface; CliEmitter, ViewResponder, RoutingControlRenderer own distinct emission/rendering; RunwireRuntimeApplicationFactory is a runtime interface implementation; MatcherCachePayloadNormalizer performs recursive canonicalization; HeaderLine owns injection validation; RouteCacheBuildRegistrarCallback owns validated build-time source registration; StreamUtil owns seek/restore; CacheControlNumber is a nullable numeric policy helper retained for public compatibility. No additional class removed solely because of line or method count. Existing shared matcher traits/route identity and generated index state remain justified. Full manual review of every applicable rule and every source path is not represented by graph metrics.
+- Production feedback classification: WEB-001 signed URL, WEB-002 attributes, WEB-003 compiled policy, WEB-005 library-owned file/range/admission behavior have targeted regression evidence in B08–12 and cumulative QA. Historical 99/99 routing and 23/23 focused outcomes are not current-head ecosystem certification. WEB-004: [native-only control 47614338310](https://github.com/infocyph/Webrick/actions/runs/47614338310) at b044721 established incoming cookie loss and repeated Set-Cookie failures in Runwire Swoole/OpenSwoole before/without Webrick; retain feedback/runwire.md handoff and separate Foundation readiness. Historical RoadRunner/FrankenPHP multipart and abort failures used Runwire host execution; their precise root causes remain unverified, not declared fixed or assigned conclusively. Direct Webrick adapter regressions pass ordinary QA; current broad live-host qualification is deferred, not passed.
+- Remove only temporary structural evidence workflow, retain durable tracker and prior evidence. No production behavior change in B33k. Mandatory CI must rerun on the final tracker/cleanup head. No release/version/merge authorized.
