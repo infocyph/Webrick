@@ -55,8 +55,7 @@ final readonly class Csrf
 
             return self::isHex($mask)
                 && self::isHex($digest)
-                && (hash_equals($digest, hash_hmac('sha3-256', $mask, $stored))
-                    || hash_equals($digest, hash_hmac('sha256', $mask, $stored)));
+                && hash_equals($digest, hash_hmac('sha3-256', $mask, $stored));
         }
 
         return hash_equals($stored, $sent);

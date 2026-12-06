@@ -130,9 +130,11 @@ Hash migration
 
 Rebuild Sharded route caches (format 22) before activation. Response caching uses
 SHA3-256 and the ``webrick.hr.v7.`` namespace; old disposable entries are not
-reused. Newly issued Webrick masked CSRF proofs use HMAC-SHA3-256, and new
-workers continue accepting legacy HMAC-SHA-256 proofs. Older workers cannot
-verify the new masked proofs: activate compatible workers together, not in a
-mixed-version traffic pool. Raw CSRF tokens and configured signed-URL algorithms
-remain unchanged. Shared throttle counter keys and coordinated manifest
-``source_sha256`` fields retain their established contracts.
+reused. Webrick masked CSRF proofs use HMAC-SHA3-256 exclusively. Previously
+issued SHA-256 masked proofs are rejected; clients must refresh their forms or
+obtain fresh proofs. Raw CSRF tokens and configured signed-URL algorithms remain
+unchanged. Throttle keys use SHA3-256 and the ``webrick.th.v5.`` namespace;
+active v4 windows are not migrated and new counters start empty. Activate all
+compatible workers together, preferably at a rate-limit window boundary; do
+not share traffic between versions with different counter keys. Coordinated
+manifest ``source_sha256`` fields retain their established contract.

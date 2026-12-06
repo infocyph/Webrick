@@ -18,7 +18,7 @@ use Psr\Cache\InvalidArgumentException;
 /** Fixed-window throttling with atomic production counters. */
 final readonly class ThrottleMiddleware
 {
-    private const string CACHE_KEY_PREFIX = 'webrick.th.v4.';
+    private const string CACHE_KEY_PREFIX = 'webrick.th.v5.';
 
     private ?CacheItemPoolInterface $pool;
 
@@ -126,7 +126,7 @@ final readonly class ThrottleMiddleware
             : ($req->getAttribute('client_ip') ?? $req->getServerParams()['REMOTE_ADDR'] ?? 'unknown');
         $identifier = $this->stringFromMixed($identifier, 'unknown');
         $windowStart = intdiv($now, $this->window) * $this->window;
-        $digest = hash('sha256', strlen($this->scope) . ':' . $this->scope . $identifier . '|' . $windowStart, true);
+        $digest = hash('sha3-256', strlen($this->scope) . ':' . $this->scope . $identifier . '|' . $windowStart, true);
 
         return [
             self::CACHE_KEY_PREFIX . rtrim(strtr(base64_encode($digest), '+/', '-_'), '='),

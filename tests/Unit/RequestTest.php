@@ -60,17 +60,17 @@ describe('Request', function () {
             ->and($fake->getServerParams())->toBe([]);
     });
 
-    it('issues SHA3 masked CSRF proofs and accepts existing SHA256 proofs', function (): void {
+    it('issues and verifies only SHA3 masked CSRF proofs', function (): void {
         $secret = str_repeat('a', 64);
         $csrf = new Csrf(new ArrayCsrfTokenStore($secret));
         $proof = $csrf->maskedToken();
         $mask = substr($proof, 0, 64);
-        $legacy = $mask . hash_hmac('sha256', $mask, $secret);
+        $previousProof = $mask . hash_hmac('sha256', $mask, $secret);
 
         expect(strlen($proof))->toBe(128)
             ->and(substr($proof, 64))->toBe(hash_hmac('sha3-256', $mask, $secret))
             ->and($csrf->matchesValue($proof))->toBeTrue()
-            ->and($csrf->matchesValue($legacy))->toBeTrue()
+            ->and($csrf->matchesValue($previousProof))->toBeFalse()
             ->and($csrf->matchesValue($mask . str_repeat('0', 64)))->toBeFalse()
             ->and($csrf->matchesValue($secret))->toBeTrue();
     });

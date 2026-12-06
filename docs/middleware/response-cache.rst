@@ -26,7 +26,7 @@ the host application.
 
 The current response-cache namespace is versioned for timestamped freshness
 metadata and unambiguous key encoding. The disposable/security-related namespaces are: response entries use ``webrick.hr.v7.``, throttle counters use
-``webrick.th.v4.``, and encrypted-cookie backing entries use
+``webrick.th.v5.``, and encrypted-cookie backing entries use
 ``enc_cookie.v2.``. Mixed CacheLayer 3.x/4.x writers should not share those
 entries; expire or migrate old backing state explicitly during rollout.
 
@@ -94,11 +94,7 @@ length-delimited serialization before hashing. No cached objects are decoded.
 
    GET|example.com|/products/42|sort=price|application/json|utf-8|en|br|Accept:application/json|Accept-Language:en
 
-**Hashed**: Uses a full SHA-256 digest so distinct request variants cannot silently share a cache entry:
-
-::
-
-   9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+**Hashed**: Uses a full SHA3-256 digest encoded as 43 base64url characters after the versioned prefix, retaining cryptographic collision resistance and PSR-6 key bounds.
 
 What Affects the Key
 ~~~~~~~~~~~~~~~~~~~~
@@ -262,4 +258,4 @@ Checklist
 - ☐ Clear or invalidate the supplied backend when underlying data changes
 - ☐ Monitor the supplied backend and adjust TTLs from measured behavior
 
-The v7 response-cache namespace replaces v6 entries; old entries expire normally and are not read under the new digest. Expect a cold response cache after upgrade. Throttle counters retain their existing shared namespace and digest protocol.
+The v7 response-cache namespace replaces v6 entries; old entries expire normally and are not read under the new digest. Expect a cold response cache after upgrade. Throttle counters use SHA3-256 and namespace v5; coordinate activation across workers because active v4 windows are not carried forward.

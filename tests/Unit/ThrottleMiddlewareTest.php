@@ -369,7 +369,11 @@ describe('ThrottleMiddleware', function () {
             $global($nextWindowClient, $next);
             $nextWindowKey = $store->lastKey;
 
-            expect($globalKey)->toStartWith('webrick.th.v4.')
+            $windowStart = intdiv($firstWindow, 60) * 60;
+            $digest = hash('sha3-256', '6:global192.0.2.1|' . $windowStart, true);
+            $expectedKey = 'webrick.th.v5.' . rtrim(strtr(base64_encode($digest), '+/', '-_'), '=');
+
+            expect($globalKey)->toBe($expectedKey)
                 ->and(strlen($globalKey))->toBeLessThanOrEqual(64)
                 ->and(array_unique([$globalKey, $loginKey, $otherClientKey, $nextWindowKey]))->toHaveCount(4);
         } finally {

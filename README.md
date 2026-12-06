@@ -62,8 +62,8 @@ Use it only when an application chooses a CacheLayer-backed PSR-6 store or
 atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
-The response-cache namespace is versioned to v6 for unambiguous variant
-encoding. The throttle counter namespace is versioned to v4 to isolate scope
+The response-cache namespace is versioned to v7 for unambiguous variant
+encoding. The throttle counter namespace is versioned to v5 to isolate scope
 and identity boundaries; coordinate worker upgrades because counters restart.
 
 Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; HTTP/3 is outside its supported Webrick integration scope. A host that selects the Runwire runtime bridge
