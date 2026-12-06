@@ -472,3 +472,77 @@ test('runwire HTTP1 writer appends known length without discarding repeated head
         ->and($writer->startCalls)->toBe(1)
         ->and($writer->endCalls)->toBe(1);
 });
+
+
+test('runwire multipart materialization preserves binary nested uploads and exact body', function (): void {
+    $boundary = 'webrick-multipart-boundary';
+    $binary = "\x00\xFF\r\n--{$boundary}not-a-delimiter\r\n";
+    $parts = [
+        "Content-Disposition: form-data; name=\"reference\"\r\n\r\nlab-transfer",
+        "Content-Disposition: form-data; name=\"document\"; filename=\"binary.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $binary,
+        "Content-Disposition: form-data; name=\"attachments[0]\"; filename=\"empty.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n",
+        "Content-Disposition: form-data; name=\"attachments[1]\"; filename=\"other.bin\"\r\nContent-Type: application/octet-stream\r\n\r\nattachment",
+        "Content-Disposition: form-data; name=\"labels[]\"\r\n\r\none",
+        "Content-Disposition: form-data; name=\"labels[]\"\r\n\r\ntwo",
+    ];
+    $raw = '--' . $boundary . "\r\n" . implode("\r\n--" . $boundary . "\r\n", $parts) . "\r\n--" . $boundary . "--\r\n";
+    $body = new RunwireAdapterBodyFixture($raw);
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => 'multipart/form-data; boundary="' . $boundary . '"']),
+        body: $body,
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture());
+    expect($body->readCalls)->toBe(0);
+    $request = $context->request();
+    $document = $request->file('document');
+    $attachments = $request->file('attachments');
+    if (!$document instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+        || !is_array($attachments)
+        || !($attachments[0] ?? null) instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+        || !($attachments[1] ?? null) instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+    ) {
+        throw new UnexpectedValueException('Multipart file collection missing.');
+    }
+
+    expect($request->getParsedBody())->toBe(['reference' => 'lab-transfer', 'labels' => ['one', 'two']])
+        ->and($document->getSize())->toBe(strlen($binary))
+        ->and($document->getStream()->getContents())->toBe($binary)
+        ->and($attachments[0]->getSize())->toBe(0)
+        ->and($attachments[0]->getError())->toBe(UPLOAD_ERR_OK)
+        ->and($attachments[1]->getStream()->getContents())->toBe('attachment')
+        ->and((string) $request->getBody())->toBe($raw)
+        ->and($context->request())->toBe($request);
+});
+
+test('runwire rejects malformed multipart and oversize bodies without partial request exposure', function (string $contentType, string $body, int $limit, int $status): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => $contentType]),
+        body: new RunwireAdapterBodyFixture($body),
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter(maxMultipartBytes: $limit)->context($native, new RunwireAdapterWriterFixture());
+
+    try {
+        $context->request();
+        throw new UnexpectedValueException('Malformed multipart was accepted.');
+    } catch (\Infocyph\Webrick\Exceptions\HttpException $failure) {
+        expect($failure->getStatusCode())->toBe($status);
+    }
+})->with([
+    ['multipart/form-data', '--b--', 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\na\r\n--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nb\r\n--b--\r\n", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\na\r\n--b--\r\n", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue\r\n--b--\r\n", 8, 413],
+]);
+
+test('runwire multipart body limit must be positive', function (): void {
+    expect(fn() => new RunwireRuntimeAdapter(maxMultipartBytes: 0))->toThrow(InvalidArgumentException::class);
+});
