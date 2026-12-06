@@ -567,7 +567,10 @@ class ServerRequest extends Message
      */
     private function methodOverride(): ?string
     {
-        $header = $this->getHeaderLine('X-HTTP-Method-Override') ?: $this->getHeaderLine('HTTP-Method-Override');
+        $header = $this->getHeaderLine('X-HTTP-Method-Override');
+        if ($header === '') {
+            $header = $this->getHeaderLine('HTTP-Method-Override');
+        }
         if ($header !== '') {
             $candidate = HttpMethodEnum::normalize($header);
 

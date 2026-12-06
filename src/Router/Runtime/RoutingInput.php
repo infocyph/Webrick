@@ -98,12 +98,12 @@ final readonly class RoutingInput
     {
         foreach (['HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_HTTP_METHOD_OVERRIDE'] as $key) {
             $value = $server[$key] ?? null;
-            if (!is_string($value) || trim($value) === '') {
+            if (!is_string($value) || $value === '') {
                 continue;
             }
             $candidate = HttpMethodEnum::normalize($value);
 
-            return in_array($candidate, self::METHOD_OVERRIDE_TARGETS, true) ? $candidate : null;
+            return in_array($candidate, self::METHOD_OVERRIDE_TARGETS, true) ? $candidate : HttpMethodEnum::POST->value;
         }
 
         return null;

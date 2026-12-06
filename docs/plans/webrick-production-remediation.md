@@ -40,7 +40,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
 | B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
 | B22 | Swoole/OpenSwoole streaming and file delivery | B22a corrects regression fixture syntax; hosted recheck pending |
-| B23 | Native multipart, upload and header parity | B23a method override parity submitted; native multipart classification remains open |
+| B23 | Native multipart, upload and header parity | B23a/b method override parity and precedence submitted; native multipart classification remains open |
 | B24 | Cancellation, partial writes and cleanup | Pending |
 | B25 | Residual HTTP/3 support removal | Pending |
 | B26 | Structural simplification and inventory audit | Pending |
@@ -243,3 +243,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B23a: REQUEST-03/TYPE-01/SEC-01/COMPAT-02: method override is a single HTTP method token, not a list. Runwire routing preflight previously selected the first repeated override header while full Request joins the values; direct Swoole copied only string values, losing array-valued overrides. Join override lists using the same comma grammar as Request, preserving existing token validation/rejection; leave Content-Type, proxy trust and wire method contracts unchanged. Add both override header spellings and both direct Swoole-family driver selections, covering one-value lists and ambiguous repeats. No gate changes; hosted cumulative verification pending. Remaining native multipart and cancellation findings not classified as closed.
 
 - B22a: hosted 47619726660 caught malformed doubled PHP namespace separators in the newly added adapter fixture (PHPStan parse, Psalm cascading findings and QA syntax failure). Fix the exact malformed tokens in B22 and B23a fixtures, preserve all assertions and production code; no suppression or analyzer configuration changes. Earlier Runwire 3/3 passed. Cumulative verification pending.
+
+- B23b: REQUEST-03/SEC-01/TYPE-01/COMPAT-02: valid-token but unsupported override header must retain POST rather than falling through to `_method`, matching materialized Request; use explicit empty-string primary-header selection instead of PHP truthiness (`0` is an unsupported token, not an absent header). Whitespace-only input retains token validation instead of silently falling through. Six parity regressions cover primary/alias precedence, form fallback when absent, unsupported tokens and falsey string. No change to allowed methods or default-disabled form override policy. B22a Runwire 47619990782 passed 3/3; 47619991068 still running at observation; cumulative hosted verification pending.
