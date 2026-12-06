@@ -169,6 +169,23 @@ test('response cache never aliases distinct raw query strings', function (string
     'same pairs in different order' => ['a=1&b=2', 'b=2&a=1'],
 ]);
 
+test('response cache separates negotiation attributes containing binary separators', function (): void {
+    $middleware = new ResponseCacheMiddleware(Cache::memory('webrick-response-binary-key'));
+    $request = Request::fake(uri: 'https://example.test/variant');
+    $first = $request->withAttribute('negotiated.type', "a\0b")->withAttribute('negotiated.charset', 'c');
+    $second = $request->withAttribute('negotiated.type', 'a')->withAttribute('negotiated.charset', "b\0c");
+    $calls = 0;
+    $next = static function () use (&$calls): Response {
+        return Response::json(['call' => ++$calls]);
+    };
+
+    expect($middleware($first, $next)->getStringBody())->toBe('{"call":1}')
+        ->and($middleware($second, $next)->getStringBody())->toBe('{"call":2}')
+        ->and($middleware($first, $next)->getStringBody())->toBe('{"call":1}')
+        ->and($middleware($second, $next)->getStringBody())->toBe('{"call":2}')
+        ->and($calls)->toBe(2);
+});
+
 test('response cache keys are versioned bounded PSR-6 keys', function (): void {
     if (PHP_SAPI !== 'cli') {
         throw new LogicException('PHPUnit mocks require the CLI test runner.');
@@ -182,7 +199,7 @@ test('response cache keys are versioned bounded PSR-6 keys', function (): void {
     $store = $this->createMock(CacheItemPoolInterface::class);
     $store->expects($this->exactly(2))
         ->method('getItem')
-        ->with($this->callback(static fn(string $key): bool => str_starts_with($key, 'webrick.hr.v5.')
+        ->with($this->callback(static fn(string $key): bool => str_starts_with($key, 'webrick.hr.v6.')
             && strlen($key) <= 64))
         ->willReturn($item);
     $store->expects($this->once())->method('save')->willReturn(true);
