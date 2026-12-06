@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35f removes obsolete filename helper parameter after B35e QA/analysis failure; B35e Pest, archive and Runwire passed. Timing deferred; exact-head hosted verification pending.
+Status: B36a worst-case literal discrimination submitted; B35f quality correction awaiting hosted verification. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -344,3 +344,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B35e SEC/REQUEST/CONFIG/MEM: review the original bounded memo patch and cache-backed host isolation. Replace ambiguous sanitized shard filenames with a fixed SHA-256 identity over a length-delimited host/bucket tuple; narrow include-taint escape to fixed filename output (reviewed existing policy hash before refresh). Bump only sharded cache format 16 → 17 and reject stale pointer-target metadata before serving; retain explicit generation trust, atomic publication, bounded negative memo and actual-shard-only positive memo. Keep legacy sanitization helper/signature for compatibility. Add filename identity and cache-backed domain/reserved-name regressions; document required rebuild. No timing claim, Foundation work, or gate relaxation. Hosted verification pending.
 
 - B35f STRUCT/QA: B35e run 47649173954 passed Pest in representative PHP 8.6 stable QA and strict Sphinx/archive; PHPStan passed, Psalm and PHPCS rejected unused legacy reserved-name parameter. Remove the parameter and unused constant from internal filename path construction and update its callers/tests; retain legacy sanitization utility independently. Refresh existing taint policy content hash without broadening escape. No security test removed, no skip added. Runwire 47649173947 passed. Hosted revalidation pending.
+
+- B36a ALGO/PERF/STRUCT: select a universally literal discriminator by minimum largest bucket, breaking ties by distinct count and preserving earlier segment order for exact ties; stop once all groups are singleton. Replace average-group estimate with actual max group <= half PCRE chunk target. For allowed-method acceleration the existing unique-shape requirement is unchanged. Preserve registration order within groups, callable/regex barriers, host separation and cache schema. Add skewed 64-route regression (cardinality-favored bucket would contain 40 routes; selected balanced lane at most 7). No timing claim. Hosted verification pending.

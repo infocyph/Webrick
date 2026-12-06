@@ -113,7 +113,7 @@ final readonly class CompiledMatcherIndexCompiler
 
     /**
      * @param list<array{segments:list<SegmentSpec>, ...}> $routes
-     * @return array{segment:int,distinct:int}|null
+     * @return array{segment:int,distinct:int,largest:int}|null
      */
     private static function bestLiteralSegment(array $routes): ?array
     {
@@ -129,12 +129,17 @@ final readonly class CompiledMatcherIndexCompiler
                 if ($literal === null) {
                     continue 2;
                 }
-                $values[$literal] = true;
+                $values[$literal] = ($values[$literal] ?? 0) + 1;
             }
 
             $distinct = count($values);
-            if ($best === null || $distinct > $best['distinct']) {
-                $best = ['segment' => $segment, 'distinct' => $distinct];
+            $largest = max($values);
+            if ($best === null || $largest < $best['largest']
+                || ($largest === $best['largest'] && $distinct > $best['distinct'])) {
+                $best = ['segment' => $segment, 'distinct' => $distinct, 'largest' => $largest];
+                if ($largest === 1) {
+                    break;
+                }
             }
         }
 
@@ -367,8 +372,9 @@ final readonly class CompiledMatcherIndexCompiler
 
     /**
      * Builds a compact-only literal discriminator when one segment is literal
-     * in every route, has enough distinct values to materially shrink the
-     * candidate set, and the entire family is safe for combined PCRE matching.
+     * in every route, bounds the largest candidate group to half a chunk,
+     * and the entire family is safe for combined PCRE matching. Minimize the
+     * largest group rather than estimating it from the mean group size.
      * Distinct literal values are disjoint, so grouping cannot alter route
      * precedence; order remains intact inside each selected group.
      *
@@ -393,7 +399,7 @@ final readonly class CompiledMatcherIndexCompiler
         if ($selection === null || $selection['distinct'] < 4) {
             return null;
         }
-        if ((int) ceil($routeCount / $selection['distinct']) > max(1, intdiv($this->chunkSize, 2))) {
+        if ($selection['largest'] > max(1, intdiv($this->chunkSize, 2))) {
             return null;
         }
 

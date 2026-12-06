@@ -458,3 +458,27 @@ it('keeps cache-backed sharded domains and reserved shard names independent', fu
         matcherRevisionRemoveTree($root);
     }
 });
+
+
+it('selects a literal discriminator by worst-case group size rather than cardinality', function (): void {
+    $index = new CanonicalMatcherIndex();
+    for ($i = 0; $i < 64; ++$i) {
+        $left = $i < 40 ? 'dominant' : 'rare-' . $i;
+        $middle = 'group-' . ($i % 10);
+        $right = 'leaf-' . (intdiv($i, 10) % 4);
+        $index->add('*', matcherRevisionRoute('GET', '/skew/{id}/' . $left . '/' . $middle . '/' . $right));
+    }
+    $compiled = new CompiledMatcherIndexCompiler()->compile($index->hosts());
+    $dispatch = $compiled['*']['dynamic']['GET'][5]['skew']['fast_dispatch'] ?? null;
+    if ($dispatch === null) {
+        throw new UnexpectedValueException('Balanced literal discriminator is missing.');
+    }
+    expect($dispatch['segment'])->toBe(3)
+        ->and($dispatch['groups'])->toHaveCount(10);
+    foreach ($dispatch['groups'] as $steps) {
+        expect($steps)->toHaveCount(1);
+        foreach ($steps as $step) {
+            expect(count($step['routes']))->toBeLessThanOrEqual(7);
+        }
+    }
+});
