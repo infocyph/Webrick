@@ -720,3 +720,22 @@ it('compiles ordered named and integer handler arguments without changing execut
         ->and($plan->requiresScope())->toBeTrue()
         ->and($plan->terminalKind)->toBe(\Infocyph\Webrick\Router\Build\ExecutionKind::COMPILED_INVOKE);
 });
+
+
+it('reuses canonical positional patterns across methods without changing method metadata', function (): void {
+    $index = new CanonicalMatcherIndex();
+    $get = matcherRevisionRoute('GET', '/reuse/{first}/{second}');
+    $post = matcherRevisionRoute('POST', '/reuse/{first}/{second}');
+    $index->add('*', $get);
+    $index->add('*', $post);
+    $group = new CompiledMatcherIndexCompiler()->compile($index->hosts())['*'];
+    $getStep = $group['dynamic']['GET'][3]['reuse']['steps'][0];
+    $postStep = $group['dynamic']['POST'][3]['reuse']['steps'][0];
+    if ($getStep['type'] !== 'pcre' || $postStep['type'] !== 'pcre') {
+        throw new UnexpectedValueException('Expected positional PCRE steps.');
+    }
+    expect($getStep['regex'])->toBe($postStep['regex'])
+        ->and($getStep['routes']['r0'])->toBe(['id' => $get->getIndex(), 'params' => ['first', 'second']])
+        ->and($postStep['routes']['r0'])->toBe(['id' => $post->getIndex(), 'params' => ['first', 'second']])
+        ->and($group['dynamic_allowed'][3]['reuse']['methods'] ?? [])->toBe(['GET', 'HEAD', 'POST']);
+});

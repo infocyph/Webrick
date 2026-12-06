@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: fee79281 passed all six QA, archive, clean install, Runwire and PR checks. B40b.1a addresses the remaining three PHPStan diagnostics; exact-head verification pending. Timing deferred; no release or merge authorized.
+Status: B40b.1a analyzer fixes submitted; B40b.2 compile-local pattern reuse submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -85,7 +85,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40a.2 | Generated host-excluded lazy path segmentation | Implemented; hosted verification pending; further compact path-shape sharing reviewed in B40d |
 | B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Functional QA passed at fee79281 |
 | B40b.1a | Resolve remaining analyzer diagnostics | Submitted; hosted verification pending |
-| B40b.2 | Pattern reuse and remaining internal validation review | Planned |
+| B40b.2 | Compile-local pattern preparation and reuse | Implemented; hosted verification pending |
+| B40b.3 | Predicate transformation and validation-boundary review | Planned |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
 | B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
 | B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
@@ -514,3 +515,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40b.1 BUILD/MEM: HandlerCompiler obtains ReflectionParameter list once per route, reuses it for execution-kind, request capability and direct-route checks, collects ordered route arguments and integer conversion metadata together instead of fetching parameters repeatedly and intersecting arrays. Existing RouteArgumentBinder public API remains unchanged for other consumers. Regression covers reversed named argument order, int conversion metadata, request dependency and non-route default parameter; execution kind and scope contract preserved for all matchers. No persisted schema change. B40b.2 remains pattern reuse/validation review. Hosted verification pending.
 
 - B40b.1a QA/STRUCT: [Security & Standards 47660474405](https://github.com/infocyph/Webrick/actions/runs/47660474405) all six QA, archive and clean install passed; three analysis jobs failed on the same three PHPStan findings (representative 146116752796), Psalm passed. Simplify nullable static lookup with coalescing, preserving host/wildcard order; separate directory integrity envelope from directory shape validation within the existing generation class; remove statically impossible property_exists assertion while retaining 3,000-request bounded memo/directory regression. Runwire 47660474163 and PR 47660473718 passed. No analyzer exclusions. Exact-head QA pending.
+
+- B40b.2 BUILD/PERF: prepare PCRE safety classification and positional pattern/name metadata once per canonical dynamic shape per bucket. Reuse across method lanes and adaptive/ordinary chunks; allowed-method eligibility reuses the safety result. No persistent cache or schema change, and existing predicate compilation/validation remains independent. Temporary enriched entries are bounded by current bucket and released with compilation. Added cross-method regex, route-ID, name and Allow metadata parity test. Further shared noncapturing transformation and duplicate validation review B40b.3; do not skip external validation. Hosted verification pending.
