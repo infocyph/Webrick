@@ -30,7 +30,7 @@ jobs:
         with:
           repository: infocyph/infbyte-app-experiment
           # Reviewed fixture correction, separate from published-package qualification.
-          ref: d3d0398eebb62d22ebbea2547d7aad5572ed8880
+          ref: 782ff6d367b64abd19936bdd51c0ea0db39318d8
           persist-credentials: false
       - id: matrix
         name: Select unchanged frozen playground tuples
