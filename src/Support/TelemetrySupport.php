@@ -141,7 +141,7 @@ final class TelemetrySupport
         $path = substr(str_replace(["\r", "\n"], ['\\r', '\\n'], $req->getUri()->getPath() ?: '/'), 0, 2048);
         $code = $resp->getStatusCode();
         $lenHeader = $resp->getHeaderLine('Content-Length');
-        $len = $lenHeader !== '' ? $lenHeader : ($resp->getBody()->getSize() ?? '-');
+        $len = $lenHeader !== '' ? $lenHeader : ($resp->getBodySize() ?? '-');
         $lenOut = self::stringFromMixed($len) ?? '-';
 
         $log->info(

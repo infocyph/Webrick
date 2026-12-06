@@ -47,7 +47,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B28 | Request/response/serialization audit | B28a verified 15/15 at 4ace14b; broader review open |
 | B29 | Middleware, security and trust boundaries | B29a redirect and request-framing correction submitted; broader review open |
 | B30 | Memory/cache/worker isolation audit | B30a throttle scope-key isolation and overflow-safe admission submitted; broader review open |
-| B31 | Telemetry, configuration and dependencies | Pending |
+| B31 | Telemetry, configuration and dependencies | B31a native response length logging submitted; dependency and broader observability review open |
 | B32 | Documentation and distribution | Pending |
 | B33 | Final engineering audit and mandatory QA | Pending |
 
@@ -266,3 +266,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B28a verification: 4ace14b passed all 15 applicable jobs in Security & Standards 47622041010 and Runwire lifecycle 47622040730, cumulatively verifying B27a numeric matcher regressions and B28a body operations. B29a SEC-01/REQUEST-03: reject multiple Location field values rather than validating their comma-joined representation; validate Content-Length syntax and mutually exclusive framing headers even when body-size budget is disabled or method excluded. Preserve existing method-specific byte-limit semantics and Connection close policy. Add regression coverage and document behavior. Exact-head hosted verification pending.
 
 - B30a DATA-06/SEC-01/TYPE-01/OPS-02: throttle key concatenation allowed distinct scope/identity pairs (`a|b`, `c` versus `a`, `b|c`) to share an admission counter. Prefix scope with its byte length before hashing, retain bounded PSR-6-safe digest and version the namespace v4; document coordinated upgrade/counter reset. Preserve one atomic increment, TTL and existing admission semantics. Approximate admission compares cost against remaining capacity before adding, preventing overflow. Add independent delimiter-pair regression and update key-version assertion. No Foundation or Runwire edits, no performance claim. Hosted verification pending. B29a c456e79 CI 47622411661 / 47622411166 still running at review; two informational MixedAssignment threads remain open.
+
+- B31a OBS-02/REQUEST-05/MEM-09: access logging used getBody()->getSize() even for native string responses, creating an otherwise unnecessary StringBody facade. Use existing getBodySize() metadata; retain Content-Length precedence and unknown-length fallback. Regression asserts six-byte length and no facade allocation on native response. No new types, API changes or timing claim. B29a 47622411661 analysis 3/3 passed, four QA passed, remaining QA superseded by newer commit; cumulative verification required. B30a 82987fa runs 47622618245 / 47622617986 started. B31a hosted verification pending.

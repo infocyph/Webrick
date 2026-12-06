@@ -211,6 +211,18 @@ describe('TelemetryMiddleware - propagation and logging', function () {
             ->and($record['message'])->toContain('span=')
             ->and($record['message'])->toContain('[w3c]');
     });
+    test('logs native string length without materializing its body facade', function () {
+        $middleware = new TelemetryMiddleware($this->logger);
+        $response = $middleware(
+            mockRequest('GET', '/native'),
+            static fn(): Response => Response::create('native'),
+        );
+        $facade = new ReflectionProperty(Response::class, 'bodyFacade');
+
+        expect($facade->getValue($response))->toBeNull()
+            ->and($this->logger->getRecords()[0]['message'])->toContain('GET /native" 200 6 ');
+    });
+
     test('preserves decorated null loggers and safely bounds the logged client IP', function () {
         $logger = new class extends \Psr\Log\NullLogger {
             /** @var list<string> */
