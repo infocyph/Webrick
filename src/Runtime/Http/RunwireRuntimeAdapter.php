@@ -43,12 +43,12 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         bool $transportCompression = false,
         bool $transportRequestLimits = true,
         private int $maxRoutingFormBytes = 8_388_608,
-        private int $maxMultipartBytes = 8_388_608,
+        private ?int $maxMultipartBytes = 8_388_608,
     ) {
         if ($maxRoutingFormBytes <= 0) {
             throw new \InvalidArgumentException('maxRoutingFormBytes must be positive.');
         }
-        if ($maxMultipartBytes <= 0) {
+        if ($maxMultipartBytes !== null && $maxMultipartBytes <= 0) {
             throw new \InvalidArgumentException('maxMultipartBytes must be positive.');
         }
         $this->binding = new RunwireRuntimeBinding(
@@ -403,21 +403,26 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
     private function materializeRequest(HttpRequest $nativeRequest, RunwireRequestBodyStream $bodyStream, ?string $rawForm, ?array $form): Request
     {
         $contentType = $nativeRequest->headers->first('content-type') ?? '';
-        if (HttpUtils::baseMediaType($contentType) === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
-            $body = $bodyStream->getContentsUpTo($this->maxMultipartBytes);
-            if ($body === null) {
-                throw HttpException::payloadTooLarge('Multipart request body exceeds the configured limit.');
-            }
-            $multipart = MultipartForm::decode($body, $contentType);
+        if ($this->maxMultipartBytes !== null && HttpUtils::baseMediaType($contentType) === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
+            try {
+                $body = $bodyStream->getContentsUpTo($this->maxMultipartBytes);
+                if ($body === null) {
+                    throw HttpException::payloadTooLarge('Multipart request body exceeds the configured limit.');
+                }
+                $multipart = MultipartForm::decode($body, $contentType);
 
-            return TransportRequestFactory::fromParts(
-                self::serverParams($nativeRequest, true),
-                self::headerArray($nativeRequest->headers),
-                $body,
-                $multipart['fields'],
-                $multipart['files'],
-                cookies: self::cookies($nativeRequest->headers),
-            );
+                return TransportRequestFactory::fromParts(
+                    self::serverParams($nativeRequest, true),
+                    self::headerArray($nativeRequest->headers),
+                    $body,
+                    $multipart['fields'],
+                    $multipart['files'],
+                    cookies: self::cookies($nativeRequest->headers),
+                );
+            } finally {
+                // Only this view is closed; Runwire still owns transport cleanup.
+                $bodyStream->close();
+            }
         }
 
         return TransportRequestFactory::fromParts(

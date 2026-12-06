@@ -476,7 +476,7 @@ test('runwire HTTP1 writer appends known length without discarding repeated head
 
 test('runwire multipart materialization preserves binary nested uploads and exact body', function (): void {
     $boundary = 'webrick-multipart-boundary';
-    $binary = "\x00\xFF\r\n--{$boundary}not-a-delimiter\r\n";
+    $binary = "\x00\xFF\r\n--{$boundary}not-a-delimiter\r\n--{$boundary}--not-a-close\r\n";
     $parts = [
         "Content-Disposition: form-data; name=\"reference\"\r\n\r\nlab-transfer",
         "Content-Disposition: form-data; name=\"document\"; filename=\"binary.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $binary,
@@ -546,3 +546,36 @@ test('runwire rejects malformed multipart and oversize bodies without partial re
 test('runwire multipart body limit must be positive', function (): void {
     expect(fn() => new RunwireRuntimeAdapter(maxMultipartBytes: 0))->toThrow(InvalidArgumentException::class);
 });
+
+
+test('runwire multipart raw-stream opt-out preserves previous request body semantics', function (): void {
+    $raw = "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue\r\n--b--\r\n";
+    $body = new RunwireAdapterBodyFixture($raw);
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => 'multipart/form-data; boundary=b']),
+        body: $body,
+        context: RunwireRequestContext::standalone(),
+    );
+    $request = new RunwireRuntimeAdapter(maxMultipartBytes: null)
+        ->context($native, new RunwireAdapterWriterFixture())->request();
+
+    expect($body->readCalls)->toBe(0)
+        ->and($request->getParsedBody())->toBeNull()
+        ->and($request->getUploadedFiles())->toBe([])
+        ->and($request->getBody()->getContents())->toBe($raw);
+});
+
+test('multipart decoder rejects ambiguous field paths and malformed quoted parameters', function (string $parts): void {
+    expect(fn() => \Infocyph\Webrick\Runtime\Http\MultipartForm::decode(
+        "--b\r\n" . $parts . "\r\n--b--\r\n",
+        'multipart/form-data; boundary=b',
+    ))->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
+})->with([
+    "Content-Disposition: form-data; name=\"a\"\r\n\r\nvalue\r\n--b\r\nContent-Disposition: form-data; name=\"a[b]\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a[9223372036854775807]\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a\"b\"c\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a[b][c][d][e][f][g][h][i][j]\"\r\n\r\nvalue",
+]);

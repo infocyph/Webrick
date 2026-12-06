@@ -13,9 +13,9 @@ use Infocyph\Webrick\Support\HttpUtils;
 /** Request-local decoder for a transport body already admitted by a byte ceiling. @internal */
 final class MultipartForm
 {
-    private const int MAX_PARTS = 256;
-
     private const int MAX_HEADER_BYTES = 8192;
+
+    private const int MAX_PARTS = 256;
 
     /**
      * @return array{fields:array<string,mixed>,files:UploadedFileCollection}
@@ -149,6 +149,9 @@ final class MultipartForm
         if ($key === null) {
             throw HttpException::badRequest('Invalid multipart field path.');
         }
+        if (preg_match('/\A[0-9]+\z/D', $key) === 1 && (int) $key > 1_000_000) {
+            throw HttpException::badRequest('Multipart numeric field index is too large.');
+        }
         if ($key === '') {
             if ($keys === []) {
                 $target[] = $value;
@@ -181,7 +184,10 @@ final class MultipartForm
         $length = strlen($needle);
         while (($position = strpos($body, $needle, $offset)) !== false) {
             $suffix = substr($body, $position + $length, 2);
-            if ($suffix === "\r\n" || $suffix === '--') {
+            if ($suffix === "\r\n" || ($suffix === '--' && (
+                $position + $length + 2 === strlen($body)
+                || substr($body, $position + $length + 2, 2) === "\r\n"
+            ))) {
                 return $position;
             }
             $offset = $position + $length;
@@ -211,7 +217,7 @@ final class MultipartForm
             if (preg_match('/\A[A-Za-z0-9_-]+\z/D', $name) !== 1 || isset($parameters[$name])) {
                 throw HttpException::badRequest('Invalid or duplicate multipart parameter.');
             }
-            if (str_starts_with($value, '"') && str_ends_with($value, '"') && strlen($value) >= 2) {
+            if (preg_match('/\A"(?:[^"\\\\\x00-\x1F\x7F]|\\\\[\x20-\x7E])*"\z/D', $value) === 1) {
                 $value = preg_replace('/\\\\(.)/s', '$1', substr($value, 1, -1));
                 if (!is_string($value)) {
                     throw HttpException::badRequest('Invalid multipart quoted parameter.');
