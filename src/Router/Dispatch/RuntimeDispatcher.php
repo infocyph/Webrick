@@ -178,7 +178,7 @@ final class RuntimeDispatcher
 
     /**
      * @param array<string,string> $vars
-     * @return list<mixed>
+     * @return list<int|string>
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
      */

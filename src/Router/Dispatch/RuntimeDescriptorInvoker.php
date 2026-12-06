@@ -40,9 +40,14 @@ final readonly class RuntimeDescriptorInvoker
         try {
             return $this->runtime->make($class);
         } catch (\Throwable $error) {
-            $constructor = new \ReflectionClass($class)->getConstructor();
-            if ($constructor === null || array_all($constructor->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->isOptional())) {
-                return new $class();
+            $reflection = new \ReflectionClass($class);
+            $constructor = $reflection->getConstructor();
+            if ($reflection->isInstantiable() && ($constructor === null || array_all($constructor->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->isOptional()))) {
+                try {
+                    return $reflection->newInstance();
+                } catch (\ReflectionException $reflectionError) {
+                    throw new \InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $reflectionError);
+                }
             }
 
             throw new \InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $error);

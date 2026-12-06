@@ -12,17 +12,17 @@ use ReflectionNamedType;
 final class RouteArgumentBinder
 {
     /**
-     * @param array<string,mixed> $arguments
+     * @template T
+     * @param array<string,T> $arguments
      * @param list<string> $integerNames
-     * @return array<string,mixed>
+     * @return array<string,T|int>
      * @throws InvalidArgumentException
      */
     public static function bind(array $arguments, array $integerNames): array
     {
         foreach ($integerNames as $name) {
-            $value = $arguments[$name] ?? null;
-            if (is_string($value)) {
-                $arguments[$name] = self::integer($value);
+            if (is_string($arguments[$name] ?? null)) {
+                $arguments[$name] = self::integer($arguments[$name]);
             }
         }
 

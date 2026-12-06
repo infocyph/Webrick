@@ -6,6 +6,7 @@ use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Definition\Registrar;
+use Infocyph\Webrick\Router\Dispatch\RouteArgumentBinder;
 use Infocyph\Webrick\Router\Kernel\RouterKernel;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
 use Psr\Log\NullLogger;
@@ -116,4 +117,12 @@ test('dynamic dispatch preserves request injection and integer route binding', f
     expect($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static')
         ->and($kernel->handle(mockRequest('GET', '/item/0042'))->getStringBody())->toBe('42')
         ->and($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static');
+});
+
+test('route argument binding preserves non-string injection and absent arguments', function (): void {
+    $request = mockRequest('GET', '/binding');
+    $arguments = ['id' => '0042', 'request' => $request, 'count' => 7, 'label' => '0009'];
+
+    expect(RouteArgumentBinder::bind($arguments, ['id', 'request', 'count', 'missing']))
+        ->toBe(['id' => 42, 'request' => $request, 'count' => 7, 'label' => '0009']);
 });

@@ -154,15 +154,9 @@ final class SignedPolicyParityTest extends TestCase
             }
 
             $target = 'https://api.example.test/v2/reports/42';
+            /** @param array<string,string> $headers */
             $send = static function (string $method, string $uri, array $headers = []) use ($kernel): Response {
-                $normalized = [];
-                foreach ($headers as $name => $value) {
-                    if (is_string($name) && is_string($value)) {
-                        $normalized[$name] = $value;
-                    }
-                }
-
-                return $kernel->handle(Request::fake(method: $method, uri: $uri, headers: $normalized));
+                return $kernel->handle(Request::fake(method: $method, uri: $uri, headers: $headers));
             };
             $headers = ['Origin' => 'https://client.example.test', 'Accept' => 'text/plain', 'Accept-Charset' => 'utf-8'];
             $response = $send('GET', $target, $headers);
