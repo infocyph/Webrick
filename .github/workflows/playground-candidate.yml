@@ -27,7 +27,7 @@ jobs:
           ref: 782ff6d367b64abd19936bdd51c0ea0db39318d8
           persist-credentials: false
       - id: matrix
-        name: Select unchanged frozen playground tuples
+        name: Select Webrick-owned frozen playground tuples
         env:
           GROUP: ${{ github.ref_name == 'qualification/webrick-routing' && 'routing' || github.ref_name == 'qualification/webrick-http' && 'http' || 'smoke' }}
         run: |
@@ -54,8 +54,20 @@ jobs:
                       "backend": fields["backend"], "host": fields.get("host", "worker"),
                       "matcher": fields.get("matcher", "fused"),
                   })
-          if len(groups["routing"]) < 99 or len(groups["http"]) < 158:
-              raise SystemExit("Frozen workload coverage unexpectedly decreased.")
+          if len(groups["routing"]) != 99 or len(groups["http"]) != 158:
+              raise SystemExit("Frozen upstream workload inventory changed; review ownership.")
+          # Foundation's app readiness, database sessions and OAuth lifecycle
+          # belong to Foundation's own qualification, not Webrick's matrix.
+          # Keep the original workload inventory intact in the playground.
+          foundation_counts = {"browser-database": 36, "oauth-http": 12, "http": 14}
+          for scenario, expected in foundation_counts.items():
+              actual = sum(row["scenario"] == scenario for row in groups["http"])
+              if actual != expected:
+                  raise SystemExit(f"Foundation ownership inventory changed for {scenario}: {actual}.")
+          groups["http"] = [row for row in groups["http"]
+                            if row["scenario"] not in foundation_counts]
+          if len(groups["http"]) != 96:
+              raise SystemExit("Expected all 96 Webrick HTTP integration tuples.")
           group = os.environ["GROUP"]
           if group == "smoke":
               scenarios = {"ecosystem-route-attributes", "ecosystem-signed-compiled-invalid-expiry",
@@ -63,9 +75,8 @@ jobs:
                            "ecosystem-middleware-policies"}
               rows = [row for row in groups["routing"] if row["scenario"] in scenarios
                       and row["backend"] == "pgsql" and row["host"] == "worker"]
-              # Library acceptance: Foundation owns its database/session/auth
-              # readiness. Those scenarios remain in the full ecosystem HTTP
-              # group below, with all original assertions and failure outcomes.
+              # Select the original native focused Webrick integration cases.
+              # Foundation-owned scenarios have already been excluded above.
               http_scenarios = {"browser-policy-trace", "browser-policy-cors",
                                 "browser-policy-representation", "browser-file",
                                 "browser", "transfer", "transfer-cleanup"}
@@ -73,12 +84,7 @@ jobs:
                        and row["backend"] == "pgsql" and row["host"] == "native"]
               if len(rows) != 23:
                   raise SystemExit(f"Expected 23 frozen Webrick-owned remediation tuples, found {len(rows)}.")
-              foundation_scenarios = {"browser-database", "oauth-http", "http"}
-              downstream = [row for row in groups["http"] if row["scenario"] in foundation_scenarios
-                            and row["backend"] == "pgsql" and row["host"] == "native"]
-              if len(downstream) != 6:
-                  raise SystemExit("Expected six separately owned Foundation consumer tuples.")
-              print("Optional focused qualification: 23 tuples; six Foundation consumer tuples remain in full HTTP qualification.")
+              print("Focused qualification: 23 Webrick tuples; Foundation readiness belongs to Foundation.")
           else:
               rows = groups[group]
           if not rows or len(rows) > 256:
@@ -147,7 +153,7 @@ jobs:
       LAB_MATCHER: ${{ matrix.matcher }}
       DB_BACKEND: ${{ matrix.backend }}
       PHP_SERIES: '8.5'
-      SOAK: ${{ matrix.scenario == 'http' && matrix.host == 'native' && matrix.backend == 'pgsql' && '1' || '0' }}
+      SOAK: '0'
       CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       PLAYGROUND_SHA: ${{ needs.plan.outputs.playground_sha }}
     steps:

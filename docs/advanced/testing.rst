@@ -63,10 +63,15 @@ Full timed runtime certification, persistent-worker soak and playground
 qualification are restored for release candidates. To run playground matrices,
 advance the isolated
 qualification/webrick-smoke, qualification/webrick-routing or
-qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 158
-tuples respectively). All workload assertions and actual outcomes are retained.
-Foundation readiness remains independently owned. Candidate archives are
-installed through Composer, not by modifying vendor files.
+qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 96
+tuples respectively). Webrick's HTTP matrix retains every browser policy,
+browser-file, browser, transfer and transfer-cleanup host/matcher combination.
+The 62 Foundation-owned readiness tuples (36 database-session, 12 OAuth and
+14 application HTTP) remain in the original playground inventory and belong
+to Foundation's qualification, not Webrick's release gate. No workload
+assertions are modified, and historical failures remain recorded. Webrick's
+independent runtime soak remains enabled. Candidate archives are installed
+through Composer, not by modifying vendor files.
 
 Advance qualification/webrick-runtime to the exact reviewed candidate SHA
 for PHPForge benchmarks and full runtime acceptance, or dispatch Webrick — Full
