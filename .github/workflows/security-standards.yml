@@ -57,6 +57,10 @@ jobs:
           coverage: none
           extensions: redis,intl,brotli,zstd
 
+      - name: Verify certification source and cache isolation
+        shell: bash
+        run: bash .github/certification/test-load-source-control.sh
+
       - name: Build Sphinx documentation with strict references
         shell: bash
         run: |

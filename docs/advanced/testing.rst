@@ -44,8 +44,13 @@ Runtime release certification
 
 Certification workflows deny GitHub Actions cache reads and writes using
 ``cache-mode: none``. Shared dependencies are transferred only through
-artifacts belonging to the current workflow run; baseline reference admission,
-identical dependency checks and measurement budgets remain unchanged.
+artifacts belonging to the current workflow run. Baseline selection chooses
+between literal reviewed checkout targets, not an input-derived checkout ref.
+The legacy 6.0.4 tag is resolved to commit
+``981d095251dc3bf9c65c434f0d84aecb38025f88``; the same-runtime reference remains pinned to its reviewed commit.
+A/A uses the candidate event SHA. Every load shard verifies the prepared
+baseline SHA before restoring dependencies. Identical dependency checks and
+measurement budgets remain unchanged.
 
 Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
 security analysis, dependency and package checks), strict Sphinx and no-dev

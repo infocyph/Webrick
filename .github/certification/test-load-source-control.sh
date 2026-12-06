@@ -81,8 +81,20 @@ if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+workflow_dispatch:|^[[:spac
 fi
 grep -Fq 'needs: preflight' "$release"
 grep -Fq 'No successful latest PR qualification' "$release"
-grep -Fq "ref: \${{ inputs.aa_control && github.sha || inputs.baseline_ref }}" "$runtime"
-grep -Fq 'ref: ${{ needs.performance-dependencies.outputs.baseline_sha }}' "$runtime"
+# Input values may select a reviewed checkout, but must never supply its ref.
+if grep -Eq '^[[:space:]]+ref:.*(inputs\.baseline_ref|needs\.performance-dependencies\.outputs\.baseline_sha)' "$runtime"; then
+    echo 'Dynamic baseline checkout ref is forbidden.' >&2; exit 1
+fi
+[[ "$(grep -Fc 'ref: 981d095251dc3bf9c65c434f0d84aecb38025f88' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'ref: 8c6cf8cd669623e9fe127c3752f247a6db7e2809' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ !inputs.aa_control && inputs.baseline_ref == '\''6.0.4'\'' }}' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ !inputs.aa_control && inputs.baseline_ref == '\''8c6cf8cd669623e9fe127c3752f247a6db7e2809'\'' }}' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ inputs.aa_control }}' "$runtime")" -ge 2 ]]
+grep -Fq 'PREPARED_BASELINE_SHA: ${{ needs.performance-dependencies.outputs.baseline_sha }}' "$runtime"
+grep -Fq 'if [[ "$(git -C baseline rev-parse HEAD)" != "$PREPARED_BASELINE_SHA" ]]; then' "$runtime"
+for workflow in "$runtime" "$release" "$aa"; do
+    grep -Fxq 'cache-mode: none' "$workflow"
+done
 grep -Fq 'A/B certification requires distinct source revisions.' "$runtime"
 grep -Fq 'Benchmark runtime version mismatch' "$runtime"
 echo 'Release A/B uses a reviewed reference and pins the prepared SHA; A/A is manual and non-blocking.'

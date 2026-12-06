@@ -229,11 +229,28 @@ jobs:
             exit 1
           fi
 
-      - name: Check out selected baseline or identical-source A/A control
+      - name: Check out legacy 6.0.4 baseline
+        if: ${{ !inputs.aa_control && inputs.baseline_ref == '6.0.4' }}
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ inputs.aa_control && github.sha || inputs.baseline_ref }}
+          ref: 981d095251dc3bf9c65c434f0d84aecb38025f88
+          path: baseline
+
+      - name: Check out reviewed same-runtime baseline
+        if: ${{ !inputs.aa_control && inputs.baseline_ref == '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 8c6cf8cd669623e9fe127c3752f247a6db7e2809
+          path: baseline
+
+      - name: Check out identical-source A/A baseline
+        if: ${{ inputs.aa_control }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
           path: baseline
 
       - name: Pin prepared baseline revision
@@ -335,11 +352,30 @@ jobs:
           path: candidate
           fetch-depth: 0
 
-      - name: Check out release baseline or identical-source A/A control
+      - name: Check out legacy 6.0.4 baseline
+        if: ${{ !inputs.aa_control && inputs.baseline_ref == '6.0.4' }}
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ needs.performance-dependencies.outputs.baseline_sha }}
+          ref: 981d095251dc3bf9c65c434f0d84aecb38025f88
+          path: baseline
+          fetch-depth: 0
+
+      - name: Check out reviewed same-runtime baseline
+        if: ${{ !inputs.aa_control && inputs.baseline_ref == '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 8c6cf8cd669623e9fe127c3752f247a6db7e2809
+          path: baseline
+          fetch-depth: 0
+
+      - name: Check out identical-source A/A baseline
+        if: ${{ inputs.aa_control }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
           path: baseline
           fetch-depth: 0
 
