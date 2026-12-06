@@ -108,7 +108,7 @@ The production fast executor returns scalar route IDs and parameter maps. Rich `
 Dynamic route compilation
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a literal-segment discriminator when a dense family contains a segment that sharply and safely partitions candidates. This is why structured route sets can avoid scanning a large combined-regex family.
+Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a bounded two-level literal-segment discriminator when a dense family contains universally literal segments that safely partition candidates. Each route belongs to exactly one leaf; oversized leaves are split into bounded PCRE chunks. This is why structured route sets can avoid scanning a large combined-regex family.
 
 Callable constraints and arbitrary regexes keep their historical segment-local semantics inside narrow ordered fallback steps. One exotic route therefore does not force the whole ordinary bucket onto the fallback path.
 

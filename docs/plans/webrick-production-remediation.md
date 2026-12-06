@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39a functional QA passed; B39b.2 repairs dangling method tail from B39b and preserves exclusive adaptive representation. B39b.1 removes unused compactor; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B39a–B39b.2 ordinary QA fully green at a81230da. B39c.1 two-level Fused/Sharded discrimination submitted; Generated integration and pattern reuse still open. Fused format 18/Sharded format 19 rebuild required. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -67,11 +67,12 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B37 | Full 13-section engineering review | Incremental review and regressions verified at 36f2e808; exhaustive manual rule/path audit not claimed |
 | B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
-| B39a | Direct compact IR compilation; compatibility and caller inventory | Six QA jobs, Runwire, archive and clean install passed at a4bf065; Psalm unused compactor corrected in B39b.1 |
-| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Exclusive representation submitted; format migration documented; pattern reuse review remains; hosted QA pending |
-| B39b.1 | Remove obsolete compiler compaction and named captures | Submitted; hosted verification pending |
-| B39b.2 | Repair syntax regression in adaptive helper removal | Submitted; hosted verification pending |
-| B39c | Bounded multi-level adaptive literal discrimination | Planned; Fused/Sharded; Generated shared decision rules where suitable |
+| B39a | Direct compact IR compilation; compatibility and caller inventory | Verified cumulatively at a81230da |
+| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Exclusive representation verified at a81230da; pattern reuse review remains |
+| B39b.1 | Remove obsolete compiler compaction and named captures | Verified at a81230da |
+| B39b.2 | Repair syntax regression in adaptive helper removal | Verified at a81230da |
+| B39c.1 | Bounded two-level adaptive literal discrimination | Fused/Sharded implementation submitted; hosted verification pending |
+| B39c.2 | Reuse safe literal decisions in Generated | Planned; separate generated execution form |
 | B39d | Method existence discovery without capture allocation | Planned; all three |
 | B39e | Sharded generation directory, single publication and known-only lookup | Planned; Sharded |
 | B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
@@ -476,3 +477,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B39b.1 STRUCT/TYPE: B39a [Security & Standards 47655347624](https://github.com/infocyph/Webrick/actions/runs/47655347624) all six QA jobs, strict archive, clean install and planner passed; three analysis jobs failed solely on Psalm UnusedClass CompiledMatcherIrCompactor (representative 146100443117). Runwire 47655347166 and PR checks 47655345763 passed. Remove unused compactor class and obsolete namedPattern method, which existed solely for the discarded rich intermediate representation. This is an internal compiler cleanup; externally documented matcher and named parameter contracts unchanged. Hosted analysis evidence confirms no in-repository use of compactor; earlier broad connector enumeration was incomplete, so do not claim external consumer inventory. No suppression or new cache-format bump. Pattern reuse review remains B39b/B40b, B39c adaptive multi-level implementation next. Hosted verification pending.
 
 - B39b.2 QA: Runwire 47655686114 and 47655804671 failed after B39b removed the balancing helper but left an inline return annotation, return and closing brace. Remove the dangling tail, preserving the single-step adaptive compilation and existing ordinary chunking. No gate weakening. Hosted verification pending; resolve before extending adaptive decision structure.
+
+- B39c.1 PERF/ALGO/SEC: verified a81230da ordinary [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47655970046) 12/12, [Runwire](https://github.com/infocyph/Webrick/actions/runs/47655969685) 3/3, [PR](https://github.com/infocyph/Webrick/actions/runs/47655968774) 1/1. Extend all-safe-PCRE buckets with at most two literal levels, deterministic minimum-largest-group selection, disjoint root leaves/branches, no route duplication, one original ordered route sequence per leaf, bounded chunk size for unsplittable leaves. No request-time recursion; second lookup only on oversized split group. Validator rejects overlapping leaf/branch keys, invalid secondary metadata and additional levels. Structural 8×8 numeric cross-product fixture proves 64 unique IDs and one-route leaves with named arguments preserved. Cache schema now Fused 18/Sharded 19; docs and previous generation rejection updated. Root groups must still have at least four distinct values; secondary split requires two. Mixed callable/unsafe buckets retain ordinary path. Generated shared selection and cache-backed regression expansion remain next, as does pattern reuse. Hosted verification pending; no timed claims.

@@ -34,7 +34,7 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * @phpstan-type PcreStep array{type:'pcre',regex:string,routes:array<string,FastDispatchEntry>}
  * @phpstan-type FastDispatchEntry array{id:int,params:list<string>}
  * @phpstan-type FastDispatchStep array{regex:string,routes:array<string,FastDispatchEntry>}
- * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>}
+ * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>,branches?:array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>}
  * @phpstan-type AllowedLiteralEntry array{regex:string,methods:list<string>}
  * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
  * @phpstan-type FallbackStep array{type:'fallback',segments:list<SegmentSpec>,id:int}
@@ -351,9 +351,9 @@ final readonly class CompiledMatcherIndexCompiler
 
     /**
      * Builds a compact-only literal discriminator when one segment is literal
-     * in every route, bounds the largest candidate group to half a chunk,
-     * and the entire family is safe for combined PCRE matching. Minimize the
-     * largest group rather than estimating it from the mean group size.
+     * in every route and the family is safe for combined PCRE matching.
+     * Split oversized groups once more on a disjoint literal segment. Leaves
+     * are chunked; depth is bounded at two and each route occurs in one leaf.
      * Distinct literal values are disjoint, so grouping cannot alter route
      * precedence; order remains intact inside each selected group.
      *
@@ -378,29 +378,82 @@ final readonly class CompiledMatcherIndexCompiler
         if ($selection === null || $selection['distinct'] < 4) {
             return null;
         }
-        if ($selection['largest'] > max(1, intdiv($this->chunkSize, 2))) {
+
+        $groups = [];
+        $branches = [];
+        foreach (self::partitionLiteralRoutes($routes, $selection['segment']) as $key => $group) {
+            $branch = $this->compileLiteralBranch($group);
+            if ($branch === null) {
+                $groups[$key] = $this->compileLiteralLeaf($group);
+            } else {
+                $branches[$key] = $branch;
+            }
+        }
+
+        $dispatch = ['segment' => $selection['segment'], 'groups' => $groups];
+        if ($branches !== []) {
+            $dispatch['branches'] = $branches;
+        }
+
+        return $dispatch;
+    }
+
+    /**
+     * @param non-empty-list<array{segments:list<SegmentSpec>,id:int}> $routes
+     * @return array{segment:int,groups:array<array-key,list<FastDispatchStep>>}|null
+     * @throws \LogicException
+     * @throws \UnexpectedValueException
+     */
+    private function compileLiteralBranch(array $routes): ?array
+    {
+        if (count($routes) <= max(1, intdiv($this->chunkSize, 2))) {
             return null;
         }
 
-        /** @var array<string,list<array{segments:list<SegmentSpec>,id:int}>> $groups */
+        $selection = self::bestLiteralSegment($routes);
+        if ($selection === null || $selection['distinct'] < 2) {
+            return null;
+        }
+
+        $groups = [];
+        foreach (self::partitionLiteralRoutes($routes, $selection['segment']) as $key => $group) {
+            $groups[$key] = $this->compileLiteralLeaf($group);
+        }
+
+        return ['segment' => $selection['segment'], 'groups' => $groups];
+    }
+
+    /**
+     * @param non-empty-list<array{segments:list<SegmentSpec>,id:int}> $routes
+     * @return list<FastDispatchStep>
+     * @throws \LogicException
+     * @throws \UnexpectedValueException
+     */
+    private function compileLiteralLeaf(array $routes): array
+    {
+        $steps = [];
+        foreach (array_chunk($routes, $this->chunkSize) as $chunk) {
+            $steps[] = $this->compileFastDispatchStep($chunk);
+        }
+
+        return $steps;
+    }
+
+    /**
+     * @param list<array{segments:list<SegmentSpec>,id:int, ...}> $routes
+     * @return array<array-key,non-empty-list<array{segments:list<SegmentSpec>,id:int}>>
+     * @throws \UnexpectedValueException
+     */
+    private static function partitionLiteralRoutes(array $routes, int $segment): array
+    {
         $groups = [];
         foreach ($routes as $entry) {
-            $key = self::literalSegment($entry['segments'], $selection['segment'])
+            $key = self::literalSegment($entry['segments'], $segment)
                 ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
-            $groups[$key][] = [
-                'segments' => $entry['segments'],
-                'id' => $entry['id'],
-            ];
+            $groups[$key][] = ['segments' => $entry['segments'], 'id' => $entry['id']];
         }
 
-        $compiled = [];
-        foreach ($groups as $key => $group) {
-            // Each group was formed by appending at least one canonical entry.
-            /** @var non-empty-list<array{segments:list<SegmentSpec>,id:int}> $group */
-            $compiled[$key] = [$this->compileFastDispatchStep($group)];
-        }
-
-        return ['segment' => $selection['segment'], 'groups' => $compiled];
+        return $groups;
     }
 
     /**

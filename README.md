@@ -247,7 +247,7 @@ Clear matcher cache artifacts with:
 php ./webrick route:clear --matcher=sharded --cache=.route-cache --aggressive=1
 ```
 
-Rebuild existing Fused (format 17) and Sharded (format 18) route caches when upgrading. Adaptive dynamic buckets now persist only their selected dispatch representation; Sharded retains collision-resistant shard identities. Build and publish the replacement artifacts before serving traffic. Stale formats are rejected.
+Rebuild existing Fused (format 18) and Sharded (format 19) route caches when upgrading. Adaptive dynamic buckets now persist only their selected dispatch representation; Sharded retains collision-resistant shard identities. Build and publish the replacement artifacts before serving traffic. Stale formats are rejected.
 
 Compiled production release artifacts are a separate concern and are produced
 through `ReleaseCompiler`.

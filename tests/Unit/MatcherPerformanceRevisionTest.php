@@ -548,3 +548,42 @@ it('rejects empty ordinary buckets and ambiguous adaptive representations', func
     expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($ambiguous))
         ->toThrow(UnexpectedValueException::class, 'cannot contain ordinary steps');
 });
+
+
+it('partitions dense literal cross-products into bounded two-level leaves', function (): void {
+    $index = new CanonicalMatcherIndex();
+    $routes = [];
+    for ($i = 0; $i < 8; ++$i) {
+        for ($j = 0; $j < 8; ++$j) {
+            $route = matcherRevisionRoute('GET', '/cross/{id}/' . $i . '/' . $j . '/{name}');
+            $index->add('*', $route);
+            $routes[] = $route;
+        }
+    }
+    $compiled = new CompiledMatcherIndexCompiler(8)->compile($index->hosts());
+    $dispatch = $compiled['*']['dynamic']['GET'][5]['cross']['fast_dispatch'] ?? null;
+    if ($dispatch === null) {
+        throw new UnexpectedValueException('Expected bounded adaptive dispatch.');
+    }
+    expect($dispatch['segment'])->toBe(2)
+        ->and($dispatch['groups'])->toBe([])
+        ->and($dispatch['branches'] ?? [])->toHaveCount(8);
+    $ids = [];
+    foreach ($dispatch['branches'] ?? [] as $branch) {
+        expect($branch['segment'])->toBe(3)
+            ->and($branch['groups'])->toHaveCount(8);
+        foreach ($branch['groups'] as $steps) {
+            expect($steps)->toHaveCount(1);
+            foreach ($steps as $step) {
+                expect($step['routes'])->toHaveCount(1);
+                foreach ($step['routes'] as $entry) {
+                    $ids[] = $entry['id'];
+                }
+            }
+        }
+    }
+    expect(array_unique($ids))->toHaveCount(64);
+    $engine = new \Infocyph\Webrick\Router\Matching\CompiledMatcherFastEngine();
+    expect($engine->matchSingle($compiled['*'], null, 'GET', '/cross/42/3/5/alice'))
+        ->toBe([$routes[29]->getIndex(), ['id' => '42', 'name' => 'alice']]);
+});

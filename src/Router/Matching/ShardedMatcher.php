@@ -28,7 +28,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 {
     use MatcherFactoryTrait;
 
-    private const int INDEX_CACHE_VERSION = 18;
+    private const int INDEX_CACHE_VERSION = 19;
 
     /** Upper bound for remembered missing shard files; request input chooses their names. */
     private const int MISSING_GROUPS_LIMIT = 1024;

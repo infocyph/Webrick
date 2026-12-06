@@ -244,14 +244,42 @@ final class CompactMatcherDynamicValidator
 
         $segment = $raw['segment'] ?? null;
         $groups = $raw['groups'] ?? null;
-        if (!is_int($segment) || $segment < 0 || !is_array($groups) || $groups === []) {
+        $branches = $raw['branches'] ?? [];
+        if (!is_int($segment) || $segment < 0 || !is_array($groups) || !is_array($branches)
+            || ($groups === [] && $branches === []) || array_intersect_key($groups, $branches) !== []) {
             throw new \UnexpectedValueException('Compact matcher adaptive metadata is invalid.');
         }
 
-        return [
-            'segment' => $segment,
-            'groups' => self::validateFastGroups($groups, $routes, $validateRegex),
-        ];
+        $dispatch = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
+        if ($branches !== []) {
+            $dispatch['branches'] = self::validateFastBranches($branches, $segment, $routes, $validateRegex);
+        }
+
+        return $dispatch;
+    }
+
+    /**
+     * @param array<array-key,mixed> $raw
+     * @param array<int,mixed> $routes
+     * @return array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>
+     * @throws \UnexpectedValueException
+     */
+    private static function validateFastBranches(array $raw, int $parent, array $routes, bool $validateRegex): array
+    {
+        $branches = [];
+        foreach ($raw as $literal => $branch) {
+            if (!is_array($branch) || array_key_exists('branches', $branch)) {
+                throw new \UnexpectedValueException('Compact matcher adaptive branch is invalid.');
+            }
+            $segment = $branch['segment'] ?? null;
+            $groups = $branch['groups'] ?? null;
+            if (!is_int($segment) || $segment < 0 || $segment === $parent || !is_array($groups) || count($groups) < 2) {
+                throw new \UnexpectedValueException('Compact matcher adaptive branch metadata is invalid.');
+            }
+            $branches[$literal] = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
+        }
+
+        return $branches;
     }
 
     /**
