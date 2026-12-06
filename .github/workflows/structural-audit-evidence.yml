@@ -48,7 +48,7 @@ jobs:
               if ($type === "class") {
                   $classes[$node["name"]] = $node;
               } elseif ($type === "method") {
-                  $owner = explode("::", $node["name"], 2)[0];
+                  $owner = explode("::", substr($node["id"], strlen("method:")), 2)[0];
                   $methods[$owner][] = $node;
               } elseif ($type === "file") {
                   $rows = [];
@@ -80,13 +80,13 @@ jobs:
           $median = count($values) % 2 === 0 ? ($values[$middle - 1] + $values[$middle]) / 2 : $values[$middle];
           $single = [];
           foreach ($classes as $name => $node) {
-              $operations = array_values(array_filter($methods[$name] ?? [], static fn(array $m): bool => !str_ends_with($m["name"], "::__construct")));
+              $operations = array_values(array_filter($methods[$name] ?? [], static fn(array $m): bool => $m["name"] !== "__construct"));
               if (count($operations) <= 1) {
                   $method = $operations[0] ?? null;
                   $single[] = [
                       "file" => $node["file"],
                       "class" => $name,
-                      "method" => $method["name"] ?? null,
+                      "method" => $method["id"] ?? null,
                       "span_lines" => $method === null ? 0 : $method["end_line"] - $method["line"] + 1,
                       "calls" => $method === null ? [] : array_values(array_unique($calls[$method["id"]] ?? [])),
                   ];

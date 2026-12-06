@@ -30,7 +30,7 @@ final readonly class OpenTelemetryHandler
     public function handle(Request $req, Closure $next): Response
     {
         $startNs = hrtime(true);
-        $span = $this->startServerSpan($req, (int) (microtime(true) * 1_000_000_000));
+        $span = $this->startServerSpan($req, (int) (microtime(true) * 1_000_000_000.0));
         $scope = null;
 
         try {
