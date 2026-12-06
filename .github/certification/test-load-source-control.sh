@@ -76,8 +76,36 @@ grep -Fq 'branches: [qualification/webrick-runtime]' "$release"
 if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+schedule:' "$release"; then
     echo 'Full runtime certification must remain isolated from ordinary PRs.' >&2; exit 1
 fi
-grep -Fq "run_benchmark: \${{ github.event_name != 'pull_request' }}" "$workflow_root/security-standards.yml"
-grep -Fq '"qualification/webrick-runtime"' "$workflow_root/security-standards.yml"
+standards="$workflow_root/security-standards.yml"
+grep -Eq '^[[:space:]]+run_benchmark: true
+if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+workflow_dispatch:|^[[:space:]]+schedule:' "$workflow_root/playground-candidate.yml"; then
+    echo 'Playground diagnostics must remain isolated qualification-ref only.' >&2; exit 1
+fi
+grep -Fq 'needs: preflight' "$release"
+grep -Fq 'No successful latest PR qualification' "$release"
+# Input values may select a reviewed checkout, but must never supply its ref.
+if grep -Eq '^[[:space:]]+ref:.*(inputs\.baseline_ref|needs\.performance-dependencies\.outputs\.baseline_sha)' "$runtime"; then
+    echo 'Dynamic baseline checkout ref is forbidden.' >&2; exit 1
+fi
+[[ "$(grep -Fc 'ref: 981d095251dc3bf9c65c434f0d84aecb38025f88' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'ref: 8c6cf8cd669623e9fe127c3752f247a6db7e2809' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ !inputs.aa_control && inputs.baseline_ref == '\''6.0.4'\'' }}' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ !inputs.aa_control && inputs.baseline_ref == '\''8c6cf8cd669623e9fe127c3752f247a6db7e2809'\'' }}' "$runtime")" == 2 ]]
+[[ "$(grep -Fc 'if: ${{ inputs.aa_control }}' "$runtime")" -ge 2 ]]
+grep -Fq 'PREPARED_BASELINE_SHA: ${{ needs.performance-dependencies.outputs.baseline_sha }}' "$runtime"
+grep -Fq 'if [[ "$(git -C baseline rev-parse HEAD)" != "$PREPARED_BASELINE_SHA" ]]; then' "$runtime"
+for workflow in "$runtime" "$release" "$aa"; do
+    grep -Fxq 'cache-mode: none' "$workflow"
+done
+grep -Fq 'A/B certification requires distinct source revisions.' "$runtime"
+grep -Fq 'Benchmark runtime version mismatch' "$runtime"
+echo 'Release A/B uses a reviewed reference and pins the prepared SHA; A/A is explicit and non-blocking.'
+ "$standards"
+grep -Fxq '    branches: [ "main", "master" ]' "$standards"
+if grep -Fq 'qualification/webrick-runtime' "$standards"; then
+    echo 'Runtime qualification must not duplicate ordinary Security & Standards.' >&2
+    exit 1
+fi
 if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+workflow_dispatch:|^[[:space:]]+schedule:' "$workflow_root/playground-candidate.yml"; then
     echo 'Playground diagnostics must remain isolated qualification-ref only.' >&2; exit 1
 fi

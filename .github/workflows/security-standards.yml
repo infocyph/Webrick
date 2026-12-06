@@ -5,7 +5,7 @@ on:
   schedule:
     - cron: "0 0 * * 0"
   push:
-    branches: [ "main", "master", "qualification/webrick-runtime" ]
+    branches: [ "main", "master" ]
     tags: [ "v*", "[0-9]*" ]
   pull_request:
     branches: [ "main", "master", "develop", "development" ]
@@ -19,8 +19,8 @@ jobs:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     uses: infocyph/phpforge/.github/workflows/security-standards.yml@main
     with:
-      # Keep fast PR feedback; benchmark main, scheduled, manual and exact qualification refs.
-      run_benchmark: ${{ github.event_name != 'pull_request' }}
+      # One standard validation run includes the PHPForge benchmark matrix.
+      run_benchmark: true
       integration_services: '["redis"]'
       service_topologies: '{"redis":"standalone"}'
       php_extensions: intl,brotli,zstd

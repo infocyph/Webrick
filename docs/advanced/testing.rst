@@ -56,8 +56,10 @@ Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
 security analysis, dependency and package checks), strict Sphinx and no-dev
 archive checks, and Runwire 4 functional integration on PHP 8.4, 8.5 and 8.6.
 The functional integration includes live HTTP/1.1 and HTTP/2, streaming and
-cancellation assertions. The harness self-tests run during PR QA; PHPForge
-benchmarks run on main, scheduled, manual and runtime qualification pushes.
+cancellation assertions. The harness self-tests and PHPForge benchmarks run
+as part of ordinary PR QA. Security & Standards also runs on main/master
+pushes, schedules and manual dispatch; dedicated runtime qualification
+pushes do not repeat that workflow.
 
 Full timed runtime certification, persistent-worker soak and playground
 qualification are restored for release candidates. To run playground matrices,
@@ -74,7 +76,7 @@ independent runtime soak remains enabled. Candidate archives are installed
 through Composer, not by modifying vendor files.
 
 Advance qualification/webrick-runtime to the exact reviewed candidate SHA
-for PHPForge benchmarks and full runtime acceptance, or dispatch Webrick — Full
+for full runtime acceptance, or dispatch Webrick — Full
 Runtime Release Acceptance from Actions when registered. The acceptance workflow
 waits for successful exact-candidate ordinary PR checks before measuring.
 Source-identical A/A diagnostics run separately via qualification/webrick-aa
