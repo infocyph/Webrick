@@ -135,10 +135,10 @@
                         "paths": [
                             "src/Router/Matching/matcher_functions.php"
                         ],
-                        "reason": "Length-delimited host/bucket SHA-256 filenames contain only a fixed prefix, hexadecimal digest and extension; the deployment owns the cache directory. Review on identity grammar or Psalm model changes.",
+                        "reason": "Length-delimited host/bucket XXH128 filenames contain only a fixed prefix, hexadecimal digest and extension; registered shard identities are deployment-owned, unknown pairs bypass filename generation, and generation writes reject duplicate filenames. Review on identity grammar or Psalm model changes.",
                         "security": {
                             "sanitizer": "src/Router/Matching/matcher_functions.php",
-                            "sha256": "cb3fd4555f601f513a5f0a958689917a97fab9b1653c06e36605248c0b961dc7",
+                            "sha256": "19ff9178aa8c0655b8131210cdf87d6a7fb0003ef2f0966ee9747a7faf213c4b",
                             "tests": [
                                 "tests/Unit/ShardedMatcherFilenameSecurityTest.php"
                             ]

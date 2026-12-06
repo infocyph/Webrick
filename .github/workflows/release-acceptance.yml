@@ -108,7 +108,8 @@ jobs:
           mkdir -p matcher-results
           test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C reference rev-parse HEAD)" = "$MATCHER_REFERENCE"
-          cmp candidate/composer.json reference/composer.json
+          source candidate/.github/certification/load-source-control.sh
+          load_same_runtime_manifests candidate reference
           for script in matcher_envelope.php matcher_capabilities.php hello_matchers.php; do
             cmp "candidate/benchmark/$script" "reference/benchmark/$script"
           done

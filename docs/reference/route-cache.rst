@@ -124,15 +124,16 @@ Depending on matcher mode, cache artifacts contain the matcher structures requir
 
 Fused persists the precompiled method-first/static-map and combined-PCRE matcher IR. Sharded persists the same matcher IR partitioned into immutable shards and loads only the required groups. Generated persists its separate generated-code strategy.
 
-Fused cache format 19 and Sharded cache format 21 retain only the selected
+Fused cache format 19 and Sharded cache format 22 retain only the selected
 adaptive or ordinary dynamic dispatch representation. Rebuild older artifacts
 before activating upgraded workers. Generated's format is unchanged.
 
 Adaptive buckets use bounded, variable-depth decision nodes.
-Sharded cache format 21 retains the fixed hexadecimal SHA-256 identities derived from
+Sharded cache format 22 retains the fixed 32-character hexadecimal XXH128 identities derived from
 length-delimited host and bucket values, rather than sanitized concatenated
 names. This separates host-specific and wildcard shards from each other and
-from generation metadata. The generation version is checked before boot;
+from generation metadata. Duplicate generated filenames abort publication instead
+of overwriting a shard. The generation version is checked before boot;
 rebuild older sharded caches before activating the upgraded workers. Unknown
 request-derived host and bucket values do not populate persistent negative
 memo tables. The generation-local, hash-verified directory lists registered

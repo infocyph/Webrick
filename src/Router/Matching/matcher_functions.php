@@ -212,7 +212,7 @@ function sharded_matcher_shard_file_path(string $cacheDir, string $hostKey, stri
  */
 function sharded_matcher_shard_filename(string $hostKey, string $bucket): string
 {
-    return 'shard-' . hash('sha256', strlen($hostKey) . ':' . $hostKey . $bucket) . '.php';
+    return 'shard-' . hash('xxh128', strlen($hostKey) . ':' . $hostKey . $bucket) . '.php';
 }
 
 /**

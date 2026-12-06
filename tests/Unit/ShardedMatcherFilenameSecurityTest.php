@@ -18,7 +18,7 @@ test('shard filename sanitization cannot escape its trusted cache directory', fu
         ->and(str_contains($safe, chr(0)))->toBeFalse()
         ->and(preg_match('/^[A-Za-z0-9_.-]+$/D', $safe))->toBe(1)
         ->and(dirname($path))->toBe($root)
-        ->and(preg_match('/^shard-[a-f0-9]{64}\\.php$/D', basename($path)))->toBe(1);
+        ->and(preg_match('/^shard-[a-f0-9]{32}\\.php$/D', basename($path)))->toBe(1);
 })->with([
     '../secret.php',
     '..\\..\\secret.php',
@@ -38,8 +38,10 @@ test('shard identities are distinct across host and bucket boundaries and reserv
     foreach ([['a.example', 'b.c'], ['a.example.b', 'c'], ['*', 'a.example.b.c'], ['*', '__metadata'], ['*', '__manifest'], ['*', '__aliases'], ['*', 'a:b'], ['*', 'a_b'], ['*', str_repeat('x', 4096)]] as [$host, $bucket]) {
         $path = sharded_matcher_shard_file_path($root, $host, $bucket);
         expect(dirname($path))->toBe($root)
-            ->and(preg_match('/^shard-[a-f0-9]{64}\\.php$/D', basename($path)))->toBe(1);
+            ->and(preg_match('/^shard-[a-f0-9]{32}\\.php$/D', basename($path)))->toBe(1);
         $names[] = basename($path);
     }
-    expect(array_unique($names))->toHaveCount(count($names));
+    expect(array_unique($names))->toHaveCount(count($names))
+        ->and(basename(sharded_matcher_shard_file_path($root, 'a.example', 'b.c')))
+        ->toBe('shard-' . hash('xxh128', '9:a.exampleb.c') . '.php');
 });

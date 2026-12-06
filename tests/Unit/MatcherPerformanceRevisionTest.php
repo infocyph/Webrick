@@ -651,8 +651,8 @@ it('rejects corrupt sharded directories and missing listed shards', function ():
         if (!is_string($source)) {
             throw new UnexpectedValueException('Expected directory artifact.');
         }
-        $data = \Infocyph\Webrick\Router\Matching\ShardedCacheGeneration::readDirectory($active, 21);
-        $blob = ['_version' => 21, '_data' => $data, '_hash' => hash('xxh128', serialize($data))];
+        $data = \Infocyph\Webrick\Router\Matching\ShardedCacheGeneration::readDirectory($active, 22);
+        $blob = ['_version' => 22, '_data' => $data, '_hash' => hash('xxh128', serialize($data))];
         $corrupt = $blob;
         $corrupt['_hash'] = 'corrupt';
         file_put_contents($directory, '<?php return ' . var_export($corrupt, true) . ';');
@@ -844,4 +844,28 @@ it('retains generated ordered branches when dense variable specifications overla
     $compiler = new \Infocyph\Webrick\Router\Matching\GeneratedMatcherIndexCompiler();
     [, $hosts] = $compiler->compile($index->hosts());
     expect($compiler->renderDynamicHosts($hosts))->not->toContain('$denseVerbs = (');
+});
+
+
+it('rejects repeated shard filenames before overwriting a published group', function (): void {
+    $root = sys_get_temp_dir() . '/webrick-sharded-collision-' . bin2hex(random_bytes(6));
+    mkdir($root, 0775, true);
+    try {
+        $builder = ShardedMatcher::make()->enableCache($root)->enableCacheWrite();
+        $builder->add(matcherRevisionRoute('GET', '/collision/{id}'));
+        $builder->finalize();
+        $active = new ReflectionProperty($builder, 'activeCacheDir')->getValue($builder);
+        if (!is_string($active)) {
+            throw new UnexpectedValueException('Expected published generation.');
+        }
+        $file = \Infocyph\Webrick\Router\Matching\sharded_matcher_shard_file_path($active, '*', 'collision');
+        $before = file_get_contents($file);
+        expect($before)->toBeString();
+        $write = new ReflectionMethod($builder, 'writeGroup');
+        expect(static fn() => $write->invoke($builder, '*', 'collision', ['static' => [], 'dynamic' => []], new CompiledMatcherIndexCompiler()))
+            ->toThrow(RuntimeException::class, 'Duplicate sharded route-cache filename')
+            ->and(file_get_contents($file))->toBe($before);
+    } finally {
+        matcherRevisionRemoveTree($root);
+    }
 });
