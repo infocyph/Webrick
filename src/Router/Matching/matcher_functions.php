@@ -204,12 +204,18 @@ function matcher_normalize_compiled_route_map(mixed $verbs): array
  */
 function sharded_matcher_shard_file_path(string $cacheDir, string $hostKey, string $bucket, array $winReserved): string
 {
-    $bucketSafe = sharded_matcher_sanitize_for_filename($bucket, $winReserved);
-    $name = $hostKey === '*'
-        ? $bucketSafe . '.php'
-        : sharded_matcher_sanitize_for_filename($hostKey, $winReserved) . '.' . $bucketSafe . '.php';
+    return $cacheDir . DIRECTORY_SEPARATOR . sharded_matcher_shard_filename($hostKey, $bucket);
+}
 
-    return $cacheDir . DIRECTORY_SEPARATOR . $name;
+/**
+ * Length-delimit the raw host/bucket tuple before hashing. Fixed hexadecimal
+ * output cannot collide with reserved generation metadata filenames or be
+ * interpreted as a path or stream wrapper. The cache directory remains trusted.
+ * @psalm-taint-escape include
+ */
+function sharded_matcher_shard_filename(string $hostKey, string $bucket): string
+{
+    return 'shard-' . hash('sha256', strlen($hostKey) . ':' . $hostKey . $bucket) . '.php';
 }
 
 /**
@@ -219,7 +225,6 @@ function sharded_matcher_shard_file_path(string $cacheDir, string $hostKey, stri
  * be owned by the deployment, not the request.
  *
  * @param list<string> $winReserved
- * @psalm-taint-escape include
  */
 function sharded_matcher_sanitize_for_filename(string $value, array $winReserved): string
 {

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35d matcher hot-path refinement; B35b ordinary PHP QA and Runwire verified. B35c security boundaries/harness and B35d rich-result optimization awaiting exact-head hosted verification. Timing deferred; no release or merge authorized.
+Status: B35e sharded cache identity hardening submitted; prior B35b PHP QA green, B35c/d/e exact-head hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -340,3 +340,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B35b de47bc18: [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648055354) analysis 3/3, QA 6/6 and clean install passed, timing skipped by policy; [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648055064) passed. Strict archive job 146077621157 stopped at bash -n line 90 because the prior correction still contained malformed quoting and duplicated suffix. Reconstruct tail from exact line boundaries; retain one copy of each distinct assertion and explicit manual-only timing policy. Hosted verification required.
 
 - B35d REQUEST/STRUCT/PERF: return existing 404/405/OPTIONS control outcomes before allocating rich-result group lists. Resolve route payload from host and wildcard lists without spreading/copying the lists; preserve host-first lookup and existing route payload validation/materialization. Inline private static lookup wrapper into its only caller, retaining explicit HEAD fallback. Extend multi-domain tests with wildcard dynamic fallback and unknown-domain OPTIONS rejection for fused/sharded/generated. No new cache entries, format change, public API change, or timing claim. Hosted verification pending.
+
+- B35e SEC/REQUEST/CONFIG/MEM: review the original bounded memo patch and cache-backed host isolation. Replace ambiguous sanitized shard filenames with a fixed SHA-256 identity over a length-delimited host/bucket tuple; narrow include-taint escape to fixed filename output (reviewed existing policy hash before refresh). Bump only sharded cache format 16 → 17 and reject stale pointer-target metadata before serving; retain explicit generation trust, atomic publication, bounded negative memo and actual-shard-only positive memo. Keep legacy sanitization helper/signature for compatibility. Add filename identity and cache-backed domain/reserved-name regressions; document required rebuild. No timing claim, Foundation work, or gate relaxation. Hosted verification pending.

@@ -247,6 +247,8 @@ Clear matcher cache artifacts with:
 php ./webrick route:clear --matcher=sharded --cache=.route-cache --aggressive=1
 ```
 
+Rebuild existing sharded route caches when upgrading to the new shard identity format (v17). Stale cache generations are rejected; build and publish the new generation before serving traffic.
+
 Compiled production release artifacts are a separate concern and are produced
 through `ReleaseCompiler`.
 

@@ -309,7 +309,7 @@ it('boots fused version 15 cache directly into ordered compiled matcher ir', fun
     }
 });
 
-it('boots sharded version 15 cache directly into ordered compiled matcher shards', function (): void {
+it('boots sharded cache directly into ordered compiled matcher shards', function (): void {
     $root = sys_get_temp_dir() . '/webrick-sharded-ir-' . bin2hex(random_bytes(6));
     mkdir($root, 0775, true);
 
@@ -428,3 +428,33 @@ it('keeps fallback segments request-local across head and allowed-method dispatc
         ->and($matcher->matchCompiled('POST', '*', '/shared/other'))
         ->toBe([$post->getIndex(), ['name' => 'other']]);
 })->with('compiled pcre ir matchers');
+
+
+it('keeps cache-backed sharded domains and reserved shard names independent', function (): void {
+    $root = sys_get_temp_dir() . '/webrick-shard-identity-' . bin2hex(random_bytes(6));
+    mkdir($root, 0775, true);
+    try {
+        $first = CompiledRoute::fromRoute(new Route('GET', '/b.c/{id}', 'matcher-revision-handler')->withDomain('a.example'));
+        $second = CompiledRoute::fromRoute(new Route('GET', '/c/{id}', 'matcher-revision-handler')->withDomain('a.example.b'));
+        $wildcard = matcherRevisionRoute('GET', '/a.example.b.c/{id}');
+        $reserved = matcherRevisionRoute('GET', '/__metadata');
+        $builder = ShardedMatcher::make()->enableCache($root)->enableCacheWrite();
+        foreach ([$first, $second, $wildcard, $reserved] as $route) {
+            $builder->add($route);
+        }
+        $builder->finalize();
+        $reader = ShardedMatcher::make()->enableCache($root);
+        $reader->finalize();
+        expect($reader->matchCompiled('GET', 'a.example', '/b.c/1'))->toBe([$first->getIndex(), ['id' => '1']])
+            ->and($reader->matchCompiled('GET', 'a.example.b', '/c/2'))->toBe([$second->getIndex(), ['id' => '2']])
+            ->and($reader->matchCompiled('GET', 'other.example', '/a.example.b.c/3'))->toBe([$wildcard->getIndex(), ['id' => '3']])
+            ->and($reader->matchCompiled('GET', '*', '/__metadata'))->toBe($reserved->getIndex());
+        $miss = $reader->matchCompiled('GET', 'other.example', '/b.c/1');
+        if (!$miss instanceof MatchOutcome) {
+            throw new UnexpectedValueException('Unrelated host must not resolve the route.');
+        }
+        expect($miss->type)->toBe(MatchOutcomeType::NOT_FOUND);
+    } finally {
+        matcherRevisionRemoveTree($root);
+    }
+});

@@ -135,10 +135,10 @@
                         "paths": [
                             "src/Router/Matching/matcher_functions.php"
                         ],
-                        "reason": "Filename components cannot contain separators, wrappers or leading dots; the deployment owns the cache directory. Review on filename grammar or Psalm model changes.",
+                        "reason": "Length-delimited host/bucket SHA-256 filenames contain only a fixed prefix, hexadecimal digest and extension; the deployment owns the cache directory. Review on identity grammar or Psalm model changes.",
                         "security": {
                             "sanitizer": "src/Router/Matching/matcher_functions.php",
-                            "sha256": "ff0c0d8efbd386f6a69a312ce0f850a33c6ce221e9eb9317c36c2bae6b69a749",
+                            "sha256": "208d4c133cd25cf83bcf70ec824cf352988ec9644efde290d06da488eefc7da6",
                             "tests": [
                                 "tests/Unit/ShardedMatcherFilenameSecurityTest.php"
                             ]

@@ -90,6 +90,15 @@ final class ShardedCacheGeneration
     {
         $pointed = self::resolvePointer($cacheDir);
         if ($pointed !== null) {
+            $metadata = $pointed . \DIRECTORY_SEPARATOR . self::METADATA;
+            if (!\is_file($metadata)) {
+                throw new \RuntimeException('Sharded route-cache metadata is missing. Rebuild the route cache.');
+            }
+            $blob = require $metadata;
+            if (!\is_array($blob) || ($blob['_version'] ?? null) !== $version) {
+                throw new \RuntimeException('Stale sharded route-cache metadata. Rebuild the route cache.');
+            }
+
             return $pointed;
         }
 
