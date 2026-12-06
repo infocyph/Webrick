@@ -31,14 +31,14 @@ final class CanonicalMatcherIndex
 
     public static function prefixForPath(string $path): string
     {
-        if ($path === '/' || $path === '') {
+        $start = strspn($path, '/');
+        if ($start === strlen($path)) {
             return '';
         }
 
-        $trimmed = $path[0] === '/' ? substr($path, 1) : $path;
-        $pos = strpos($trimmed, '/');
+        $end = strpos($path, '/', $start);
 
-        return $pos === false ? $trimmed : substr($trimmed, 0, $pos);
+        return $end === false ? substr($path, $start) : substr($path, $start, $end - $start);
     }
 
     /** @param list<array<string,mixed>> $segments */

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B36a worst-case literal discrimination submitted; B35f quality correction awaiting hosted verification. Timing deferred; no release or merge authorized.
+Status: B36b shard prefix parity submitted. B35a–d ordinary CI verified cumulatively at 4e71971; B35e functional tests passed but PHPCS/Psalm rejected legacy argument; B35f/B36a Runwire green, latest ordinary PHP QA pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -50,11 +50,21 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B31 | Telemetry, configuration and dependencies | B31a and B33f–h/j verified; real OpenTelemetry SDK archive consumer passes; dependency floors confirmed |
 | B32 | Documentation and distribution | B32a and subsequent migration docs verified at 7c7c869 |
 | B33 | Final engineering audit and mandatory QA | 9f5f87e 19/19 ordinary checks passed; six informational notes and one reopened validation-boundary review thread reviewed; residual exhaustive manual qualification retained |
-| B34 | Restore paused validation and certify exact candidate | B34a/b restored and executed full qualification; B34c improves measurement repeatability; B34d excludes Foundation-owned readiness; B34e consolidates PHPForge benchmarks into ordinary PR CI; performance and 18 retained host failures remain open |
+| B34 | Restore paused validation and certify exact candidate | Historical: B34a–e executed/restored qualification and isolated Foundation; superseded by B35a timing deferral. Historical host failures remain recorded; no certification claim |
 
-| B35a | Defer timing, repair source-control harness and normalize Runwire workflow naming | Implemented; hosted verification pending |
-| B35b | Routing algorithm and hot-path inspection: compiled static/dynamic dispatch, sharded misses, allocations and invariants | In progress; correctness QA required |
-| B36 | Engineering review: routing compiler/index, runtime materialization, middleware, memory/cache lifetime, public contracts | Planned; one logical change per commit |
+| B35a | Defer timing and normalize Runwire worker naming | Verified cumulatively at 4e71971; timed benchmarks skipped |
+| B35b | Reuse lazy request-local dynamic segments | Verified PHP QA/analysis and Runwire at de47bc18; cumulative green 4e71971 |
+| B35c | Record security constraints and correct harness | Verified cumulatively at 4e71971 |
+| B35d | Static lookup and rich-result allocation reductions | Verified all ordinary CI at 4e71971 |
+| B35e | Shard identity and generation version hardening | Functional Pest, archive and Runwire passed; unused parameter quality failure corrected by B35f; exact-head verification open |
+| B35f | Remove obsolete shard filename parameter | Runwire passed; ordinary CI superseded by B36a |
+| B36a | Worst-case literal discriminator | Implemented; Runwire and PR checks passed; ordinary CI in progress at 6725851 |
+| B36b | Routing index shard prefix parity | Submitted; hosted verification pending |
+| B36c | Dispatcher and middleware hot paths | Planned |
+| B36d | Request and response allocation reduction | Planned |
+| B36e | Persistent-worker memory and cache lifecycle | Planned; original security constraints mandatory |
+| B37 | Full 13-section engineering review | Planned |
+| B38 | Final functional QA and documentation | Planned; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -346,3 +356,6 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B35f STRUCT/QA: B35e run 47649173954 passed Pest in representative PHP 8.6 stable QA and strict Sphinx/archive; PHPStan passed, Psalm and PHPCS rejected unused legacy reserved-name parameter. Remove the parameter and unused constant from internal filename path construction and update its callers/tests; retain legacy sanitization utility independently. Refresh existing taint policy content hash without broadening escape. No security test removed, no skip added. Runwire 47649173947 passed. Hosted revalidation pending.
 
 - B36a ALGO/PERF/STRUCT: select a universally literal discriminator by minimum largest bucket, breaking ties by distinct count and preserving earlier segment order for exact ties; stop once all groups are singleton. Replace average-group estimate with actual max group <= half PCRE chunk target. For allowed-method acceleration the existing unique-shape requirement is unchanged. Preserve registration order within groups, callable/regex barriers, host separation and cache schema. Add skewed 64-route regression (cardinality-favored bucket would contain 40 routes; selected balanced lane at most 7). No timing claim. Hosted verification pending.
+
+- B36b REQUEST/ALGO: the cache-backed sharded selector consumed only one leading slash, while compiled dynamic matching deliberately tolerates multiple leading/trailing slashes. This could route a request to the root shard instead of its literal shard. Use native strspn/strpos offsets to select the first non-empty leading segment without copying the whole remainder; preserve empty/root handling and static exact-path semantics. Same helper serves build and lookup; no cache schema change. Add cache-booted PCRE and opcode regression cases with multiple leading/trailing slashes. Hosted verification pending.
+- Tracker reconciliation: B35a–d cumulative ordinary [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648774222), [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648773859) and [PR checks](https://github.com/infocyph/Webrick/actions/runs/47648769966) all succeeded. B35e quality failure retained in history; B35f Runwire 47649574556 passed, ordinary run canceled by superseding B36a. B36a Runwire 47649720748 and PR checks 47649719027 succeeded; Security & Standards 47649721048 in progress at review. Update execution table to distinguish implementation from actual verification and list all remaining engineering batches. No release certification inferred.

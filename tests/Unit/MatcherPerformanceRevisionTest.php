@@ -302,6 +302,10 @@ it('boots fused version 15 cache directly into ordered compiled matcher ir', fun
 
         expect($reader->matchCompiled('GET', '*', '/users/hasan'))
             ->toBe([$regex->getIndex(), ['name' => 'hasan']])
+            ->and($reader->matchCompiled('GET', '*', '//users/hasan//'))
+            ->toBe([$regex->getIndex(), ['name' => 'hasan']])
+            ->and($reader->matchCompiled('GET', '*', '///orders/42//'))
+            ->toBe([$callable->getIndex(), ['id' => '42']])
             ->and($reader->matchCompiled('GET', '*', '/orders/42'))
             ->toBe([$callable->getIndex(), ['id' => '42']]);
     } finally {
