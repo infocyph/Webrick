@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B40 implementation/review submitted; B41a.1 generation-pinning and directory corruption regression submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B40 implementation/review submitted; B41a.1 and B41a.2 generation consistency, corruption regression and typed trust-boundary corrections submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -92,7 +92,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40d.1 | Share stateless compact executor for rich and compact matching | Implemented; hosted verification pending |
 | B40d.2 | Execution specialization, route argument and metadata review | Implemented/reviewed; hosted verification pending |
 | B41a.1 | Generation pinning and directory corruption regression | Implemented; hosted verification pending |
-| B41a.2 | Remaining structural and thirteen-family engineering review | Planned |
+| B41a.2 | Typed trust-boundary review and open Psalm annotations | Corrections submitted; re-scan and resolution pending |
+| B41a.3 | Remaining thirteen-family engineering review | Planned |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
@@ -531,3 +532,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40d.2 REQUEST REVIEW: direct ordered argument binding bypasses the conversion helper for plans with no integer route arguments; integer plans preserve existing validation order and range checks, and named argument filtering/order is unchanged. Reviewed requestless/scopeless dispatch, request and middleware capabilities, lazy execution-plan/route hydration and policy-only attributes; existing kernel already specializes zero-arg and route-arg direct handlers, shares request-local dynamic segments and avoids hydrating policy metadata on ordinary routes. Do not add persistent policy/URL caches, a second execution contract, or a new path-shape transport abstraction without profiling evidence. Further static-only miss or compact/sharded prefix sharing is a later qualification candidate rather than a proven win; retain existing semantics. Existing compiled bridge and named binding tests exercise these paths. Hosted verification pending. B41 review identified sharded middleware metadata re-resolution across a generation switch; track separate correction before freeze.
 
 - B41a.1 SEC/COMPAT: ShardedMatcher pins its active generation at cache boot, but middlewareRequirements previously resolved the current publication pointer again. Read metadata from the same pinned active directory as route shards; retain existing two-argument generation helper behavior for standalone callers. Add a two-generation regression that queries old reader metadata only after publishing the second generation and checks each reader's route and requirements. Expand directory corruption regression with bad hash and correctly hashed invalid entry, in addition to missing directory/file. No schema or security-gate change. Remaining structural/13-family review and exact-head acceptance still open; hosted verification pending.
+
+- B41a.2 TYPE/SEC: PR 61 review threads PRRT_kwDON6UoHs7AUPnS and PRRT_kwDON6UoHs7AUu2x flagged Psalm MixedAssignment (Fused normalized hosts and sharded directory entry). Feed normalized mixed value directly to its validating boundary; directory uses an explicitly typed mixed predicate and reconstructs a true-valued map after validation, retaining empty-host/root/hash/version and malformed-entry checks. No suppression, no manual claim that code-scanning alerts have closed; verify rescan and resolve only after confirmed. Remaining thirteen-family review and exact-head acceptance open. Hosted verification pending.

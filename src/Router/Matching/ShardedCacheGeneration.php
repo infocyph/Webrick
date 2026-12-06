@@ -222,12 +222,10 @@ final class ShardedCacheGeneration
             if (!\is_array($buckets) || $buckets === []) {
                 throw new \RuntimeException('Invalid sharded route-cache host directory.');
             }
-            foreach ($buckets as $bucket => $present) {
-                if ($present !== true) {
-                    throw new \RuntimeException('Invalid sharded route-cache directory entry.');
-                }
-                $directory[$host][$bucket] = true;
+            if (\array_any($buckets, static fn(mixed $present): bool => $present !== true)) {
+                throw new \RuntimeException('Invalid sharded route-cache directory entry.');
             }
+            $directory[$host] = \array_fill_keys(\array_keys($buckets), true);
         }
         if (!isset($directory['*']['__root'])) {
             throw new \RuntimeException('Sharded route-cache directory is missing its wildcard root.');

@@ -217,8 +217,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         }
 
         $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-        $hosts = MatcherCachePayloadNormalizer::normalize($compiled);
-        $hosts = CompactMatcherIndexValidator::validateHosts($hosts);
+        $hosts = CompactMatcherIndexValidator::validateHosts(MatcherCachePayloadNormalizer::normalize($compiled));
         $middleware = matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements));
         $hash = $this->cacheHash($hosts, $this->alias, $middleware);
         $php = "<?php\nreturn [\n"
