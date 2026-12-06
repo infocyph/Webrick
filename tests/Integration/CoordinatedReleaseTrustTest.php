@@ -103,7 +103,7 @@ test('coordinated release detects tampered executable router bytes before requir
     }
 });
 
-test('coordinated release rejects missing or non-string artifact identities', function (string $section, string $field, mixed $value): void {
+test('coordinated release rejects missing or non-string artifact identities', function (string $section, string $field, string|int|bool|null $value): void {
     $directory = sys_get_temp_dir() . '/webrick-release-fields-' . bin2hex(random_bytes(8));
     if (!mkdir($directory, 0700)) {
         throw new RuntimeException('Unable to create release metadata fixture.');
