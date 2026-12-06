@@ -678,3 +678,20 @@ it('normalizes routing hosts directly with the URI validation contract', functio
         'REQUEST_URI' => '/',
     ], true))->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
 });
+
+
+it('emits generated path segmentation only in eligible host lanes', function (): void {
+    $index = new CanonicalMatcherIndex();
+    $index->add('example.test', matcherRevisionRoute('GET', '/only/{id}'));
+    $compiler = new \Infocyph\Webrick\Router\Matching\GeneratedMatcherIndexCompiler();
+    [, $hosts] = $compiler->compile($index->hosts());
+    $source = $compiler->renderDynamicHosts($hosts);
+    expect($source)->toStartWith('    switch ($host)')
+        ->and(substr_count($source, '\explode('))->toBe(1);
+
+    $index->add('*', matcherRevisionRoute('GET', '/wild/{id}'));
+    [, $hosts] = $compiler->compile($index->hosts());
+    $source = $compiler->renderDynamicHosts($hosts);
+    expect($source)->toStartWith('    $trimmed = ')
+        ->and(substr_count($source, '\explode('))->toBe(1);
+});

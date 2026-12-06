@@ -35,24 +35,26 @@ final class GeneratedMatcherIndexCompiler
             return '';
         }
 
-        $dynamicSwitch = '';
-        $dynamicSwitch .= "    \$trimmed = \\trim(\$path, '/');\n";
-        $dynamicSwitch .= "    \$segments = \$trimmed === '' ? [] : \\explode('/', \$trimmed);\n";
-        $dynamicSwitch .= "    \$segCount = \\count(\$segments);\n";
-        $dynamicSwitch .= "    \$prefix = \$segments[0] ?? '';\n";
+        $shape = "    \$trimmed = \\trim(\$path, '/');\n"
+            . "    \$segments = \$trimmed === '' ? [] : \\explode('/', \$trimmed);\n"
+            . "    \$segCount = \\count(\$segments);\n"
+            . "    \$prefix = \$segments[0] ?? '';\n";
+        $wildcard = $hosts['*']['dynamic'] ?? [];
+        $dynamicSwitch = $wildcard === [] ? '' : $shape;
         $dynamicSwitch .= "    switch (\$host) {\n";
         foreach ($hosts as $host => $index) {
             if ($host === '*' || $index['dynamic'] === []) {
                 continue;
             }
             $dynamicSwitch .= '        case ' . var_export($host, true) . ":\n";
+            if ($wildcard === []) {
+                $dynamicSwitch .= str_replace('    $', '            $', $shape);
+            }
             $dynamicSwitch .= $this->renderDynamicIndex($index['dynamic'], '            ');
             $dynamicSwitch .= "            break;\n";
         }
         $dynamicSwitch .= "    }\n";
-        if (isset($hosts['*'])) {
-            $dynamicSwitch .= $this->renderDynamicIndex($hosts['*']['dynamic'], '    ');
-        }
+        $dynamicSwitch .= $this->renderDynamicIndex($wildcard, '    ');
 
         return $dynamicSwitch;
     }
