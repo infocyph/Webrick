@@ -589,3 +589,46 @@ test('named middleware resolver families replace stale application bindings', fu
         MiddlewareAliases::reset();
     }
 });
+
+
+test('numeric first path segments remain distinct in all persisted matcher modes', function (
+    string $mode,
+    Closure $makeMatcher,
+): void {
+    $cache = cachedMatcherPath('webrick-numeric-prefix', $mode);
+    $prefixes = ['0', '1', '01', '1e0', '-1'];
+
+    try {
+        RouteCache::build([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar) use ($prefixes): void {
+                foreach ($prefixes as $prefix) {
+                    $registrar->get('/' . $prefix . '/{id}', [CachedClassHandlerFixture::class, 'handle']);
+                }
+                $registrar->get('/123/static', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+
+        $matcher = makeTestMatcher($makeMatcher)->enableCache($cache);
+        expect($matcher->canBootFromCache())->toBeTrue();
+        $matcher->finalize();
+        foreach ($prefixes as $prefix) {
+            [$route, $vars] = $matcher->match('GET', 'localhost', '/' . $prefix . '/abc');
+            expect($route->getPath())->toBe('/' . $prefix . '/{id}')
+                ->and($vars)->toBe(['id' => 'abc']);
+        }
+        [$route, $vars] = $matcher->match('GET', 'localhost', '/123/static');
+        expect($route->getPath())->toBe('/123/static')->and($vars)->toBe([]);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/001/abc'))
+            ->toThrow(RouteNotFoundException::class);
+        expect(static fn() => $matcher->match('POST', 'localhost', '/1/abc'))
+            ->toThrow(MethodNotAllowedException::class);
+    } finally {
+        RouteCache::clear([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+})->with('cached matcher modes');

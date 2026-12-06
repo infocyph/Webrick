@@ -21,7 +21,7 @@ final class CompactMatcherDynamicValidator
 
     /**
      * @param array<int,mixed> $routes
-     * @return array<string,array<int,array<string,DynamicBucket>>>
+     * @return array<string,array<int,array<array-key,DynamicBucket>>>
      * @throws \UnexpectedValueException
      */
     public static function validateDynamic(mixed $raw, array $routes, bool $validateRegex): array
@@ -42,7 +42,7 @@ final class CompactMatcherDynamicValidator
     }
 
     /**
-     * @return array<int,array<string,AllowedBucket>>
+     * @return array<int,array<array-key,AllowedBucket>>
      * @throws \UnexpectedValueException
      */
     public static function validateDynamicAllowed(mixed $raw, bool $validateRegex): array
@@ -150,16 +150,13 @@ final class CompactMatcherDynamicValidator
 
     /**
      * @param array<array-key,mixed> $raw
-     * @return array<string,AllowedBucket>
+     * @return array<array-key,AllowedBucket>
      * @throws \UnexpectedValueException
      */
     private static function validateAllowedPrefixes(array $raw, bool $validateRegex): array
     {
         $prefixes = [];
         foreach ($raw as $prefix => $bucket) {
-            if (!is_string($prefix)) {
-                throw new \UnexpectedValueException('Compact matcher allowed-method prefix bucket is invalid.');
-            }
             $prefixes[$prefix] = self::validateAllowedBucket($bucket, $validateRegex);
         }
 
@@ -196,7 +193,7 @@ final class CompactMatcherDynamicValidator
     /**
      * @param array<array-key,mixed> $raw
      * @param array<int,mixed> $routes
-     * @return array<int,array<string,DynamicBucket>>
+     * @return array<int,array<array-key,DynamicBucket>>
      * @throws \UnexpectedValueException
      */
     private static function validateCounts(array $raw, array $routes, bool $validateRegex): array
@@ -396,16 +393,13 @@ final class CompactMatcherDynamicValidator
     /**
      * @param array<array-key,mixed> $raw
      * @param array<int,mixed> $routes
-     * @return array<string,DynamicBucket>
+     * @return array<array-key,DynamicBucket>
      * @throws \UnexpectedValueException
      */
     private static function validatePrefixes(array $raw, array $routes, bool $validateRegex): array
     {
         $prefixes = [];
         foreach ($raw as $prefix => $bucket) {
-            if (!is_string($prefix)) {
-                throw new \UnexpectedValueException('Compact matcher prefix bucket is invalid.');
-            }
             $prefixes[$prefix] = self::validateBucket($bucket, $routes, $validateRegex);
         }
 

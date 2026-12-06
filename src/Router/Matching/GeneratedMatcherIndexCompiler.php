@@ -8,8 +8,8 @@ namespace Infocyph\Webrick\Router\Matching;
 final class GeneratedMatcherIndexCompiler
 {
     /**
-     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>>}> $indexes
-     * @return array{0:array<int,mixed>,1:array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}>}
+     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>>}> $indexes
+     * @return array{0:array<int,mixed>,1:array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}>}
      * @throws \UnexpectedValueException
      */
     public function compile(array $indexes): array
@@ -24,8 +24,8 @@ final class GeneratedMatcherIndexCompiler
     }
 
     /**
-     * @param array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>> $routes
-     * @return array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>
+     * @param array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>> $routes
+     * @return array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>
      * @throws \UnexpectedValueException
      */
     private function compileDynamic(array $routes, GeneratedMatcherRouteIndexer $routeIndexer): array
@@ -46,8 +46,8 @@ final class GeneratedMatcherIndexCompiler
     }
 
     /**
-     * @param array{static:array<string,array<string,mixed>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>>} $index
-     * @return array{static:array<string,array<string,int>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}
+     * @param array{static:array<string,array<string,mixed>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>>} $index
+     * @return array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}
      * @throws \UnexpectedValueException
      */
     private function compileHost(array $index, GeneratedMatcherRouteIndexer $routeIndexer): array

@@ -16,7 +16,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     use MatcherCacheLifecycleTrait;
     use MatcherFactoryTrait;
 
-    private const int INDEX_CACHE_VERSION = 6;
+    private const int INDEX_CACHE_VERSION = 7;
 
     /** @var array<string,array{0:string,1:?string}> */
     private array $alias = [];
@@ -278,7 +278,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @return array{0:array<int,mixed>,1:array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}>}
+     * @return array{0:array<int,mixed>,1:array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}>}
      * @throws \UnexpectedValueException
      */
     private function generationData(): array
@@ -365,7 +365,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}> $hosts
+     * @param array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}> $hosts
      */
     private function renderDynamicHosts(array $hosts): string
     {
@@ -396,7 +396,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<int,array<string,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>> $dynamic
+     * @param array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>> $dynamic
      */
     private function renderDynamicIndex(array $dynamic, string $indent): string
     {
@@ -407,11 +407,11 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
         $code = $indent . "switch (\$segCount) {\n";
         foreach ($dynamic as $count => $prefixes) {
             $code .= $indent . "    case {$count}:\n";
-            $literal = array_filter($prefixes, static fn(string $key): bool => $key !== '*', ARRAY_FILTER_USE_KEY);
+            $literal = array_filter($prefixes, static fn(int|string $key): bool => $key !== '*', ARRAY_FILTER_USE_KEY);
             if ($literal !== []) {
-                $code .= $indent . "        switch (\$prefix) {\n";
+                $code .= $indent . "        switch ('/' . \$prefix) {\n";
                 foreach ($literal as $prefix => $entries) {
-                    $code .= $indent . '            case ' . var_export($prefix, true) . ":\n";
+                    $code .= $indent . '            case ' . var_export('/' . $prefix, true) . ":\n";
                     $code .= $this->renderDynamicEntries($entries, $indent . '                ');
                     $code .= $indent . "                break;\n";
                 }

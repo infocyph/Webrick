@@ -20,7 +20,7 @@ use UnexpectedValueException;
  * @phpstan-type SegmentSpec array{type:'lit',val:string}|array{type:'var',name:string,regex:string}|array{type:'var',name:string,call:callable-string}
  * @psalm-type SegmentSpec = array{type:'lit',val:string}|array{type:'var',name:string,regex:string}|array{type:'var',name:string,call:callable-string}
  * @phpstan-type DynamicEntry array{segments:list<SegmentSpec>,verbs:VerbMap}
- * @phpstan-type DynamicBuckets array<int,array<string,array<string,DynamicEntry>>>
+ * @phpstan-type DynamicBuckets array<int,array<array-key,array<string,DynamicEntry>>>
  * @phpstan-type HostIndex array{static:array<string,VerbMap>,dynamic:DynamicBuckets}
  * @phpstan-type HostMap array<string,HostIndex>
  */
@@ -168,14 +168,14 @@ final class CanonicalMatcherIndex
 
     /**
      * @param array<array-key,mixed> $prefixes
-     * @return array<string,array<string,DynamicEntry>>
+     * @return array<array-key,array<string,DynamicEntry>>
      * @throws \UnexpectedValueException
      */
     private function normalizePrefixes(array $prefixes, int $count): array
     {
         $normalized = [];
         foreach ($prefixes as $prefix => $entries) {
-            if (!is_string($prefix) || !is_array($entries)) {
+            if (!is_array($entries)) {
                 throw new UnexpectedValueException('Invalid canonical dynamic prefix bucket.');
             }
             foreach ($entries as $path => $entry) {

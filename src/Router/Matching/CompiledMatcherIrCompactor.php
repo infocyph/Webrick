@@ -163,7 +163,7 @@ final class CompiledMatcherIrCompactor
 
     /**
      * @param array<int,mixed> $routes
-     * @return array<string,array<int,array<string,array<string,mixed>>>>
+     * @return array<string,array<int,array<array-key,array<string,mixed>>>>
      * @throws \UnexpectedValueException
      */
     private static function compactDynamic(mixed $raw, array &$routes): array
@@ -207,7 +207,7 @@ final class CompiledMatcherIrCompactor
     /**
      * @param array<array-key,mixed> $counts
      * @param array<int,mixed> $routes
-     * @return array<int,array<string,array<string,mixed>>>
+     * @return array<int,array<array-key,array<string,mixed>>>
      * @throws \UnexpectedValueException
      */
     private static function compactMethod(array $counts, array &$routes): array
@@ -218,7 +218,7 @@ final class CompiledMatcherIrCompactor
                 throw new \UnexpectedValueException('Compiled matcher dynamic count IR is invalid.');
             }
             foreach ($prefixes as $prefix => $bucket) {
-                if (!is_string($prefix) || !is_array($bucket)) {
+                if (!is_array($bucket)) {
                     throw new \UnexpectedValueException('Compiled matcher dynamic bucket IR is invalid.');
                 }
                 $method[$count][$prefix] = self::compactBucket($bucket, $routes);

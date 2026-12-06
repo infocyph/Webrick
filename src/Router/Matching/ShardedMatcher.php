@@ -20,7 +20,7 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * @phpstan-type VerbMap array<string,RouteValue>
  * @phpstan-type SegmentSpec array{type:'lit',val:string}|array{type:'var',name:string,regex:string}|array{type:'var',name:string,call:callable-string}
  * @phpstan-type DynamicEntry array{segments:list<SegmentSpec>,verbs:VerbMap}
- * @phpstan-type DynamicBuckets array<int,array<string,array<string,DynamicEntry>>>
+ * @phpstan-type DynamicBuckets array<int,array<array-key,array<string,DynamicEntry>>>
  * @phpstan-type CanonicalGroup array{static:array<string,VerbMap>,dynamic:DynamicBuckets}
  * @phpstan-import-type MatcherGroup from CompiledMatcherFastEngine as CompiledGroup
  */
@@ -324,10 +324,10 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<string,CanonicalGroup> $groups
+     * @param array<array-key,CanonicalGroup> $groups
      * @param array<string,DynamicEntry> $entries
      */
-    private function addDynamicBucket(array &$groups, int $count, string $prefix, array $entries): void
+    private function addDynamicBucket(array &$groups, int $count, int|string $prefix, array $entries): void
     {
         $bucket = $prefix === '*' ? self::SHARD_DYNAMIC : $prefix;
         $groups[$bucket] ??= ['static' => [], 'dynamic' => []];
@@ -412,7 +412,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<string,CanonicalGroup> $groups
+     * @param array<array-key,CanonicalGroup> $groups
      * @param DynamicBuckets $dynamic
      */
     private function partitionDynamicIndex(array &$groups, array $dynamic): void
@@ -426,7 +426,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     /**
      * @param CanonicalGroup $index
-     * @return array<string,CanonicalGroup>
+     * @return array<array-key,CanonicalGroup>
      */
     private function partitionHostIndex(array $index): array
     {
@@ -443,7 +443,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         return $groups;
     }
 
-    /** @return array<string,array<string,CanonicalGroup>> */
+    /** @return array<string,array<array-key,CanonicalGroup>> */
     private function partitionIndex(): array
     {
         $groups = [];
@@ -463,7 +463,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
         foreach ($groups as $host => $buckets) {
             foreach ($buckets as $bucket => $_group) {
-                if ($this->loadGroup($host, $bucket) === null) {
+                if ($this->loadGroup($host, (string) $bucket) === null) {
                     throw new \RuntimeException(
                         "Sharded route cache is missing expected group '{$host}:{$bucket}'. Rebuild the route cache.",
                     );
@@ -487,7 +487,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         $groups = $this->partitionIndex();
         foreach ($groups as $host => $buckets) {
             foreach ($buckets as $bucket => $group) {
-                $this->writeGroup($host, $bucket, $group);
+                $this->writeGroup($host, (string) $bucket, $group);
             }
         }
 

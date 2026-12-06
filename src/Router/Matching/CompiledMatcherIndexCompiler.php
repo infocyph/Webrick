@@ -61,8 +61,8 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<string,array<string,CanonicalDynamicEntry>>>}> $indexes
-     * @return array<string,array{static:array<string,array<string,RouteValue>>,static_ids:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<string,DynamicBucket>>>,dynamic_allowed:array<int,array<string,AllowedBucket>>}>
+     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<array-key,array<string,CanonicalDynamicEntry>>>}> $indexes
+     * @return array<string,array{static:array<string,array<string,RouteValue>>,static_ids:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<array-key,DynamicBucket>>>,dynamic_allowed:array<int,array<array-key,AllowedBucket>>}>
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
@@ -315,8 +315,8 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param array<int,array<string,array<string,CanonicalDynamicEntry>>> $dynamic
-     * @return array{0:array<string,array<int,array<string,DynamicBucket>>>,1:array<int,array<string,AllowedBucket>>}
+     * @param array<int,array<array-key,array<string,CanonicalDynamicEntry>>> $dynamic
+     * @return array{0:array<string,array<int,array<array-key,DynamicBucket>>>,1:array<int,array<array-key,AllowedBucket>>}
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
