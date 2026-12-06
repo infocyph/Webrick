@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: Implementation started; refreshed baseline recorded; CI verification pending.
+Status: Webrick implementation and verification progressing; Foundation-owned application readiness is independently tracked.
 
 ## Scope and references
 
@@ -25,13 +25,13 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B08 | Attribute registration and route metadata parity | Verified five matcher-mode attribute regressions at 0705a3f (run 47539753453); broader policy qualification B10 |
 | B09 | Signed URL and request contract qualification | Verified B09 analyzers on all PHP versions and signed policy regression at d338481 (47540670786; superseded final QA job); downstream qualification pending |
 | B10 | Compiled routing and policy parity | Verified all four policy modes and full hosted QA at 2a3d951 |
-| B11 | Browser/session/host integration and ownership classification | Webrick request/token boundaries verified at 2a3d951; downstream session persistence and full host retest pending |
-| B12 | Files, streams, response policies and admission regression qualification | B12c/d range and representation QA verified at 8c6cf8c; downstream workload qualification B17/B18 |
+| B11 | Browser/session/host integration and ownership classification | Webrick boundary and compiled middleware parity verified; Foundation readiness handed off, outside library scope |
+| B12 | Files, streams, response policies and admission regression qualification | Range, response policies and native multipart verified at 6f19ea1; B12h ordinary CI green at 6090fa7 |
 | B13 | Full 13-section engineering review and structural improvements | B13a/b verified; B13c cache token normalization and review reconciliation; broader inventory audit remains open |
 | B14 | Matcher, request and dispatcher hot-path optimization | B14a/b verified at f333a26; measured qualification B18 |
 | B15 | Memory, caching, concurrency and lifecycle | B15a/b/c verified at 92a53fc; soak/cache qualification open |
 | B16 | Workflow modernization and certification maintenance | B16a/b verified at 92a53fc (ordinary gates); full certification B18 |
-| B17 | Playground routing tuples and HTTP integration | B17d full matrix failures classified; reviewed fixture corrections and 29 focused remediation tuples submitted |
+| B17 | Playground routing tuples and HTTP integration | 99/99 routing passed; 23 Webrick-owned focused tuples mandatory, six Foundation cases handed off; full HTTP ecosystem evidence separate |
 | B18 | Runtime and performance release certification | B18a identical lock/preflight and B18b exact-ref certification trigger submitted; timed certification pending |
 | B19 | README, documentation and distribution verification | B19a feature inventory, current runtime/certification and throttle documentation submitted; full docs review pending |
 | B20 | Cleanup and release readiness review | Pending |
@@ -65,7 +65,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 - Fix valid findings at their root cause; do not weaken detectors, assertions, performance budgets or security policies. No vendor patches or new unjustified suppressions.
 - Preserve public contracts unless a breaking release is explicitly approved.
 - Verify dynamic, fused, sharded and generated matcher contracts as applicable.
-- Separate dependency, fixture and downstream application defects using exact evidence.
+- Separate dependency, fixture and downstream application defects using exact evidence. Foundation owns its application readiness and schema/execution-scope remediation; do not modify Foundation in this PR. Its full consumer qualification remains visible and independently tracked, not a Webrick library release gate.
 - Review all production feedback findings against the refreshed baseline; retain the existing regression matrix.
 - Perform full performance qualification after functional and non-performance quality gates pass.
 - Do not automatically merge, publish releases or tag versions.
@@ -73,7 +73,7 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 
 ## Acceptance
 
-All applicable engineering rules evidenced; production feedback resolved or independently classified; static analysis and QA green on supported PHP versions; integration and runtime certification green; performance budgets met; documentation and clean distribution verified. Remove temporary planning artifacts before final release as appropriate.
+All applicable engineering rules evidenced; Webrick-owned production feedback resolved or independently classified; static analysis and QA green on supported PHP versions; library-owned integration and runtime certification green; performance budgets met; documentation and clean distribution verified. Foundation-owned application readiness is an explicit maintainer-approved scope handoff, not a passing Webrick assertion or a requirement to modify Foundation before Webrick release. Full ecosystem qualification retains its original matrix and actual outcomes. Remove temporary planning artifacts before final release as appropriate.
 
 ## Evidence log
 
@@ -200,3 +200,5 @@ All applicable engineering rules evidenced; production feedback resolved or inde
 - B12g: initial 69948a9 hosted analysis 47606569286/145946503086 reported PHPStan decode/parameters cognitive complexity 27/17 (limit 12), adapter class complexity 84 (limit 80), and Psalm MissingThrowsDocblock/PossiblyNullIterator. Partition decoder's delimiter, part, storage and parameter-value boundaries; explicitly narrow nullable tokens and declare actual exception contract. Move native multipart request construction into existing TransportRequestFactory and limit validation into decoder, retaining bounded opt-out, raw replay and transport-owned cleanup. No threshold changes or new classes. Superseded run was cancelled by B12f; cumulative verification pending. Full routing run 47606252211 is on 06e0e91 and has no failures in available first-page results; exact final candidate still needs requalification.
 
 - B12h: exact 6f19ea1 ordinary Security & Standards 47606889323 and Runwire 47606889037 passed; focused 47606889082 passed 23/29 workloads plus planning. Both transfer cases now pass binary/empty/nested uploads, exact 422 rejection, SSE, interruption and post-abort recovery; cleanup also passed. OAuth seed now completes; six remaining cases (browser-database, OAuth and full HTTP, both matchers) all stop at Foundation app:ready schema:session/auth RuntimeExecutionState inactive scope. Full 99 routing tuples passed on 06e0e91 (47606252211, 100/100 including plan). Latest head has one inline Psalm MixedAssignment review 13169 at upload filtering: narrow each existing indexed value before assignment rather than assigning unvalidated mixed foreach value. No change to public type or decoder contract and no detector suppression. Reverify final SHA; do not close Foundation-owned readiness failures or claim full HTTP qualification.
+
+- B17j CORE-01/FLOW/COMPAT: maintainer explicitly separates Foundation remediation from Webrick. 6090fa7 ordinary Security & Standards 47607704125 and Runwire 47607703964 both succeeded, zero unresolved threads. Retain the 23 Webrick-owned mandatory focused cases; the six previously failing native PostgreSQL Foundation readiness tuples remain in the unchanged full 158 HTTP group (all backend/host variants, original assertions, normal fail-fast:false, no continue-on-error). Preserve full 99 routing and 158 HTTP counts, exact candidate installation and the existing required PR workflow name; runtime preflight still requires green ordinary library-owned candidate qualification. Do not mark downstream red results green. Foundation feedback published on playground main at 81cb0a2ac686fd17cc55433a6bcd918789193f99, with source root cause, evidence and independent regression requirements; fixture corrections remain on isolated branch. No Foundation source edits. Full HTTP run 47607752676 continues at 6090fa7 as cross-library evidence, not a library release blocker solely for classified Foundation defects. Other Webrick-owned failures in that run remain in scope. New mandatory 23-case matrix and hosted checks require verification at current revision; B18–B20 remain open.

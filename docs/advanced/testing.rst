@@ -43,7 +43,11 @@ Runtime release certification
 -----------------------------
 
 Normal PR QA runs Security & Standards, Sphinx, functional integration and
-focused candidate playground qualification. The full routing and HTTP candidate
+23 focused Webrick-owned candidate playground tuples. Foundation's database,
+session and OAuth application readiness scenarios remain in the full 158-tuple
+HTTP ecosystem matrix, with their original assertions and real failure results.
+They are independently owned downstream qualification, not Webrick library
+release prerequisites. The full 99-tuple routing and 158-tuple HTTP candidate
 matrices run by advancing the explicit qualification/webrick-routing and
 qualification/webrick-http branches to the reviewed PR SHA. The candidate
 workflow intentionally has no default-branch manual dispatch context. The candidate is installed through Composer from its

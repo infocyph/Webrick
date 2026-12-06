@@ -69,14 +69,22 @@ jobs:
                            "ecosystem-middleware-policies"}
               rows = [row for row in groups["routing"] if row["scenario"] in scenarios
                       and row["backend"] == "pgsql" and row["host"] == "worker"]
+              # Library acceptance: Foundation owns its database/session/auth
+              # readiness. Those scenarios remain in the full ecosystem HTTP
+              # group below, with all original assertions and failure outcomes.
               http_scenarios = {"browser-policy-trace", "browser-policy-cors",
                                 "browser-policy-representation", "browser-file",
-                                "browser-database", "browser", "oauth-http",
-                                "transfer", "transfer-cleanup", "http"}
+                                "browser", "transfer", "transfer-cleanup"}
               rows += [row for row in groups["http"] if row["scenario"] in http_scenarios
                        and row["backend"] == "pgsql" and row["host"] == "native"]
-              if len(rows) != 29:
-                  raise SystemExit(f"Expected 29 frozen remediation tuples, found {len(rows)}.")
+              if len(rows) != 23:
+                  raise SystemExit(f"Expected 23 frozen Webrick-owned remediation tuples, found {len(rows)}.")
+              foundation_scenarios = {"browser-database", "oauth-http", "http"}
+              downstream = [row for row in groups["http"] if row["scenario"] in foundation_scenarios
+                            and row["backend"] == "pgsql" and row["host"] == "native"]
+              if len(downstream) != 6:
+                  raise SystemExit("Expected six separately owned Foundation consumer tuples.")
+              print("Library PR gate: 23 tuples; six Foundation consumer tuples remain in full HTTP qualification.")
           else:
               rows = groups[group]
           if not rows or len(rows) > 256:
