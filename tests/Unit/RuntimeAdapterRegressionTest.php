@@ -325,7 +325,7 @@ test('swoole sends only nonempty file segments using native sendfile', function 
         $nativeRequest,
         $nativeResponse,
     );
-    $response = new Response(200, new \\Infocyph\\Webrick\\Response\\Body\\FileBody(__FILE__, 1, $length));
+    $response = new Response(200, new \Infocyph\Webrick\Response\Body\FileBody(__FILE__, 1, $length));
     $adapter->write($response, $context);
 
     expect($nativeResponse->files)->toBe($length === 0 ? [] : [[__FILE__, 1, $length]])
@@ -349,11 +349,11 @@ test('swoole routing preserves method override header lists without selecting am
         }
     };
     $native->header[$header] = ['PATCH'];
-    $context = $adapter->context($native, new \\stdClass());
+    $context = $adapter->context($native, new \stdClass());
     expect($context->routing->method)->toBe('PATCH')
         ->and($context->request()->getEffectiveMethod())->toBe('PATCH');
 
     $native->header[$header] = ['PATCH', 'DELETE'];
-    expect(fn() => $adapter->context($native, new \\stdClass()))
+    expect(fn() => $adapter->context($native, new \stdClass()))
         ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
 })->with([false, true], ['x-http-method-override', 'http-method-override']);
