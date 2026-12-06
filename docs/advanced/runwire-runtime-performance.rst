@@ -83,4 +83,4 @@ For the historical Runwire 2.1 adapter review (not current Runwire 4 certificati
 Current release qualification
 -----------------------------
 
-The historical microbenchmark values above do not establish current Runwire 4 throughput or p99. Use the hosted full runtime certification after the ordinary QA and candidate consumer checks pass. The reviewed same-runtime reference uses the same admission implementation and identical resolved Composer locks; the historical 6.0.4 comparison has a separate legacy reference profile. Record exact source revisions and measured dependency locks. See :doc:`testing` for the complete gate and budgets.
+The historical microbenchmark values above do not establish current Runwire 4 throughput or p99. Hosted full runtime certification is an optional diagnostic after ordinary QA passes, not a current release gate. The reviewed same-runtime reference uses the same admission implementation and identical resolved Composer locks; the historical 6.0.4 comparison has a separate legacy reference profile. Record exact source revisions and measured dependency locks. See :doc:`testing` for the optional measurement workflow and budgets.

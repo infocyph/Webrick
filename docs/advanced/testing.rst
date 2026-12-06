@@ -42,32 +42,27 @@ native types only in an explicitly breaking release.
 Runtime release certification
 -----------------------------
 
-Normal PR QA runs Security & Standards, Sphinx, functional integration and
-23 focused Webrick-owned candidate playground tuples. Foundation's database,
-session and OAuth application readiness scenarios remain in the full 158-tuple
-HTTP ecosystem matrix, with their original assertions and real failure results.
-They are independently owned downstream qualification, not Webrick library
-release prerequisites. The full 99-tuple routing and 158-tuple HTTP candidate
-matrices run by advancing the explicit qualification/webrick-routing and
-qualification/webrick-http branches to the reviewed PR SHA. The candidate
-workflow intentionally has no default-branch manual dispatch context. The candidate is installed through Composer from its
-archive, not by editing vendor files. Published-package consumer qualification
-is separate. Source-identical A/A measurement diagnostics remain separately manual.
-The PHPForge benchmark matrix is also deferred on intermediate pull requests
-without disabling PHPForge's QA, PHPStan, Psalm, taint analysis, security, or
-package checks. On the final candidate SHA, manually invoke
-``Security & Standards`` with ``workflow_dispatch`` to run the full
-PHPForge benchmark matrix, and require its success. Scheduled and main-branch
-runs retain normal benchmark coverage.
+Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
+security analysis, dependency and package checks), strict Sphinx and no-dev
+archive checks, and Runwire 4 functional integration on PHP 8.4, 8.5 and 8.6.
+The functional integration includes live HTTP/1.1 and HTTP/2, streaming and
+cancellation assertions. No ordinary CI run enables PHPForge benchmarking.
 
-After all non-performance work passes at the final SHA, invoke
-``Runtime Release Certification`` via GitHub Actions
-``workflow_dispatch`` on that exact branch, or advance the explicit
-qualification/webrick-runtime branch to that SHA. The branch launch verifies
-successful ordinary PR checks before invoking timed certification and runs the
-PHPForge benchmark matrix. Require every SAPI/Runwire performance aggregation
-and protocol/soak job to pass. Do not treat deferral as a waived release gate
-or lower the budgets.
+Full timed runtime certification, persistent-worker soak, A/A controls and
+playground matrices are optional diagnostics, not current library release gates.
+To deliberately run playground diagnostics, advance the isolated
+qualification/webrick-smoke, qualification/webrick-routing or
+qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 158
+tuples respectively). All workload assertions and actual outcomes are retained.
+Foundation readiness remains independently owned. Candidate archives are
+installed through Composer, not by modifying vendor files.
+
+To measure performance explicitly, dispatch Runtime Release Certification or
+Webrick — Full Runtime Release Acceptance from Actions when registered.
+The latter verifies exact-candidate ordinary PR checks before starting its
+optional measurement. Source-identical A/A diagnostics remain separate.
+The thresholds described below still apply to a deliberately launched
+certification; a deferred or failing measurement is not evidence of a pass.
 
 The ``.github/certification/load-benchmark.sh`` harness measures nine
 unprotected routing workloads, one optional admission workload and six

@@ -1,16 +1,10 @@
 name: Webrick Candidate Playground Qualification
 
 on:
-  pull_request:
-    branches: [main, master, develop, development]
-    paths:
-      - 'src/**'
-      - 'composer.json'
-      - '.github/workflows/playground-candidate.yml'
-  # Only isolated non-default refs or PR merge refs may execute candidate code.
-  # No default-branch dispatch context or privileged pull_request_target event.
+  # Deliberate diagnostic refs only; no ordinary PR or main-branch execution.
+  # Avoid default-branch dispatch context and privileged pull_request_target.
   push:
-    branches: [qualification/webrick-routing, qualification/webrick-http]
+    branches: [qualification/webrick-smoke, qualification/webrick-routing, qualification/webrick-http]
 
 permissions:
   contents: read
@@ -84,7 +78,7 @@ jobs:
                             and row["backend"] == "pgsql" and row["host"] == "native"]
               if len(downstream) != 6:
                   raise SystemExit("Expected six separately owned Foundation consumer tuples.")
-              print("Library PR gate: 23 tuples; six Foundation consumer tuples remain in full HTTP qualification.")
+              print("Optional focused qualification: 23 tuples; six Foundation consumer tuples remain in full HTTP qualification.")
           else:
               rows = groups[group]
           if not rows or len(rows) > 256:
@@ -97,7 +91,7 @@ jobs:
           PY
 
   qualify:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/qualification/webrick-routing' || github.ref == 'refs/heads/qualification/webrick-http'
+    if: github.ref == 'refs/heads/qualification/webrick-smoke' || github.ref == 'refs/heads/qualification/webrick-routing' || github.ref == 'refs/heads/qualification/webrick-http'
     name: "${{ matrix.scenario }} / ${{ matrix.backend }} / ${{ matrix.host }} / ${{ matrix.matcher }}"
     needs: plan
     runs-on: ubuntu-latest

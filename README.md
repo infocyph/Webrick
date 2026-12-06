@@ -311,10 +311,10 @@ acceptance is tested without making either project a Webrick dependency.
 
 Use same-run ratios against controls and judge sustainable successful full HTTP
 throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
-release diagnostics, not an end-to-end throughput claim. Hosted release certification
-compares an exact candidate with a reviewed compatible reference; candidate playground
-qualification installs the actual candidate archive through Composer. Published-package
-consumer checks remain separate.
+optional diagnostics, not an end-to-end throughput claim. Routine CI runs QA,
+static/security analysis, functional integration and documentation/package checks
+without benchmarking. Hosted runtime certification and playground matrices are
+opt-in diagnostics; their assertions and historical results are preserved.
 
 ## Security
 

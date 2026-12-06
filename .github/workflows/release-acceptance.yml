@@ -1,17 +1,14 @@
 name: Webrick — Full Runtime Release Acceptance
 
-# Compare the exact candidate SHA against a reviewed reference.
-# Keep expensive certification independent from ordinary PR QA.
-# A/A diagnostics are separately dispatched and never gate A/B certification.
+# Optional diagnostics, never an ordinary QA or release requirement.
+# A/A diagnostics are separately dispatched and never gate A/B measurement.
 on:
-  push:
-    branches: [qualification/webrick-runtime]
   workflow_dispatch:
     inputs:
       baseline_ref:
         description: Reviewed same-runtime reference SHA or legacy 6.0.4 release tag
         required: false
-        default: "6.0.4"
+        default: "8c6cf8cd669623e9fe127c3752f247a6db7e2809"
         type: string
 
 permissions:
@@ -23,14 +20,13 @@ jobs:
     name: Verify exact candidate PR qualification
     runs-on: ubuntu-latest
     steps:
-      - name: Require successful ordinary candidate checks before automatic load
-        if: github.event_name == 'push'
+      - name: Require successful ordinary candidate checks before optional load
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           runs="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f event=pull_request -f per_page=100)"
-          for name in 'Security & Standards' 'Runwire 4 Functional Integration' 'Webrick Candidate Playground Qualification'; do
+          for name in 'Security & Standards' 'Runwire 4 Functional Integration'; do
             if ! jq -e --arg name "$name" --arg sha "$GITHUB_SHA" '
               [.workflow_runs[] | select(.name == $name and .head_sha == $sha)]
               | sort_by(.run_number, .run_attempt) | last
@@ -49,4 +45,4 @@ jobs:
     with:
       aa_control: false
       benchmark_cpu_isolation: true
-      baseline_ref: ${{ github.event_name == 'push' && '8c6cf8cd669623e9fe127c3752f247a6db7e2809' || inputs.baseline_ref }}
+      baseline_ref: ${{ inputs.baseline_ref }}

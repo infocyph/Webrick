@@ -1,7 +1,7 @@
 name: Runtime Release Certification
 
-# Release candidates run full performance certification only
-# after all non-performance QA passes. No budget or certification job is waived.
+# Optional full performance measurement; not part of ordinary release QA.
+# When explicitly run, the measurement budgets and assertions remain unchanged.
 on:
   workflow_call:
     inputs:

@@ -70,8 +70,15 @@ if grep -Eq '^[[:space:]]+push:|^[[:space:]]+pull_request:' "$aa"; then
     echo 'Diagnostic source-identical A/A must remain manual-only.' >&2
     exit 1
 fi
-grep -Fq "baseline_ref: \${{ github.event_name == 'push' && '8c6cf8cd669623e9fe127c3752f247a6db7e2809' || inputs.baseline_ref }}" "$release"
-grep -Fq 'branches: [qualification/webrick-runtime]' "$release"
+grep -Fq 'baseline_ref: ${{ inputs.baseline_ref }}' "$release"
+grep -Eq '^[[:space:]]+workflow_dispatch:' "$release"
+if grep -Eq '^[[:space:]]+push:|^[[:space:]]+pull_request:|^[[:space:]]+schedule:' "$release"; then
+    echo 'Optional runtime certification must remain manual-only.' >&2; exit 1
+fi
+grep -Fq 'run_benchmark: false' "$workflow_root/security-standards.yml"
+if grep -Eq '^[[:space:]]+pull_request:|^[[:space:]]+workflow_dispatch:|^[[:space:]]+schedule:' "$workflow_root/playground-candidate.yml"; then
+    echo 'Playground diagnostics must remain isolated qualification-ref only.' >&2; exit 1
+fi
 grep -Fq 'needs: preflight' "$release"
 grep -Fq 'No successful latest PR qualification' "$release"
 grep -Fq "ref: \${{ inputs.aa_control && github.sha || inputs.baseline_ref }}" "$runtime"
