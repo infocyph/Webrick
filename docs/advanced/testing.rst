@@ -56,23 +56,25 @@ Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
 security analysis, dependency and package checks), strict Sphinx and no-dev
 archive checks, and Runwire 4 functional integration on PHP 8.4, 8.5 and 8.6.
 The functional integration includes live HTTP/1.1 and HTTP/2, streaming and
-cancellation assertions. No ordinary CI run enables PHPForge benchmarking.
+cancellation assertions. The harness self-tests run during PR QA; PHPForge
+benchmarks run on main, scheduled, manual and runtime qualification pushes.
 
-Full timed runtime certification, persistent-worker soak, A/A controls and
-playground matrices are optional diagnostics, not current library release gates.
-To deliberately run playground diagnostics, advance the isolated
+Full timed runtime certification, persistent-worker soak and playground
+qualification are restored for release candidates. To run playground matrices,
+advance the isolated
 qualification/webrick-smoke, qualification/webrick-routing or
 qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 158
 tuples respectively). All workload assertions and actual outcomes are retained.
 Foundation readiness remains independently owned. Candidate archives are
 installed through Composer, not by modifying vendor files.
 
-To measure performance explicitly, dispatch Runtime Release Certification or
-Webrick — Full Runtime Release Acceptance from Actions when registered.
-The latter verifies exact-candidate ordinary PR checks before starting its
-optional measurement. Source-identical A/A diagnostics remain separate.
-The thresholds described below still apply to a deliberately launched
-certification; a deferred or failing measurement is not evidence of a pass.
+Advance qualification/webrick-runtime to the exact reviewed candidate SHA
+for PHPForge benchmarks and full runtime acceptance, or dispatch Webrick — Full
+Runtime Release Acceptance from Actions when registered. The acceptance workflow
+waits for successful exact-candidate ordinary PR checks before measuring.
+Source-identical A/A diagnostics run separately via qualification/webrick-aa
+or manual dispatch and do not gate A/B. All thresholds below remain unchanged;
+a pending or failing measurement is not evidence of a pass.
 
 The ``.github/certification/load-benchmark.sh`` harness measures nine
 unprotected routing workloads, one optional admission workload and six
@@ -164,7 +166,7 @@ against corrected main; it does not certify unpatched main. Once main contains a
 recognized correction, no patch is applied. Any other adapter revision requires
 review and renewed pins. Dependency equivalence and every existing correctness,
 worker-lifecycle and performance assertion remain mandatory within an explicitly
-launched certification run. The run itself is optional under current CI policy.
+launched certification run. Full candidate qualification is restored for release.
 
 The reviewed post-migration reference is the green B12d commit
 ``8c6cf8cd669623e9fe127c3752f247a6db7e2809``. It has identical runtime,

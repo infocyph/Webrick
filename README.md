@@ -316,10 +316,11 @@ acceptance is tested without making either project a Webrick dependency.
 
 Use same-run ratios against controls and judge sustainable successful full HTTP
 throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
-optional diagnostics, not an end-to-end throughput claim. Routine CI runs QA,
-static/security analysis, functional integration and documentation/package checks
-without benchmarking. Hosted runtime certification and playground matrices are
-opt-in diagnostics; their assertions and historical results are preserved.
+diagnostics, not an end-to-end throughput claim. Routine PR CI runs QA,
+static/security analysis, functional integration, harness self-tests and
+package checks. PHPForge benchmarks run on main, scheduled, manual and runtime
+qualification pushes. Full candidate release qualification runs on dedicated
+qualification refs, with preserved performance budgets and workload assertions.
 
 ## Security
 

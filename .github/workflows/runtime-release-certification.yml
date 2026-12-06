@@ -1,7 +1,7 @@
 name: Runtime Release Certification
 
-# Optional full performance measurement; not part of ordinary release QA.
-# When explicitly run, the measurement budgets and assertions remain unchanged.
+# Full performance measurement, launched through isolated candidate qualification
+# or explicit dispatch; keep all measurement budgets and assertions.
 on:
   workflow_call:
     inputs:
@@ -20,7 +20,7 @@ on:
         required: false
         default: false
         type: boolean
-  # Expensive certification is explicit, after non-performance QA is green.
+  # Direct dispatch remains available for explicit diagnostic measurements.
   workflow_dispatch:
     inputs:
       baseline_ref:

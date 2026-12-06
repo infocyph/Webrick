@@ -1,10 +1,10 @@
 name: HTTP A/A Measurement Control
 
-# Diagnostic only. Runs on changes to the measurement control and can be
-# requested manually; it does not certify a Webrick release.
+# Diagnostic only. Run on an explicitly selected qualification ref or manually;
+# identical-source measurement does not certify a Webrick release.
 on:
-  # Diagnostic calibration remains explicit while the outstanding
-  # pre-benchmark audit and release checklist are completed.
+  push:
+    branches: [qualification/webrick-aa]
   workflow_dispatch:
 
 # Certification uses current-run artifacts, never cross-run Actions caches.
@@ -12,6 +12,10 @@ cache-mode: none
 
 permissions:
   contents: read
+
+concurrency:
+  group: http-aa-control-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   identical-source-control:

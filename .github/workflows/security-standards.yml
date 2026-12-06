@@ -5,7 +5,7 @@ on:
   schedule:
     - cron: "0 0 * * 0"
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "qualification/webrick-runtime" ]
     tags: [ "v*", "[0-9]*" ]
   pull_request:
     branches: [ "main", "master", "develop", "development" ]
@@ -19,8 +19,8 @@ jobs:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     uses: infocyph/phpforge/.github/workflows/security-standards.yml@main
     with:
-      # Maintainer-approved QA-only CI profile. Performance is opt-in outside this gate.
-      run_benchmark: false
+      # Keep fast PR feedback; benchmark main, scheduled, manual and exact qualification refs.
+      run_benchmark: ${{ github.event_name != 'pull_request' }}
       integration_services: '["redis"]'
       service_topologies: '{"redis":"standalone"}'
       php_extensions: intl,brotli,zstd
@@ -57,9 +57,17 @@ jobs:
           coverage: none
           extensions: redis,intl,brotli,zstd
 
-      - name: Verify certification source and cache isolation
+      - name: Verify performance harness and certification source/cache isolation
         shell: bash
-        run: bash .github/certification/test-load-source-control.sh
+        run: |
+          set -euo pipefail
+          bash -n .github/certification/load-benchmark.sh
+          bash -n .github/certification/load-concurrency.sh
+          bash .github/certification/test-load-pairing.sh
+          bash .github/certification/test-load-source-control.sh
+          bash .github/certification/test-prepare-baseline.sh
+          bash .github/certification/test-analyze-load-uncertainty.sh
+          python3 .github/certification/benchmark-cpu-topology.py --self-test
 
       - name: Build Sphinx documentation with strict references
         shell: bash
