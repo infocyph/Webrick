@@ -44,9 +44,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B24 | Cancellation, partial writes and cleanup | B24a cancellation fast-path and accepted-write regressions submitted; host abort qualification pending |
 | B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative verification pending |
 | B26 | Structural simplification and inventory audit | B26a–d verified 15/15 at 79e752a; broader structural review and informational scan findings open |
-| B27 | Routing/matcher/dispatch audit | B27a numeric first-segment cache/dispatch correction submitted; broader review open |
-| B28 | Request/response/serialization audit | B28a string-body cursor and empty-write correction submitted; broader review open |
-| B29 | Middleware, security and trust boundaries | Pending |
+| B27 | Routing/matcher/dispatch audit | B27a verified cumulatively at 4ace14b; broader review open |
+| B28 | Request/response/serialization audit | B28a verified 15/15 at 4ace14b; broader review open |
+| B29 | Middleware, security and trust boundaries | B29a redirect and request-framing correction submitted; broader review open |
 | B30 | Memory/cache/worker isolation audit | Pending |
 | B31 | Telemetry, configuration and dependencies | Pending |
 | B32 | Documentation and distribution | Pending |
@@ -263,3 +263,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B27a REQUEST-03/TYPE-01/COMPAT-02: native PHP maps cast canonical decimal string keys to integers. Preserve both legitimate key types in canonical/compact prefix indexes and IR compaction, retain all bucket/route/regex validation, convert sharded group keys only at string filename boundaries, and prefix generated switch discriminators with '/' to avoid PHP loose comparison between distinct numeric strings (1, 01, 1e0). Increment generated matcher artifact version 6 to 7 so stale emitted matching code is rebuilt. Fused/sharded cache layout unchanged. Regression covers persisted generated/fused/sharded numeric first segments, numeric static shard, distinct numeric spellings, miss and 405. No benchmark claim. B26c 47621342832 analysis 3/3 passed, QA 0/6 due Pint ordering; B26d corrects style. B26d hosted verification pending; informational Psalm 13232/13233 on form-map helper remain open until addressed. Full audit remains open.
 
 - B28a REQUEST-03/MEM-09/TYPE-01: StringBody::getContents previously moved a cursor past EOF backward to the body length; advance by actual bytes read. Empty writes previously allocated zero padding for a beyond-EOF cursor (including potentially enormous offsets) despite writing zero bytes. Return zero before any body allocation, reuse byte count on nonempty writes. Regression covers past-EOF reads, empty writes at beginning/middle/end/PHP_INT_MAX, and subsequent real sparse writes. No interface changes or timed performance claim. B26d 79e752a verified all 15 applicable jobs in 47621616349 / 47621616107; exact-head B27a cumulative run 47621878033 / 47621877815 pending at time of implementation.
+
+- B28a verification: 4ace14b passed all 15 applicable jobs in Security & Standards 47622041010 and Runwire lifecycle 47622040730, cumulatively verifying B27a numeric matcher regressions and B28a body operations. B29a SEC-01/REQUEST-03: reject multiple Location field values rather than validating their comma-joined representation; validate Content-Length syntax and mutually exclusive framing headers even when body-size budget is disabled or method excluded. Preserve existing method-specific byte-limit semantics and Connection close policy. Add regression coverage and document behavior. Exact-head hosted verification pending.

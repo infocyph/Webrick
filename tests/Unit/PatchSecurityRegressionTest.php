@@ -293,3 +293,20 @@ test('late Vary requirements cannot store a tenant response under an unvaried ke
     expect((string) $middleware($first, $next)->getBody())->toBe('tenant-one')
         ->and((string) $middleware($second, $next)->getBody())->toBe('tenant-two');
 })->with([true, false]);
+
+
+test('request framing remains validated when body size enforcement is disabled or method is excluded', function (string $method, int $limit): void {
+    $middleware = new RequestLimitsMiddleware(maxBodyBytes: $limit);
+
+    foreach ([
+        ['Content-Length' => 'invalid'],
+        ['Content-Length' => '4', 'Transfer-Encoding' => 'chunked'],
+    ] as $headers) {
+        $request = new Request($method, '/', headers: $headers, body: new StringBody('body'));
+        expect(fn() => $middleware($request, static fn(): Response => Response::create('unreachable')))
+            ->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
+    }
+
+    $request = new Request($method, '/', headers: ['Content-Length' => '4'], body: new StringBody('body'));
+    expect($middleware($request, static fn(): Response => Response::create('accepted'))->getStatusCode())->toBe(200);
+})->with([['GET', 1], ['POST', 0]]);

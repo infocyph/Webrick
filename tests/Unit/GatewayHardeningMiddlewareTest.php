@@ -374,3 +374,16 @@ test('gateway rejects untrusted risk header configuration at startup', function 
         trustedAsnHeader: '',
     ))->toThrow(InvalidArgumentException::class);
 });
+
+
+test('gateway rejects multiple Location field values instead of validating a joined string', function (): void {
+    $gateway = new GatewayHardeningMiddleware(
+        trustedHosts: ['origin.example'],
+        enforceHttps: false,
+    );
+
+    expect(fn() => $gateway(
+        Request::fake(uri: 'https://origin.example/'),
+        static fn(): Response => new Response(302, '', ['Location' => ['/local', 'https://evil.example/']]),
+    ))->toThrow(HttpException::class, 'Ambiguous redirect target');
+});
