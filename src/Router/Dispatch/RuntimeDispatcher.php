@@ -184,7 +184,9 @@ final class RuntimeDispatcher
      */
     private function orderedRouteArguments(ExecutionPlan $plan, array $vars): array
     {
-        $bound = RouteArgumentBinder::bind($vars, $plan->integerRouteArguments);
+        $bound = $plan->integerRouteArguments === []
+            ? $vars
+            : RouteArgumentBinder::bind($vars, $plan->integerRouteArguments);
         $arguments = [];
         foreach ($plan->routeArguments as $name) {
             if (!array_key_exists($name, $vars)) {

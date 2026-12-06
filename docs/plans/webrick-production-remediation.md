@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B40b.1a/2/3, B40c.1 and B40d.1 submitted; B40c.2 reviewed, hybrid deferred until measured. Sharded format 21, Fused 19. Hosted verification pending; timing deferred; no release or merge authorized.
+Status: B40b.1a/2/3, B40c.1 and B40d.1/2 submitted; hybrid deferred until measured. B41 structural/security acceptance remains. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -90,7 +90,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40c.1 | Remove redundant generated literal checks | Implemented; hosted verification pending |
 | B40c.2 | Dense hybrid PCRE feasibility and remaining generated code size review | Reviewed; retain native generated PHP branches; hybrid crossover deferred to timed qualification |
 | B40d.1 | Share stateless compact executor for rich and compact matching | Implemented; hosted verification pending |
-| B40d.2 | Execution specialization, route argument and metadata review | Planned |
+| B40d.2 | Execution specialization, route argument and metadata review | Implemented/reviewed; hosted verification pending |
 | B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
@@ -526,3 +526,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 
 - B40c.2 REVIEW: Generated now has topology-driven bounded depth, lazy host segmentation, no wrong-method parameter materialization and no repeat proven literal tests. A dense-family PCRE hybrid would need to preserve overlapping path/method Allow ordering, direct named binding and the generated strategy while introducing another representation/dispatch boundary. Without timing evidence a code-size crossover is not a demonstrated runtime improvement; retain the simpler generated execution and revisit only during explicitly authorized performance qualification. Existing 625-route cross-product and structural emission regression are acceptance evidence, not timing evidence.
 - B40d.1 BUILD/MEM: Fused/Sharded previously each constructed a compact executor and a rich adapter which independently constructed another compact executor (including another dynamic engine). Inject the existing stateless executor into the rich adapter; keep no-argument construction compatible for independent callers. Same route-ID lookup, matching and rich materialization, no new runtime branch, no artifact schema change. Existing compact/rich parity coverage applies. B40d.2 review of kernel preflight, argument binding and metadata remains. Hosted verification pending.
+
+- B40d.2 REQUEST REVIEW: direct ordered argument binding bypasses the conversion helper for plans with no integer route arguments; integer plans preserve existing validation order and range checks, and named argument filtering/order is unchanged. Reviewed requestless/scopeless dispatch, request and middleware capabilities, lazy execution-plan/route hydration and policy-only attributes; existing kernel already specializes zero-arg and route-arg direct handlers, shares request-local dynamic segments and avoids hydrating policy metadata on ordinary routes. Do not add persistent policy/URL caches, a second execution contract, or a new path-shape transport abstraction without profiling evidence. Further static-only miss or compact/sharded prefix sharing is a later qualification candidate rather than a proven win; retain existing semantics. Existing compiled bridge and named binding tests exercise these paths. Hosted verification pending. B41 review identified sharded middleware metadata re-resolution across a generation switch; track separate correction before freeze.
