@@ -86,7 +86,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             throw new RuntimeException('Runwire runtime requires HttpRequest and ResponseWriterInterface handles.');
         }
 
-        $routingServer = self::serverParams($nativeRequest, false);
+        $routingServer = self::baseServerParams($nativeRequest);
         $runwireContext = $nativeRequest->context;
         $this->binding->assertRequest($runwireContext);
         $scopeBridge = $this->binding->scopeBridge($nativeRequest);
@@ -96,6 +96,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         $rawForm = null;
         $preRoutingResponse = null;
         $maxRoutingFormBytes = $this->maxRoutingFormBytes;
+        $maxMultipartBytes = $this->maxMultipartBytes;
         $resolveRoutingForm = static function () use (
             $nativeRequest,
             $bodyStream,
@@ -139,16 +140,20 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
         return new RuntimeRequestContext(
             RoutingInput::fromServer($routingServer, $withHost, $routingForm),
-            fn(): Request => TransportRequestFactory::fromRunwireParts(
-                self::serverParams($nativeRequest, true),
-                self::headerArray($nativeRequest->headers),
-                $bodyStream,
-                $rawForm,
-                $formResolved ? $form : null,
-                $nativeRequest->headers->first('content-type') ?? '',
-                $this->maxMultipartBytes,
-                self::cookies($nativeRequest->headers),
-            ),
+            static function () use ($nativeRequest, $routingServer, $bodyStream, $rawForm, $formResolved, $form, $maxMultipartBytes): Request {
+                $headers = self::headerArray($nativeRequest->headers);
+
+                return TransportRequestFactory::fromRunwireParts(
+                    self::appendHeaderServerParams($routingServer, $headers),
+                    $headers,
+                    $bodyStream,
+                    $rawForm,
+                    $formResolved ? $form : null,
+                    $headers['content-type'][0] ?? '',
+                    $maxMultipartBytes,
+                    self::cookies($nativeRequest->headers),
+                );
+            },
             $this->runtimeCapabilities,
             $nativeRequest,
             $nativeResponse,
@@ -222,15 +227,12 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
     /**
      * @param array<string,mixed> $server
+     * @param array<string,list<string>> $headers
      * @return array<string,mixed>
      */
-    private static function appendHeaderServerParams(array $server, Headers $headers): array
+    private static function appendHeaderServerParams(array $server, array $headers): array
     {
-        $values = [];
-        foreach ($headers->fields() as $field) {
-            $values[$field->name][] = $field->value;
-        }
-        foreach ($values as $name => $entries) {
+        foreach ($headers as $name => $entries) {
             $key = match ($name) {
                 'content-length' => 'CONTENT_LENGTH',
                 'content-type' => 'CONTENT_TYPE',
@@ -351,9 +353,6 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
                 isset($matches['port'][0]) ? (int) $matches['port'] : null,
             ];
         }
-        if (filter_var($endpoint, FILTER_VALIDATE_IP) !== false) {
-            return [$endpoint, null];
-        }
         if (substr_count($endpoint, ':') !== 1) {
             return [$endpoint, null];
         }
@@ -428,14 +427,6 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             $headers,
             ResponseWriterSupport::knownLength($response),
         ));
-    }
-
-    /** @return array<string,mixed> */
-    private static function serverParams(HttpRequest $request, bool $withHeaders): array
-    {
-        $server = self::baseServerParams($request);
-
-        return $withHeaders ? self::appendHeaderServerParams($server, $request->headers) : $server;
     }
 
     /**

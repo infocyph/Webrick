@@ -301,6 +301,9 @@ test('runwire request normalization remains lazy and exposes live execution stat
         ->and($webRequest->getHeaderLine('Origin'))->toBe('https://experiment.test')
         ->and($webRequest->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof')
         ->and($webRequest->getHeader('X-Repeat'))->toBe(['a', 'b'])
+        ->and($webRequest->server('HTTP_X_REPEAT'))->toBe('a, b')
+        ->and($webRequest->server('HTTP_COOKIE'))->toBe('sid=a%20b; theme=dark')
+        ->and($webRequest->server('HTTP_HOST'))->toBe('example.test')
         ->and($webRequest->server('REMOTE_ADDR'))->toBe('127.0.0.1')
         ->and($webRequest->server('REMOTE_PORT'))->toBe('51000')
         ->and($webRequest->server('SERVER_ADDR'))->toBe('10.0.0.1')
@@ -579,3 +582,34 @@ test('multipart decoder rejects ambiguous field paths and malformed quoted param
     "Content-Disposition: form-data; name=\"a\"b\"c\"\r\n\r\nvalue",
     "Content-Disposition: form-data; name=\"a[b][c][d][e][f][g][h][i][j]\"\r\n\r\nvalue",
 ]);
+
+
+test('runwire reuses routing server metadata for IPv6 and preserves repeated header values', function (): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray([
+            'Host' => '[::1]:8080',
+            'Content-Type' => 'application/octet-stream',
+            'X-Multi' => ['one', 'two'],
+            'Cookie' => ['a=1', 'b=2'],
+        ]),
+        body: new RunwireAdapterBodyFixture('data'),
+        peerAddress: '::1',
+        localAddress: '[2001:db8::1]:8080',
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture(), withHost: true);
+    $request = $context->request();
+
+    expect($request->server('REMOTE_ADDR'))->toBe('::1')
+        ->and($request->server('SERVER_ADDR'))->toBe('2001:db8::1')
+        ->and($request->server('SERVER_PORT'))->toBe('8080')
+        ->and($request->server('CONTENT_TYPE'))->toBe('application/octet-stream')
+        ->and($request->server('HTTP_X_MULTI'))->toBe('one, two')
+        ->and($request->server('HTTP_COOKIE'))->toBe('a=1; b=2')
+        ->and($request->cookie('a'))->toBe('1')
+        ->and($request->cookie('b'))->toBe('2')
+        ->and((string) $request->getBody())->toBe('data');
+});
