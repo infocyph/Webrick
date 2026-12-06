@@ -28,6 +28,13 @@ final readonly class RoutingFormInput
             return [];
         }
 
+        foreach (['HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_HTTP_METHOD_OVERRIDE'] as $key) {
+            $header = $server[$key] ?? null;
+            if (is_string($header) && $header !== '') {
+                return [];
+            }
+        }
+
         $contentType = $server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? null;
         if (!is_string($contentType) || !HttpUtils::isFormContentType($contentType)) {
             return [];

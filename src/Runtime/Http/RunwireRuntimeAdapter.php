@@ -16,6 +16,7 @@ use Infocyph\Runwire\Network\Enum\WriteState;
 use Infocyph\Runwire\Network\WriteResult;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
 use Infocyph\Webrick\Constants\MediaTypeEnum;
+use Infocyph\Webrick\Exceptions\HttpException;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
@@ -93,6 +94,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         $bodyStream = new RunwireRequestBodyStream($nativeRequest->body, $runwireContext->cancellation);
         $formResolved = false;
         $form = [];
+        $multipartFiles = null;
         $rawForm = null;
         $preRoutingResponse = null;
         $maxRoutingFormBytes = $this->maxRoutingFormBytes;
@@ -101,19 +103,27 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             $nativeRequest,
             $bodyStream,
             $maxRoutingFormBytes,
+            $maxMultipartBytes,
             &$formResolved,
             &$form,
+            &$multipartFiles,
             &$rawForm,
             &$preRoutingResponse,
         ): array {
             $contentType = $nativeRequest->headers->first('content-type') ?? '';
-            if (HttpUtils::baseMediaType($contentType) !== MediaTypeEnum::FORM_URLENCODED->base()) {
+            $mediaType = HttpUtils::baseMediaType($contentType);
+            $limit = match ($mediaType) {
+                MediaTypeEnum::FORM_URLENCODED->base() => $maxRoutingFormBytes,
+                MediaTypeEnum::MULTIPART_FORM_DATA->base() => $maxMultipartBytes === null ? null : min($maxRoutingFormBytes, $maxMultipartBytes),
+                default => null,
+            };
+            if ($limit === null) {
                 return [];
             }
             if ($formResolved) {
                 return $form;
             }
-            $rawForm = $bodyStream->getContentsUpTo($maxRoutingFormBytes);
+            $rawForm = $bodyStream->getContentsUpTo($limit);
             if ($rawForm === null) {
                 $preRoutingResponse = Response::json(
                     ['error' => 'payload_too_large'],
@@ -123,8 +133,26 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
                 return [];
             }
-            parse_str($rawForm, $parsed);
-            $form = self::stringMap($parsed);
+            if ($mediaType === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
+                try {
+                    $multipart = MultipartForm::decode($rawForm, $contentType);
+                    $form = $multipart['fields'];
+                    $multipartFiles = $multipart['files'];
+                } catch (HttpException $error) {
+                    $preRoutingResponse = Response::json(
+                        ['error' => $error->getStatusCode() === 413 ? 'payload_too_large' : 'invalid_multipart'],
+                        $error->getStatusCode(),
+                        ['Cache-Control' => 'no-store'],
+                    );
+
+                    return [];
+                } finally {
+                    $bodyStream->close();
+                }
+            } else {
+                parse_str($rawForm, $parsed);
+                $form = self::stringMap($parsed);
+            }
             $formResolved = true;
 
             return $form;
@@ -140,18 +168,23 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
         return new RuntimeRequestContext(
             RoutingInput::fromServer($routingServer, $withHost, $routingForm),
-            static function () use ($nativeRequest, $routingServer, $bodyStream, $rawForm, $formResolved, $form, $maxMultipartBytes): Request {
+            static function () use ($nativeRequest, $routingServer, $bodyStream, $rawForm, $formResolved, $form, $maxMultipartBytes, $multipartFiles): Request {
                 $headers = self::headerArray($nativeRequest->headers);
+                $server = self::appendHeaderServerParams($routingServer, $headers);
+                $cookies = self::cookies($nativeRequest->headers);
+                if ($multipartFiles !== null && $rawForm !== null) {
+                    return TransportRequestFactory::fromParts($server, $headers, $rawForm, $form, $multipartFiles, cookies: $cookies);
+                }
 
                 return TransportRequestFactory::fromRunwireParts(
-                    self::appendHeaderServerParams($routingServer, $headers),
+                    $server,
                     $headers,
                     $bodyStream,
                     $rawForm,
                     $formResolved ? $form : null,
                     $headers['content-type'][0] ?? '',
                     $maxMultipartBytes,
-                    self::cookies($nativeRequest->headers),
+                    $cookies,
                 );
             },
             $this->runtimeCapabilities,
