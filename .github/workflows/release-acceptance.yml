@@ -71,3 +71,118 @@ jobs:
       aa_control: false
       benchmark_cpu_isolation: true
       baseline_ref: ${{ inputs.baseline_ref || '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}
+
+
+  matcher-qualification:
+    name: Three-matcher comparison (${{ matrix.routes }} routes)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        routes: [100, 1000, 10000]
+    env:
+      ROUTE_COUNT: ${{ matrix.routes }}
+      MATCHER_REFERENCE: 36f2e808c7a82d5f914bb7104b5f12fe2d78b77f
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.MATCHER_REFERENCE }}
+          path: reference
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: curl, redis, intl, brotli, zstd
+      - name: Install identical dependencies and verify measurement inputs
+        run: |
+          set -euo pipefail
+          mkdir -p matcher-results
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C reference rev-parse HEAD)" = "$MATCHER_REFERENCE"
+          cmp candidate/composer.json reference/composer.json
+          for script in matcher_envelope.php matcher_capabilities.php hello_matchers.php; do
+            cmp "candidate/benchmark/$script" "reference/benchmark/$script"
+          done
+          composer install --working-dir=candidate --no-interaction --no-progress --prefer-dist
+          cp candidate/composer.lock reference/composer.lock
+          composer install --working-dir=reference --no-interaction --no-progress --prefer-dist
+          cmp candidate/composer.lock reference/composer.lock
+          {
+            printf 'candidate=%s\nreference=%s\n' "$GITHUB_SHA" "$MATCHER_REFERENCE"
+            php --version
+            php --ini
+            php -i | grep -E '^(opcache.enable_cli|opcache.jit|pcre.jit) =>'
+            lscpu
+            sha256sum candidate/composer.lock reference/composer.lock
+          } > matcher-results/environment.txt
+      - name: Crossed fresh-process matcher envelope trials
+        run: |
+          set -euo pipefail
+          for trial in 1 2 3 4; do
+            if (( trial % 2 == 1 )); then
+              sides=(reference candidate)
+            else
+              sides=(candidate reference)
+            fi
+            for side in "${sides[@]}"; do
+              for matcher in fused generated sharded; do
+                php -d opcache.enable_cli=1 "$side/benchmark/matcher_envelope.php" \
+                  --matcher="$matcher" --routes="$ROUTE_COUNT" --warm-iters=25000 \
+                  | jq -ec --arg side "$side" --argjson trial "$trial" \
+                      '. + {side: $side, trial: $trial}' \
+                  | tee -a matcher-results/envelope.jsonl
+              done
+            done
+          done
+          jq -es '
+            if length != 24 then error("Incomplete matcher envelope") else . end
+            | group_by(.matcher, .side)
+            | map({
+                matcher: .[0].matcher, side: .[0].side,
+                samples: length,
+                build_ms: (map(.build_ms) | sort | (.[1]+.[2])/2),
+                artifact_bytes: (map(.artifact_bytes) | sort | (.[1]+.[2])/2),
+                cold_boot_us: (map(.cold_boot_us) | sort | (.[1]+.[2])/2),
+                first_hit_us: (map(.first_hit_us) | sort | (.[1]+.[2])/2),
+                warm_ns: (map(.warm_ns) | sort | (.[1]+.[2])/2),
+                boot_memory_bytes: (map(.boot_memory_bytes) | sort | (.[1]+.[2])/2),
+                first_hit_memory_bytes: (map(.first_hit_memory_bytes) | sort | (.[1]+.[2])/2),
+                build_peak_bytes: (map(.build_peak_bytes) | sort | (.[1]+.[2])/2)
+              })' matcher-results/envelope.jsonl > matcher-results/envelope-medians.json
+          cat matcher-results/envelope-medians.json
+      - name: Crossed method, host and constraint scenarios
+        run: |
+          set -euo pipefail
+          trial=0
+          for side in reference candidate candidate reference; do
+            trial=$((trial+1))
+            php -d opcache.enable_cli=1 "$side/benchmark/matcher_capabilities.php" \
+              --routes="$ROUTE_COUNT" --iters=20000 --rounds=5 --warmup=2000 \
+              | tee "matcher-results/capabilities-$trial-$side.txt"
+          done
+          if [[ "$ROUTE_COUNT" == 1000 ]]; then
+            trial=0
+            for side in reference candidate candidate reference; do
+              trial=$((trial+1))
+              (
+                cd "$side"
+                php -d opcache.enable_cli=1 vendor/bin/phpbench run \
+                  "$GITHUB_WORKSPACE/candidate/benchmarks/MatcherAdaptiveDecisionBench.php" \
+                  --bootstrap="$PWD/vendor/autoload.php" --report=aggregate --output=json --progress=none
+              ) | tee "matcher-results/adaptive-$trial-$side.json"
+            done
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: matcher-qualification-${{ matrix.routes }}
+          path: matcher-results/
+          if-no-files-found: error

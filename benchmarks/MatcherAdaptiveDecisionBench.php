@@ -6,6 +6,7 @@ namespace Infocyph\Webrick\Benchmarks;
 
 use Infocyph\Webrick\Constants\MatcherModeEnum;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
+use Infocyph\Webrick\Router\Matching\GeneratedMatcher;
 use Infocyph\Webrick\Router\Matching\MatcherInterface;
 use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
@@ -38,14 +39,14 @@ final class MatcherAdaptiveDecisionBench
     /** @return iterable<string,array{matcher:string,path:non-empty-string}> */
     public function provideCases(): iterable
     {
-        foreach ([MatcherModeEnum::FUSED->value, MatcherModeEnum::SHARDED->value] as $matcher) {
+        foreach ([MatcherModeEnum::FUSED->value, MatcherModeEnum::GENERATED->value, MatcherModeEnum::SHARDED->value] as $matcher) {
             yield $matcher . '-hit' => [
                 'matcher' => $matcher,
-                'path' => '/adaptive/g15/r15/deadbeef',
+                'path' => '/adaptive/g7/r7/s7/t7/deadbeef',
             ];
             yield $matcher . '-miss' => [
                 'matcher' => $matcher,
-                'path' => '/adaptive/g15/r15/not-hex',
+                'path' => '/adaptive/g7/r7/s7/t7/not-hex',
             ];
         }
     }
@@ -64,18 +65,20 @@ final class MatcherAdaptiveDecisionBench
 
         $matcher = match ($mode) {
             MatcherModeEnum::FUSED->value => FusedMatcher::make(),
+            MatcherModeEnum::GENERATED->value => GeneratedMatcher::make(),
             MatcherModeEnum::SHARDED->value => ShardedMatcher::make(),
             default => throw new \LogicException('Unsupported matcher mode.'),
         };
 
-        $index = 0;
-        for ($group = 0; $group < 16; ++$group) {
-            for ($route = 0; $route < 16; ++$route) {
-                $matcher->add(CompiledRoute::fromRoute(
-                    new Route('GET', "/adaptive/g{$group}/r{$route}/{id:hex}", 'adaptive-handler'),
-                    $index++,
-                ));
-            }
+        for ($index = 0; $index < 4096; ++$index) {
+            $group = intdiv($index, 512);
+            $route = intdiv($index, 64) % 8;
+            $section = intdiv($index, 8) % 8;
+            $terminal = $index % 8;
+            $matcher->add(CompiledRoute::fromRoute(
+                new Route('GET', "/adaptive/g{$group}/r{$route}/s{$section}/t{$terminal}/{id:hex}", 'adaptive-handler'),
+                $index,
+            ));
         }
         $matcher->finalize();
 
