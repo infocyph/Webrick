@@ -19,7 +19,7 @@ use RuntimeException;
 /** Small shared response micro-cache using native string response bodies. */
 final readonly class ResponseCacheMiddleware
 {
-    private const string CACHE_KEY_PREFIX = 'webrick.hr.v6.';
+    private const string CACHE_KEY_PREFIX = 'webrick.hr.v7.';
 
     private CachePolicy $policy;
 
@@ -199,7 +199,7 @@ final readonly class ResponseCacheMiddleware
             $pairs,
         ];
 
-        return self::CACHE_KEY_PREFIX . rtrim(strtr(base64_encode(hash('sha256', serialize($identity), true)), '+/', '-_'), '=');
+        return self::CACHE_KEY_PREFIX . rtrim(strtr(base64_encode(hash('sha3-256', serialize($identity), true)), '+/', '-_'), '=');
     }
 
     /** @return array{s:int,h:array<string,list<string>>,b:string,pv:string,rp:string,t:int} */

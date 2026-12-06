@@ -25,7 +25,7 @@ misses, but security/reliability policy for a required shared backend belongs to
 the host application.
 
 The current response-cache namespace is versioned for timestamped freshness
-metadata and unambiguous key encoding. The disposable/security-related namespaces are: response entries use ``webrick.hr.v6.``, throttle counters use
+metadata and unambiguous key encoding. The disposable/security-related namespaces are: response entries use ``webrick.hr.v7.``, throttle counters use
 ``webrick.th.v4.``, and encrypted-cookie backing entries use
 ``enc_cookie.v2.``. Mixed CacheLayer 3.x/4.x writers should not share those
 entries; expire or migrate old backing state explicitly during rollout.
@@ -79,7 +79,7 @@ Constructor Parameters
 How It Keys
 -----------
 
-Webrick uses the versioned ``webrick.hr.v6.`` namespace followed by a compact base64url SHA-256 digest of this logical identity:
+Webrick uses the versioned ``webrick.hr.v7.`` namespace followed by a compact base64url SHA3-256 digest of this logical identity:
 
 ::
 
@@ -261,3 +261,5 @@ Checklist
 - ☐ Coordinate with **ETag**/**Compression** strategies
 - ☐ Clear or invalidate the supplied backend when underlying data changes
 - ☐ Monitor the supplied backend and adjust TTLs from measured behavior
+
+The v7 response-cache namespace replaces v6 entries; old entries expire normally and are not read under the new digest. Expect a cold response cache after upgrade. Throttle counters retain their existing shared namespace and digest protocol.

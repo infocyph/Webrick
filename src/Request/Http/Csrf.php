@@ -32,7 +32,7 @@ final readonly class Csrf
     {
         $mask = bin2hex(random_bytes(self::TOKEN_BYTES));
 
-        return $mask . hash_hmac('sha256', $mask, $this->token());
+        return $mask . hash_hmac('sha3-256', $mask, $this->token());
     }
 
     /** @throws \InvalidArgumentException */
@@ -55,7 +55,8 @@ final readonly class Csrf
 
             return self::isHex($mask)
                 && self::isHex($digest)
-                && hash_equals($digest, hash_hmac('sha256', $mask, $stored));
+                && (hash_equals($digest, hash_hmac('sha3-256', $mask, $stored))
+                    || hash_equals($digest, hash_hmac('sha256', $mask, $stored)));
         }
 
         return hash_equals($stored, $sent);

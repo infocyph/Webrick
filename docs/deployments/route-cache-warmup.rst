@@ -122,7 +122,7 @@ Generate matcher cache into the release/staging location, validate it, then acti
 
 For ``sharded`` mode, the cache path is a directory and the returned artifact is its ``__manifest.php``. Fused/generated modes return the generated cache file path.
 
-Fused format 19 and Sharded format 21 require fresh cache artifacts because
+Fused format 19 and Sharded format 22 require fresh cache artifacts because
 adaptive buckets no longer retain unused ordinary PCRE steps and use a
 variable-depth literal decision index. Sharded also requires a validated
 immutable shard directory published before generation activation. Sharded retains

@@ -124,3 +124,15 @@ Rolling deployment and rollback
 No rollout should depend on a green analysis-only CI result while required
 performance or security acceptance is missing. Retain the prior release and
 operational evidence until the new generation has been proven healthy.
+
+Hash migration
+--------------
+
+Rebuild Sharded route caches (format 22) before activation. Response caching uses
+SHA3-256 and the ``webrick.hr.v7.`` namespace; old disposable entries are not
+reused. Newly issued Webrick masked CSRF proofs use HMAC-SHA3-256, and new
+workers continue accepting legacy HMAC-SHA-256 proofs. Older workers cannot
+verify the new masked proofs: activate compatible workers together, not in a
+mixed-version traffic pool. Raw CSRF tokens and configured signed-URL algorithms
+remain unchanged. Shared throttle counter keys and coordinated manifest
+``source_sha256`` fields retain their established contracts.
