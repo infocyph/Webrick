@@ -260,10 +260,6 @@ final readonly class CompiledMatcherIndexCompiler
         return ['type' => 'literal', 'segment' => $selection['segment'], 'groups' => $groups];
     }
 
-    /** @var non-empty-list<FastDispatchStep> $steps */
-        return $steps;
-    }
-
     /**
      * @param non-empty-list<array{segments:list<SegmentSpec>,id:int}> $routes
      * @return non-empty-list<PcreStep>
