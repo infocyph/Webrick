@@ -791,3 +791,57 @@ it('omits literal comparisons already proven by generated decision branches', fu
         ->toContain('(string)($segments[1] ?? \'\')')
         ->toContain('(string)($segments[3] ?? \'\')');
 });
+
+
+it('specializes large disjoint generated families without changing method or parameter semantics', function (): void {
+    $matcher = GeneratedMatcher::make();
+    $index = new CanonicalMatcherIndex();
+    $target = null;
+    for ($i = 0; $i < 256; ++$i) {
+        $group = sprintf('%02d', intdiv($i, 16));
+        $slot = sprintf('%02d', $i % 16);
+        $route = matcherRevisionRoute('GET', "/dense/{$group}/{$slot}/{id:hex}");
+        $matcher->add($route);
+        $index->add('*', $route);
+        if ($i === 119) {
+            $target = $route;
+        }
+    }
+    if ($target === null) {
+        throw new UnexpectedValueException('Dense target route missing.');
+    }
+    $post = matcherRevisionRoute('POST', '/dense/07/07/{id:hex}');
+    $head = matcherRevisionRoute('HEAD', '/dense/07/07/{id:hex}');
+    foreach ([$post, $head] as $route) {
+        $matcher->add($route);
+        $index->add('*', $route);
+    }
+    $compiler = new \Infocyph\Webrick\Router\Matching\GeneratedMatcherIndexCompiler();
+    [, $hosts] = $compiler->compile($index->hosts());
+    $source = $compiler->renderDynamicHosts($hosts);
+    expect($source)->toContain('$denseVerbs = (')
+        ->and(substr_count($source, '\preg_match('))->toBe(1);
+
+    $matcher->finalize();
+    $path = '/dense/07/07/deadbeef';
+    expect($matcher->matchCompiled('GET', '*', $path))->toBe([$target->getIndex(), ['id' => 'deadbeef']])
+        ->and($matcher->matchCompiled('POST', '*', $path))->toBe([$post->getIndex(), ['id' => 'deadbeef']])
+        ->and($matcher->matchCompiled('HEAD', '*', $path))->toBe([$head->getIndex(), ['id' => 'deadbeef']])
+        ->and($matcher->matchOutcome('HEAD', '*', $path)->headFallback)->toBeFalse()
+        ->and($matcher->matchOutcome('HEAD', '*', '/dense/07/08/deadbeef')->headFallback)->toBeTrue()
+        ->and($matcher->matchOutcome('OPTIONS', '*', $path)->allowed)->toBe(['GET', 'POST', 'HEAD'])
+        ->and($matcher->matchOutcome('DELETE', '*', $path)->type)->toBe(MatchOutcomeType::METHOD_NOT_ALLOWED)
+        ->and($matcher->matchOutcome('GET', '*', '/dense/7/07/deadbeef')->type)->toBe(MatchOutcomeType::NOT_FOUND)
+        ->and($matcher->matchOutcome('GET', '*', '/dense/07/07/not-hex')->type)->toBe(MatchOutcomeType::NOT_FOUND);
+});
+
+it('retains generated ordered branches when dense variable specifications overlap', function (): void {
+    $index = new CanonicalMatcherIndex();
+    for ($i = 0; $i < 192; ++$i) {
+        $index->add('*', matcherRevisionRoute('GET', "/mixed/{$i}/{id:hex}"));
+    }
+    $index->add('*', matcherRevisionRoute('GET', '/mixed/7/{name}'));
+    $compiler = new \Infocyph\Webrick\Router\Matching\GeneratedMatcherIndexCompiler();
+    [, $hosts] = $compiler->compile($index->hosts());
+    expect($compiler->renderDynamicHosts($hosts))->not->toContain('$denseVerbs = (');
+});
