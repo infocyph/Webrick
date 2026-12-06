@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B37 implementation and docs submitted. B38a corrects test-only diagnostics; B38b corrects the private callable type contract. Exact-head hosted gates and review reconciliation pending. Timing deferred; no release or merge authorized.
+Status: B35–B38 engineering implementation and ordinary acceptance verified at 36f2e808 (16/16 applicable jobs, zero unresolved review threads). B38c records completed evidence; tracker-only head requires ordinary CI. Earlier alternate-host HTTP failures remain open; timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -56,16 +56,16 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B35b | Reuse lazy request-local dynamic segments | Verified PHP QA/analysis and Runwire at de47bc18; cumulative green 4e71971 |
 | B35c | Record security constraints and correct harness | Verified cumulatively at 4e71971 |
 | B35d | Static lookup and rich-result allocation reductions | Verified all ordinary CI at 4e71971 |
-| B35e | Shard identity and generation version hardening | Functional Pest, archive and Runwire passed; unused parameter quality failure corrected by B35f; exact-head verification open |
-| B35f | Remove obsolete shard filename parameter | Runwire passed; ordinary CI superseded by B36a |
-| B36a | Worst-case literal discriminator | Functional QA passed cumulatively at 726e587; analyzer corrections in B36b.1 |
-| B36b | Routing index shard prefix parity | Pest, archive and Runwire passed at 726e587; quality correction pending |
+| B35e | Shard identity and generation version hardening | Verified cumulatively at 36f2e808; v17 rebuild required; original bounded memo regression retained |
+| B35f | Remove obsolete shard filename parameter | Verified cumulatively at 36f2e808; no added suppressions |
+| B36a | Worst-case literal discriminator | Verified cumulatively at 36f2e808; worst-case selection and skewed fixture |
+| B36b | Routing index shard prefix parity | Verified cumulatively at 36f2e808; sharded slash parity regression |
 | B36b.1 | Resolve compiler complexity/type and ShardedMatcher formatting | Submitted; hosted verification pending |
-| B36c | Dispatcher and middleware hot paths | Direct callable trampoline removed; hosted verification pending |
-| B36d | Request and response allocation reduction | Runtime attributes batched; hosted verification pending |
-| B36e | Persistent-worker memory and cache lifecycle | Release build-only canonical indexes after finalize; hosted verification pending |
-| B37 | Full 13-section engineering review | Incremental review across all families; cache-generation regression and deployment docs submitted; exhaustive manual audit not claimed |
-| B38 | Final functional QA and documentation | Documentation submitted; B38a/b correct test typing and callable boundary; exact-head ordinary QA and review thread reconciliation pending; timing deferred |
+| B36c | Dispatcher and middleware hot paths | Verified cumulatively at 36f2e808; callable boundary and regression corrected by B38 |
+| B36d | Request and response allocation reduction | Verified cumulatively at 36f2e808; request-local metadata |
+| B36e | Persistent-worker memory and cache lifecycle | Verified cumulatively at 36f2e808; index collection and compiled dispatch |
+| B37 | Full 13-section engineering review | Incremental review and regressions verified at 36f2e808; exhaustive manual rule/path audit not claimed |
+| B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -76,8 +76,8 @@ Track rule ID and ruling, affected contract, required evidence and verification 
 | Family | Review boundary | Status |
 | --- | --- | --- |
 | CORE | Scope, contracts and decision discipline | Authorized scope and retained contracts reviewed; no automatic merge/release; exhaustive manual certification not asserted |
-| FLOW | Quality gates and reproducible evidence | All mandatory jobs green at bbe4b82; no detector or assertion weakening; exact-head final rerun required |
-| PERF | Sustained throughput, p99 and memory | Historical b2a52bf run 47614085828 passed 14/14; current-head performance deferred by maintainer |
+| FLOW | Quality gates and reproducible evidence | All 16 applicable jobs green at 36f2e808; zero unresolved threads; B38c is tracker-only and has its own ordinary CI |
+| PERF | Sustained throughput, p99 and memory | Historical 30303b41 A/B run 47641938636 passed 14/14; same-source A/A failed its SAPI aggregate; current-head timing deferred by maintainer |
 | COMPAT | Supported PHP, protocol and public API compatibility | PHP 8.4–8.6 green; H1/H2 retained; authorized removals documented; broad live-host parity deferred |
 | TYPE | Validation, types and exception contracts | PHPStan/Psalm green on all three versions; B33e/g/h/j typed boundaries verified; six informational notes retained |
 | STRUCT | Cohesion, complexity and abstraction | PHPProbe all 210 production files; 30 single-operation candidates classified, small-file proxy 83/210; no additional safe deletion justified; not an exhaustive line-by-line certification |
@@ -393,3 +393,25 @@ B37 adds a previous-format generation activation regression using the actual pub
 - B38a QA/TYPE: [06b4825 Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47650737611) strict archive and clean install passed, four materialized PHP QA configurations passed, PHP 8.5 jobs superseded; all three analysis jobs failed. Representative PHP 8.6 analyzer log 146086076292 has two PHPStan errors only in B36c test's unchecked mixed middleware next result (return.type and method.nonObject); no Psalm failure. Assert Response before withHeader, as in existing middleware regression. No production change or suppression. Runwire 47650737279 and PR 47650735798 passed. Final exact-head CI pending; historical failures retained.
 
 - B38b TYPE/STRUCT: code-scanning review surfaced Psalm MixedReturnTypeCoercion for B36c native Closure::fromCallable result (13245/PRRT_kwDON6UoHs7AT01W; thread evidence). The private preparation method accepts mixed descriptors, checks callability, and cannot guarantee a specific signature before invocation. Describe its actual Closure result instead of promising a narrower unverified signature. The typed request/next invocation and explicit Response validation remain unchanged; no suppression, runtime behavior change or detector exclusion. Reconcile all five current analyzer threads after exact-head analysis passes. Hosted verification pending.
+
+
+### B38c — ordinary acceptance evidence and remaining qualification boundaries
+
+Verified candidate `36f2e808c7a82d5f914bb7104b5f12fe2d78b77f`:
+
+- [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47651173201): 12 successful jobs (prepare, six stable/lowest QA, three analysis, strict Sphinx/no-dev archive consumer, clean install); benchmark, tag release and security-report publication skipped by policy. All PHP 8.4/8.5/8.6 analysis and QA gates passed.
+- [Runwire 4.0.1+ Functional Integration](https://github.com/infocyph/Webrick/actions/runs/47651173006): three PHP-version lifecycle jobs passed.
+- [PR checks](https://github.com/infocyph/Webrick/actions/runs/47651172245): Analyze (actions) passed. All 16 applicable jobs succeeded. GitHub reported mergeable, and the review-thread query returned zero unresolved threads; previous max(array), middleware response and callable typing findings no longer open. No manual dismissal or detector exclusion.
+- B38c is tracker-only; no source, tests, workflow, dependency, runtime or public documentation change. Retain the tracker until explicitly authorized cleanup. Ordinary CI on the new commit remains independently tracked; no release or merge authorization inferred.
+
+Historical candidate `30303b416230a794db96c8059b87f48600f5b161`, not the new routing candidate:
+
+| Qualification | Completed evidence |
+| --- | --- |
+| [Focused smoke](https://github.com/infocyph/Webrick/actions/runs/47642150260) | 23/23 tuples + planner passed |
+| [Routing](https://github.com/infocyph/Webrick/actions/runs/47642153992) | 99/99 tuples + planner passed |
+| [HTTP](https://github.com/infocyph/Webrick/actions/runs/47642158149) | 78/96 tuples passed; 18 failed, planner passed |
+| [A/B](https://github.com/infocyph/Webrick/actions/runs/47641938636) | 14/14 jobs passed (historical; timing deferred for current candidate) |
+| [A/A](https://github.com/infocyph/Webrick/actions/runs/47641949259) | 10 passed, 2 skipped, SAPI aggregate failed (146078000872); diagnostic, not A/B gate |
+
+HTTP residuals: 8 browser/browser-file cases on Swoole/OpenSwoole return 419 on session POST (representative jobs 146058937728/146058938808; previously reproduced native Runwire cookie ingress/egress issue, exact current transport verification not established); 4 RoadRunner/FrankenPHP multipart cases return 400 (146058940091/146058940352); 6 RoadRunner/FrankenPHP/Swoole transfer-cleanup cases report producer did not stop at expected boundary (146058941576/146058942078). Both matcher variants affected. Multipart and cleanup attribution is still open; do not classify them as fixed or purely upstream without a minimal real-host reproducer. The 62 Foundation-owned tuples remain excluded from Webrick scope as previously documented. No workload or assertion removed. Do not automatically repeat large matrices merely to obtain a green result; the remaining host diagnoses require isolated evidence. No fresh speed/soak certification requested. B35–38 essential engineering acceptance is complete at the verified source revision, not full ecosystem certification or exhaustive manual compliance.
