@@ -74,7 +74,7 @@ jobs:
 
 
   matcher-qualification:
-    name: Three-matcher comparison (${{ matrix.routes }} routes)
+    name: Three-matcher comparison (${{ matrix.routes }} routes, ${{ matrix.reference }})
     needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -82,9 +82,10 @@ jobs:
       fail-fast: false
       matrix:
         routes: [100, 1000, 10000]
+        reference: [pre-b39, pre-dense]
     env:
       ROUTE_COUNT: ${{ matrix.routes }}
-      MATCHER_REFERENCE: 36f2e808c7a82d5f914bb7104b5f12fe2d78b77f
+      MATCHER_REFERENCE: ${{ matrix.reference == 'pre-b39' && '36f2e808c7a82d5f914bb7104b5f12fe2d78b77f' || '4776a168fca80394591ffd2542691457b48a44f3' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -183,6 +184,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: matcher-qualification-${{ matrix.routes }}
+          name: matcher-qualification-${{ matrix.routes }}-${{ matrix.reference }}
           path: matcher-results/
           if-no-files-found: error
