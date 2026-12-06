@@ -27,7 +27,8 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * identifies every canonical route shape; ambiguous families retain the
  * general cross-method fallback so 405/OPTIONS semantics stay exact.
  *
- * @phpstan-type RouteValue mixed
+ * @phpstan-type RouteValue CompiledRoute|array<array-key,mixed>|string
+ * @psalm-type RouteValue = CompiledRoute|array<array-key,mixed>|string
  * @phpstan-type SegmentSpec array<string,mixed>
  * @phpstan-type CanonicalDynamicEntry array{segments:list<SegmentSpec>,verbs:array<string,RouteValue>}
  * @phpstan-type PreparedDynamicEntry array{segments:list<SegmentSpec>,verbs:array<string,RouteValue>,pattern:array{0:string,1:list<string>}|null}
@@ -139,7 +140,7 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<array-key,array<string,CanonicalDynamicEntry>>>}> $indexes
+     * @param array<string,array{static:array<string,array<string,RouteValue>>,dynamic:array<int,array<array-key,array<string,CanonicalDynamicEntry>>>}> $indexes
      * @return array<string,MatcherGroup>
      * @throws \LogicException
      * @throws \UnexpectedValueException
@@ -494,9 +495,9 @@ final readonly class CompiledMatcherIndexCompiler
         $allowed = [];
         foreach ($static as $path => $verbs) {
             $allowed[$path] = self::allowedMethods($verbs);
-            foreach (array_keys($verbs) as $method) {
-                $id = self::routeIndex($verbs[$method]);
-                $payloads[$id] ??= $verbs[$method];
+            foreach ($verbs as $method => $route) {
+                $id = self::routeIndex($route);
+                $payloads[$id] ??= $route;
                 $ids[$method][$path] = $id;
             }
         }
@@ -552,9 +553,9 @@ final readonly class CompiledMatcherIndexCompiler
         $ordered = [];
         foreach ($entries as $entry) {
             $segments = $entry['segments'];
-            foreach (array_keys($entry['verbs']) as $method) {
-                $id = self::routeIndex($entry['verbs'][$method]);
-                $payloads[$id] ??= $entry['verbs'][$method];
+            foreach ($entry['verbs'] as $method => $route) {
+                $id = self::routeIndex($route);
+                $payloads[$id] ??= $route;
                 $ordered[$method][] = [
                     'segments' => $segments,
                     'id' => $id,

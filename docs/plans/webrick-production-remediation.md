@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B41a.3 Psalm fixes and B41a.4 decision-offset hardening submitted; changed-path engineering review recorded. B41b exact-head verification and feedback reconciliation outstanding. Timing deferred; no release or merge authorized.
+Status: ada1bac ordinary CI fully green (16/16 applicable jobs); B41a.4 cache-boundary hardening and B41a.5 canonical route-value typing submitted. Exact-head ordinary CI, feedback reconciliation and review closure outstanding. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -95,6 +95,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B41a.2 | Typed trust-boundary review and open Psalm annotations | Corrections submitted; re-scan and resolution pending |
 | B41a.3 | Resolve final Psalm diagnostics and open compiler annotations | Submitted; hosted verification pending |
 | B41a.4 | Decision-boundary hardening and changed-path engineering review | Review recorded; correction submitted; hosted verification pending |
+| B41a.5 | Canonical route-value contract and remaining informational annotations | Submitted; hosted verification pending |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
@@ -559,3 +560,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 | OPS | PHP 8.4–8.6 hosted gates, Runwire 4.0.1+, archive/clean install, rollout generation isolation; no timing, merge, tag or release. |
 
 B41b requires exact-head ordinary green, current review-thread reconciliation, external feedback update and documentation consistency. Historical alternate-host HTTP candidate issues remain open, and optional native acceleration is future-only.
+
+- B41a.5 TYPE/BUILD: ada1bac [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47663843034) 12/12 applicable, [Runwire](https://github.com/infocyph/Webrick/actions/runs/47663842546) 3/3, [PR checks](https://github.com/infocyph/Webrick/actions/runs/47663841491) 1/1 passed. Five earlier annotations closed; two informational MixedAssignment annotations at compiler payload insertion (13449/13450) remain. Use the same route-value union as CanonicalMatcherIndex and ShardedMatcher (CompiledRoute|array|string), with PHPStan/Psalm aliases; restore direct foreach instead of allocating array_keys. Runtime deterministic-ID validation unchanged; unsupported serialized values still reject. No cast, suppression, cache schema or public matcher contract change. Hosted verification pending at new candidate.
