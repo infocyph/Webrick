@@ -51,8 +51,8 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
 
     private function __construct()
     {
-        $this->engine = new CompiledMatcherEngine();
         $this->fastEngine = new CompiledMatcherFastEngine();
+        $this->engine = new CompiledMatcherEngine($this->fastEngine);
         $this->index = new CanonicalMatcherIndex();
     }
 

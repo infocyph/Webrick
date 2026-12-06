@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B40b.1a/2/3 and B40c.1 submitted; hosted verification pending. Sharded format 21, Fused 19. Timing deferred; no release or merge authorized.
+Status: B40b.1a/2/3, B40c.1 and B40d.1 submitted; B40c.2 reviewed, hybrid deferred until measured. Sharded format 21, Fused 19. Hosted verification pending; timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -88,8 +88,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40b.2 | Compile-local pattern preparation and reuse | Implemented; hosted verification pending |
 | B40b.3 | Predicate transformation reuse and validation-boundary review | Implemented; hosted verification pending |
 | B40c.1 | Remove redundant generated literal checks | Implemented; hosted verification pending |
-| B40c.2 | Dense hybrid PCRE feasibility and remaining generated code size review | Planned |
-| B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
+| B40c.2 | Dense hybrid PCRE feasibility and remaining generated code size review | Reviewed; retain native generated PHP branches; hybrid crossover deferred to timed qualification |
+| B40d.1 | Share stateless compact executor for rich and compact matching | Implemented; hosted verification pending |
+| B40d.2 | Execution specialization, route argument and metadata review | Planned |
 | B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
@@ -522,3 +523,6 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40b.3 BUILD: reuse normalized regex fragments by exact registered segment regex within the current compile bucket, across positional and noncapturing Allow predicates; preserve emitted regex bytes and separate preg_match compilation checks. Default helper calls retain fresh local fragment maps. Bound lifetime to compilation only, no global/request memo. Regression verifies one fragment, exact positional/predicate output, names and hit/miss parity. Reviewed validation boundaries: direct IR compiler validates once; persisted normalization can change route payloads, atomic write readback checks the emitted artifact, and load validates externally stored data, so retain those independent checks. No weakening or new schema. Hosted verification pending.
 
 - B40c.1 BUILD/REQUEST: propagate compile-only proven literal offsets down Generated adaptive branches; omit repeated strict equality checks in leaves only for universally literal segments already matched by the slash-prefixed decision switch. No extra runtime data, no omitted regex/callable checks, no changed ordering or named parameters. Structural 64-route fixture checks switch emitted, duplicate comparisons absent, remaining parameter constraints present; prior all-mode 625-route parity remains. Existing cache format unchanged, rebuild for optimized generated code. Dense hybrid PCRE feasibility remains B40c.2; avoid assuming a timing crossover from code size alone. Hosted verification pending.
+
+- B40c.2 REVIEW: Generated now has topology-driven bounded depth, lazy host segmentation, no wrong-method parameter materialization and no repeat proven literal tests. A dense-family PCRE hybrid would need to preserve overlapping path/method Allow ordering, direct named binding and the generated strategy while introducing another representation/dispatch boundary. Without timing evidence a code-size crossover is not a demonstrated runtime improvement; retain the simpler generated execution and revisit only during explicitly authorized performance qualification. Existing 625-route cross-product and structural emission regression are acceptance evidence, not timing evidence.
+- B40d.1 BUILD/MEM: Fused/Sharded previously each constructed a compact executor and a rich adapter which independently constructed another compact executor (including another dynamic engine). Inject the existing stateless executor into the rich adapter; keep no-argument construction compatible for independent callers. Same route-ID lookup, matching and rich materialization, no new runtime branch, no artifact schema change. Existing compact/rich parity coverage applies. B40d.2 review of kernel preflight, argument binding and metadata remains. Hosted verification pending.

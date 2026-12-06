@@ -25,9 +25,9 @@ final class CompiledMatcherEngine
     /** @var array<int,CompiledRoute> */
     private array $materialized = [];
 
-    public function __construct()
+    public function __construct(?CompiledMatcherFastEngine $fastEngine = null)
     {
-        $this->fastEngine = new CompiledMatcherFastEngine();
+        $this->fastEngine = $fastEngine ?? new CompiledMatcherFastEngine();
     }
 
     /**
