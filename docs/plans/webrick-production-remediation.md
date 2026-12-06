@@ -39,7 +39,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
 | B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
 | B22 | Swoole/OpenSwoole streaming and file delivery | B22a corrects regression fixture syntax; hosted recheck pending |
-| B23 | Native multipart, upload and header parity | B23a–d override parity, bounded multipart preflight and native form types submitted; external host classification remains open |
+| B23 | Native multipart, upload and header parity | B23a–d implementation; B23e corrects mis-targeted fixture; cumulative QA pending, external host classification open |
 | B24 | Cancellation, partial writes and cleanup | B24a cancellation fast-path and accepted-write regressions submitted; host abort qualification pending |
 | B25 | Residual HTTP/3 support removal | Explicit runtime references removed; cumulative verification pending |
 | B26 | Structural simplification and inventory audit | B26a–d verified 15/15 at 79e752a; broader structural review and informational scan findings open |
@@ -48,7 +48,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B29 | Middleware, security and trust boundaries | B29a redirect and request-framing correction submitted; broader review open |
 | B30 | Memory/cache/worker isolation audit | B30a throttle scope-key isolation and overflow-safe admission submitted; broader review open |
 | B31 | Telemetry, configuration and dependencies | B31a native response length logging submitted; dependency and broader observability review open |
-| B32 | Documentation and distribution | B32a migration disclosure and archive boundary assertions submitted; strict CI pending |
+| B32 | Documentation and distribution | B32a strict Sphinx and archive verified at 9e43d5b |
 | B33 | Final engineering audit and mandatory QA | Pending |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
@@ -272,3 +272,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B23d TYPE-01/FLOW-02: native parse_str produces string values or nested arrays, with numeric top-level keys possible. Declare that exact native output at its producer and in the private string-key map contract, rather than propagate mixed assignments or suppress Psalm. Preserve string-key selection and nested values; extend accepted-form regression with numeric key and nested labels. Addresses informational threads 13232/13233; hosted analysis and regression verification required. B31 dependency release check (2026-12-06): GitHub latest stable InterMix 11.3, Runwire 4.0.1, CacheLayer 4.2, Pathwise 4.3 match composer constraints; PHPForge remains dev-main. No dependency bump warranted for these four. B31a e035c89 CI 47622686513 / 47622686297 started; cumulative verification pending.
 
 - B32a COMPAT-04/CONFIG-02/OPS-08/FLOW-02: README documents throttle v4 rollout and docs intro names the remaining direct adapters and removed Workerman path. Extend existing archive checks to require the three retained runtime adapter files and reject both removed Workerman files; retain all no-dev and strict Sphinx assertions, no trigger or scope changes. Restored tracker remains excluded from distribution via composer archive exclusions and export-ignore. B23d 4ba6b74 runs 47622805979 / 47622805528 started; cumulative verification pending. No release selected or merge authorized.
+
+- B23e FLOW-02/TYPE-01: 9e43d5b Security & Standards 47622877101 passed PHPStan/Psalm 3/3, clean install, strict Sphinx and no-dev archive; QA 0/6, each reports 969 passes and two fixture failures in RunwireEarlyFormRejectionTest (49 buffered bytes instead of 11 in cancellation fixture; missing labels in accepted fixture). B23d accidentally changed the cancellation payload instead of the accepted payload. Restore cancellation input and put expanded nested/numeric payload in the accepted test; preserve every assertion and all production code. Runwire 47622876818 3/3 passed; PR has zero unresolved threads. No gate changes. Cumulative verification pending.

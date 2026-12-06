@@ -31,7 +31,7 @@ final class RunwireEarlyFormRejectionTest extends TestCase
 
         try {
             foreach ([CancellationReason::TRANSPORT_CANCELLED, CancellationReason::DEADLINE_EXCEEDED] as $reason) {
-                $body = new BufferedRequestBody('_method=PUT&labels[]=one&labels[]=two&0=discarded');
+                $body = new BufferedRequestBody('_method=PUT');
                 $request = new HttpRequest(
                     'POST',
                     '/forms',
@@ -114,7 +114,7 @@ final class RunwireEarlyFormRejectionTest extends TestCase
             self::assertStringContainsString('payload_too_large', implode('', $parts));
             self::assertSame(strlen('_method=PUT&name=abc'), $body->bufferedBytes());
 
-            $acceptedBody = new BufferedRequestBody('_method=PUT');
+            $acceptedBody = new BufferedRequestBody('_method=PUT&labels[]=one&labels[]=two&0=discarded');
             $acceptedRequest = new HttpRequest(
                 'POST',
                 '/forms',
