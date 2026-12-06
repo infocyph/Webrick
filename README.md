@@ -29,7 +29,7 @@ runtime from an environment string.
 - Explicit match outcomes for FOUND / 404 / 405 / automatic OPTIONS handling.
 - Lazy request promotion and capability-driven compiled dispatch.
 - Native string and file response bodies; stream objects only at interop boundaries.
-- SAPI/CLI emitters plus dedicated Swoole/OpenSwoole, RoadRunner and Workerman runtime adapters.
+- SAPI/CLI emitters plus dedicated Swoole/OpenSwoole and RoadRunner runtime adapters.
 - Optional Runwire 4.0.1+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
 - Request-local state and explicit InterMix scopes for persistent workers.
 - Signed/temporary URLs, range requests, conditional responses and cache policy handling.
@@ -202,7 +202,9 @@ boundary outside runtime-writable artifact paths.
 
 ## Persistent runtimes
 
-Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman integrations use
+**Breaking change:** Direct Workerman integration has been removed. Migrate to Runwire 4.0.1+ using a supported runtime driver, or use the standalone SAPI integration. Runwire does not provide a Workerman driver.
+
+Webrick's direct Swoole/OpenSwoole and RoadRunner integrations use
 `RuntimeAdapterInterface` and `RuntimeServer`. Runtime choice is explicit at
 worker bootstrap; Webrick does not perform per-request environment or extension
 discovery.

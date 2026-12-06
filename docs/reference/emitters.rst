@@ -48,13 +48,12 @@ A standalone compiled synchronous application should preserve lazy request promo
 Persistent runtimes
 -------------------
 
-Swoole/OpenSwoole, RoadRunner and Workerman use the runtime API under ``Infocyph\Webrick\Runtime\Http``:
+Swoole/OpenSwoole and RoadRunner use the runtime API under ``Infocyph\Webrick\Runtime\Http``:
 
 - ``RuntimeAdapterInterface``
 - ``RuntimeServer``
 - ``SwooleRuntimeAdapter``
 - ``RoadRunnerRuntimeAdapter``
-- ``WorkermanRuntimeAdapter``
 
 The adapter owns native request extraction and response writing. Native response handles are request-local and never stored in static current-response fields.
 
@@ -83,7 +82,6 @@ Files and streaming
 
 - Swoole/OpenSwoole uses native ``end()``, checked ``write()``, and ``sendfile(path, offset, length)`` where available.
 - RoadRunner uses the boot-injected responder and supports string/generator output plus optional configured sendfile delegation.
-- Workerman uses native response/file support for whole files and explicit chunk streaming otherwise.
 - Writer failures are surfaced; they are not silently ignored.
 
 Embedded frameworks

@@ -1,7 +1,7 @@
 Runwire Runtime
 ===============
 
-Webrick can run behind Runwire 4.0.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain first-class paths.
+Webrick can run behind Runwire 4.0.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole and RoadRunner adapters remain first-class paths.
 
 Use Runwire 4.0.1 or later for HTTP/1.1 and HTTP/2 graceful-drain admission boundaries, expected broken-pipe stream-write handling, and bounded worker-fatal diagnostics. Runwire owns worker replacement and drain deadlines; Webrick uses the host's normal application lifecycle.
 
@@ -166,10 +166,12 @@ HTTP/1.1 request/response parity is covered through the complete application bri
 Direct Webrick runtimes remain valid
 ------------------------------------
 
+Direct Workerman integration has been removed. Migrate to a supported Runwire driver or standalone SAPI; Runwire does not provide a Workerman driver.
+
 Selecting Runwire is optional. Existing Webrick runtime adapters are not proxied through Runwire:
 
 - synchronous Apache/FPM/LiteSpeed-style applications may continue to use the compiled kernel plus ``DefaultEmitter``;
-- Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain available;
+- Webrick's direct Swoole/OpenSwoole and RoadRunner adapters remain available;
 - a host that already owns request/response adaptation may continue to use the framework integration boundary directly.
 
 Choose one runtime/emission path at bootstrap and keep it stable for the worker lifecycle.
