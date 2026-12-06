@@ -77,6 +77,11 @@ jobs:
           test -f "$package/src/Middleware/RiskAdmissionMiddleware.php"
           test -f "$package/src/Response/Body/FileBody.php"
           test -f "$package/src/Router/Dispatch/RuntimeTaggedMiddleware.php"
+          test -f "$package/src/Runtime/Http/RunwireRuntimeAdapter.php"
+          test -f "$package/src/Runtime/Http/SwooleRuntimeAdapter.php"
+          test -f "$package/src/Runtime/Http/RoadRunnerRuntimeAdapter.php"
+          test ! -e "$package/src/Runtime/Http/WorkermanRuntimeAdapter.php"
+          test ! -e "$package/src/Runtime/Http/WorkermanNativeRequest.php"
           for excluded in .github tests benchmark benchmarks docs/plans vendor; do
             if test -e "$package/$excluded"; then
               echo "Unexpected distribution content: $excluded" >&2

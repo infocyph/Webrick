@@ -16,7 +16,7 @@ What you get
 - Operations: request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
 - Requests: typed route bindings, negotiated body parsing, uploaded files and bounded native Runwire multipart decoding with a raw-stream opt-out.
 - Responses: JSON, plaintext, redirects, streaming, ranged files/downloads and views.
-- Runtime boundaries: synchronous emitters, direct persistent-runtime adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers (HTTP/1.1 and HTTP/2 only).
+- Runtime boundaries: synchronous emitters, direct Swoole/OpenSwoole and RoadRunner adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers (HTTP/1.1 and HTTP/2 only).
 - DI lifecycle: the application owns InterMix; Webrick receives the host ``RuntimeContainerInterface`` in development and the host ``ProductionContainer`` in compiled production.
 - Deployment artifacts: matcher caches are independent from the strict compiled Webrick + InterMix production release artifact.
 
@@ -68,6 +68,8 @@ Production runtime
 Production does **not** boot the registrar kernel from a matcher cache. Compile the Webrick execution artifact together with the application-owned InterMix runtime using ``RouteCompiler`` / ``ReleaseCompiler`` and boot ``CompiledRouterKernel`` with the host-selected ``ProductionContainer``.
 
 Matcher cache remains useful as a deploy-time matcher optimization, but it is not the complete production application artifact.
+
+Direct Workerman support has been removed; migrate to a supported Runwire driver or standalone SAPI. See the runtime deployment guide for supported paths.
 
 Runwire is optional. A host that chooses it composes the same compiled kernel through ``RunwireRuntimeApplicationFactory`` / ``RuntimeServer`` / ``RunwireRuntimeAdapter``; ordinary SAPI/shared-hosting and Webrick's direct persistent-runtime adapters remain independent. See `Runwire Runtime <./deployments/runwire.rst>`__.
 
