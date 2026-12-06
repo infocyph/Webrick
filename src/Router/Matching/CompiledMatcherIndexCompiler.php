@@ -61,6 +61,42 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
+     * @param list<array{segments:list<SegmentSpec>, ...}> $routes
+     * @return array{segment:int,distinct:int,largest:int}|null
+     */
+    public static function bestLiteralSegment(array $routes): ?array
+    {
+        if ($routes === []) {
+            return null;
+        }
+
+        $best = null;
+        $bestScore = [PHP_INT_MAX, 0];
+        foreach ($routes[0]['segments'] as $segment => $_spec) {
+            $values = [];
+            $largest = 0;
+            foreach ($routes as $route) {
+                $literal = self::literalSegment($route['segments'], $segment);
+                if ($literal === null) {
+                    continue 2;
+                }
+                $count = $values[$literal] = ($values[$literal] ?? 0) + 1;
+                $largest = max($largest, $count);
+            }
+
+            $distinct = count($values);
+            $score = [$largest, -$distinct];
+            if ($score < $bestScore) {
+                $best = ['segment' => $segment, 'distinct' => $distinct, 'largest' => $largest];
+                $bestScore = $score;
+            }
+        }
+
+        return $best;
+    }
+
+
+    /**
      * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<array-key,array<string,CanonicalDynamicEntry>>>}> $indexes
      * @return array<string,MatcherGroup>
      * @throws \LogicException
@@ -113,40 +149,6 @@ final readonly class CompiledMatcherIndexCompiler
         return max(1, (int) ceil($count / $parts));
     }
 
-    /**
-     * @param list<array{segments:list<SegmentSpec>, ...}> $routes
-     * @return array{segment:int,distinct:int,largest:int}|null
-     */
-    public static function bestLiteralSegment(array $routes): ?array
-    {
-        if ($routes === []) {
-            return null;
-        }
-
-        $best = null;
-        $bestScore = [PHP_INT_MAX, 0];
-        foreach ($routes[0]['segments'] as $segment => $_spec) {
-            $values = [];
-            $largest = 0;
-            foreach ($routes as $route) {
-                $literal = self::literalSegment($route['segments'], $segment);
-                if ($literal === null) {
-                    continue 2;
-                }
-                $count = $values[$literal] = ($values[$literal] ?? 0) + 1;
-                $largest = max($largest, $count);
-            }
-
-            $distinct = count($values);
-            $score = [$largest, -$distinct];
-            if ($score < $bestScore) {
-                $best = ['segment' => $segment, 'distinct' => $distinct, 'largest' => $largest];
-                $bestScore = $score;
-            }
-        }
-
-        return $best;
-    }
 
     /**
      * @param list<SegmentSpec> $segments
@@ -187,6 +189,24 @@ final readonly class CompiledMatcherIndexCompiler
             ? $spec['val']
             : null;
     }
+
+    /**
+     * @param list<array{segments:list<SegmentSpec>,id:int, ...}> $routes
+     * @return array<array-key,non-empty-list<array{segments:list<SegmentSpec>,id:int}>>
+     * @throws \UnexpectedValueException
+     */
+    private static function partitionLiteralRoutes(array $routes, int $segment): array
+    {
+        $groups = [];
+        foreach ($routes as $entry) {
+            $key = self::literalSegment($entry['segments'], $segment)
+                ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
+            $groups[$key][] = ['segments' => $entry['segments'], 'id' => $entry['id']];
+        }
+
+        return $groups;
+    }
+
 
     /**
      * @throws \UnexpectedValueException
@@ -439,22 +459,6 @@ final readonly class CompiledMatcherIndexCompiler
         return $steps;
     }
 
-    /**
-     * @param list<array{segments:list<SegmentSpec>,id:int, ...}> $routes
-     * @return array<array-key,non-empty-list<array{segments:list<SegmentSpec>,id:int}>>
-     * @throws \UnexpectedValueException
-     */
-    private static function partitionLiteralRoutes(array $routes, int $segment): array
-    {
-        $groups = [];
-        foreach ($routes as $entry) {
-            $key = self::literalSegment($entry['segments'], $segment)
-                ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
-            $groups[$key][] = ['segments' => $entry['segments'], 'id' => $entry['id']];
-        }
-
-        return $groups;
-    }
 
     /**
      * @param array<string,array<string,RouteValue>> $static

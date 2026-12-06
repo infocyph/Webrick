@@ -422,6 +422,8 @@ final class CompiledMatcherDynamicEngine
      * @param FastDispatch $dispatch
      * @param list<string> $segments
      * @return array{0:int,1:array<string,string>}|null
+     * @throws \RuntimeException
+     * @throws \UnexpectedValueException
      */
     private function findFastDispatch(array $dispatch, string $path, array &$segments): ?array
     {
@@ -429,17 +431,9 @@ final class CompiledMatcherDynamicEngine
         if (!is_string($value)) {
             return null;
         }
-        $steps = $dispatch['groups'][$value] ?? null;
-        if ($steps !== null) {
-            return self::findFastDispatchSteps($steps, $path);
-        }
-
-        $branch = $dispatch['branches'][$value] ?? null;
-        if ($branch === null) {
-            return null;
-        }
-        $next = $segments[$branch['segment']] ?? null;
-        $steps = $next === null ? null : ($branch['groups'][$next] ?? null);
+        $branch = $dispatch['branches'][$value] ?? $dispatch;
+        $literal = $segments[$branch['segment']] ?? null;
+        $steps = $literal === null ? null : ($branch['groups'][$literal] ?? null);
 
         return $steps === null ? null : self::findFastDispatchSteps($steps, $path);
     }

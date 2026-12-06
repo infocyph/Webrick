@@ -107,7 +107,7 @@ final class CompactMatcherDynamicValidator
             return [
                 'type' => 'single',
                 'regex' => $regex,
-                'methods' => self::validateMethodList($raw['methods'] ?? null),
+                'methods' => CompactMatcherIndexValidator::validateMethodList($raw['methods'] ?? null),
             ];
         }
 
@@ -141,7 +141,7 @@ final class CompactMatcherDynamicValidator
             self::assertRegex($regex, $validateRegex, 'Compact matcher allowed-method PCRE cannot be compiled.');
             $groups[$literal] = [
                 'regex' => $regex,
-                'methods' => self::validateMethodList($entry['methods'] ?? null),
+                'methods' => CompactMatcherIndexValidator::validateMethodList($entry['methods'] ?? null),
             ];
         }
 
@@ -232,6 +232,31 @@ final class CompactMatcherDynamicValidator
     }
 
     /**
+     * @param array<array-key,mixed> $raw
+     * @param array<int,mixed> $routes
+     * @return array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>
+     * @throws \UnexpectedValueException
+     */
+    private static function validateFastBranches(array $raw, int $parent, array $routes, bool $validateRegex): array
+    {
+        $branches = [];
+        foreach ($raw as $literal => $branch) {
+            if (!is_array($branch) || array_key_exists('branches', $branch)) {
+                throw new \UnexpectedValueException('Compact matcher adaptive branch is invalid.');
+            }
+            $segment = $branch['segment'] ?? null;
+            $groups = $branch['groups'] ?? null;
+            if (!is_int($segment) || $segment < 0 || $segment === $parent || !is_array($groups) || count($groups) < 2) {
+                throw new \UnexpectedValueException('Compact matcher adaptive branch metadata is invalid.');
+            }
+            $branches[$literal] = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
+        }
+
+        return $branches;
+    }
+
+
+    /**
      * @param array<int,mixed> $routes
      * @phpstan-return FastDispatch
      * @throws \UnexpectedValueException
@@ -258,29 +283,6 @@ final class CompactMatcherDynamicValidator
         return $dispatch;
     }
 
-    /**
-     * @param array<array-key,mixed> $raw
-     * @param array<int,mixed> $routes
-     * @return array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateFastBranches(array $raw, int $parent, array $routes, bool $validateRegex): array
-    {
-        $branches = [];
-        foreach ($raw as $literal => $branch) {
-            if (!is_array($branch) || array_key_exists('branches', $branch)) {
-                throw new \UnexpectedValueException('Compact matcher adaptive branch is invalid.');
-            }
-            $segment = $branch['segment'] ?? null;
-            $groups = $branch['groups'] ?? null;
-            if (!is_int($segment) || $segment < 0 || $segment === $parent || !is_array($groups) || count($groups) < 2) {
-                throw new \UnexpectedValueException('Compact matcher adaptive branch metadata is invalid.');
-            }
-            $branches[$literal] = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
-        }
-
-        return $branches;
-    }
 
     /**
      * @param array<array-key,mixed> $raw
@@ -306,12 +308,12 @@ final class CompactMatcherDynamicValidator
      */
     private static function validateFastStep(mixed $raw, array $routes, bool $validateRegex): array
     {
-        if (!is_array($raw) || !is_string($raw['regex'] ?? null) || !is_array($raw['routes'] ?? null)) {
-            throw new \UnexpectedValueException('Compact matcher adaptive PCRE step is invalid.');
+        if (!is_array($raw) || !is_string($raw['regex'] ?? null) || !is_array($raw['routes'] ?? null) || $raw['routes'] === []) {
+            throw new \UnexpectedValueException('Compact matcher PCRE step is invalid.');
         }
 
         $regex = $raw['regex'];
-        self::assertRegex($regex, $validateRegex, 'Compact matcher adaptive PCRE cannot be compiled.');
+        self::assertRegex($regex, $validateRegex, 'Compact matcher PCRE cannot be compiled.');
 
         return ['regex' => $regex, 'routes' => self::validateRouteMap($raw['routes'], $routes)];
     }
@@ -347,24 +349,6 @@ final class CompactMatcherDynamicValidator
         return ['type' => 'lit', 'val' => $value];
     }
 
-    /**
-     * @return list<string>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateMethodList(mixed $raw): array
-    {
-        $raw = self::listValue($raw, 'Compact matcher method list is invalid.', true);
-
-        $seen = [];
-        foreach ($raw as $method) {
-            if (!is_string($method) || $method === '' || isset($seen[$method])) {
-                throw new \UnexpectedValueException('Compact matcher method token is invalid or duplicated.');
-            }
-            $seen[$method] = true;
-        }
-
-        return array_keys($seen);
-    }
 
     /**
      * @param array<string,mixed> $segment
@@ -409,15 +393,7 @@ final class CompactMatcherDynamicValidator
      */
     private static function validatePcreStep(array $raw, array $routes, bool $validateRegex): array
     {
-        $regex = $raw['regex'] ?? null;
-        $map = $raw['routes'] ?? null;
-        if (!is_string($regex) || $regex === '' || !is_array($map) || $map === []) {
-            throw new \UnexpectedValueException('Compact matcher PCRE step is invalid.');
-        }
-
-        self::assertRegex($regex, $validateRegex, 'Compact matcher PCRE cannot be compiled.');
-
-        return ['type' => 'pcre', 'regex' => $regex, 'routes' => self::validateRouteMap($map, $routes)];
+        return ['type' => 'pcre', ...self::validateFastStep($raw, $routes, $validateRegex)];
     }
 
     /**

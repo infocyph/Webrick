@@ -16,6 +16,7 @@ final class CompactMatcherIndexValidator
 {
     private function __construct() {}
 
+
     /**
      * @phpstan-return MatcherGroup
      * @throws \UnexpectedValueException
@@ -59,25 +60,10 @@ final class CompactMatcherIndexValidator
     }
 
     /**
-     * @throws \UnexpectedValueException
-     */
-    private static function routeIndex(mixed $route): int
-    {
-        $index = $route instanceof CompiledRoute
-            ? $route->getIndex()
-            : ExecutableRoutePayload::routeIndex($route);
-        if (!is_int($index) || $index < 0) {
-            throw new \UnexpectedValueException('Compact matcher route payload is invalid.');
-        }
-
-        return $index;
-    }
-
-    /**
      * @return list<string>
      * @throws \UnexpectedValueException
      */
-    private static function validateMethodList(mixed $raw): array
+    public static function validateMethodList(mixed $raw): array
     {
         if (!is_array($raw) || !array_is_list($raw) || $raw === []) {
             throw new \UnexpectedValueException('Compact matcher method list is invalid.');
@@ -93,6 +79,23 @@ final class CompactMatcherIndexValidator
 
         return array_keys($seen);
     }
+
+
+    /**
+     * @throws \UnexpectedValueException
+     */
+    private static function routeIndex(mixed $route): int
+    {
+        $index = $route instanceof CompiledRoute
+            ? $route->getIndex()
+            : ExecutableRoutePayload::routeIndex($route);
+        if (!is_int($index) || $index < 0) {
+            throw new \UnexpectedValueException('Compact matcher route payload is invalid.');
+        }
+
+        return $index;
+    }
+
 
     /**
      * @return array<int,mixed>
