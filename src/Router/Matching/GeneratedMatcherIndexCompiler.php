@@ -69,7 +69,7 @@ final class GeneratedMatcherIndexCompiler
         $code = $indent . "switch (\$path) {\n";
         foreach ($static as $path => $verbs) {
             $code .= $indent . '    case ' . var_export($path, true) . ":\n";
-            $code .= $this->renderVerbDispatch($verbs, $indent . '        ', false);
+            $code .= $this->renderVerbDispatch($verbs, $indent . '        ', null);
             $code .= $indent . "        break;\n";
         }
 
@@ -185,8 +185,7 @@ final class GeneratedMatcherIndexCompiler
         foreach ($entries as $entry) {
             $condition = $this->renderCondition($entry['segments'], $indent . '        ');
             $code .= $indent . "if ({$condition}) {\n";
-            $code .= $indent . '    $params = ' . $this->renderParams($entry['segments']) . ";\n";
-            $code .= $this->renderVerbDispatch($entry['verbs'], $indent . '    ', true);
+            $code .= $this->renderVerbDispatch($entry['verbs'], $indent . '    ', $this->renderParams($entry['segments']));
             $code .= $indent . "}\n";
         }
 
@@ -257,16 +256,17 @@ final class GeneratedMatcherIndexCompiler
     /**
      * @param array<string,int> $verbs
      */
-    private function renderVerbDispatch(array $verbs, string $indent, bool $hasParams): string
+    private function renderVerbDispatch(array $verbs, string $indent, ?string $paramsExpression): string
     {
         $materialize = '\\' . __NAMESPACE__ . '\\matcher_materialize_cached_route';
         $outcome = '\\' . MatchOutcome::class;
-        $params = $hasParams ? '$params' : '[]';
+        $params = $paramsExpression ?? '[]';
+        $hasParams = $paramsExpression !== null;
         $code = $indent . "switch (\$verb) {\n";
         foreach ($verbs as $method => $index) {
             $code .= $indent . '    case ' . var_export($method, true) . ":\n";
             $code .= $indent . "        if (\$compact) {\n";
-            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', $params]' : (string) $index) . ";\n";
+            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', ' . $params . ']' : (string) $index) . ";\n";
             $code .= $indent . "        }\n";
             $code .= $indent . '        return ' . $outcome . '::found(($routes[' . $index
                 . '] ??= ' . $materialize . '($routePayloads[' . $index . '])), ' . $params . ");\n";
@@ -275,7 +275,7 @@ final class GeneratedMatcherIndexCompiler
             $index = $verbs[HttpMethodEnum::GET->value];
             $code .= $indent . '    case ' . var_export(HttpMethodEnum::HEAD->value, true) . ":\n";
             $code .= $indent . "        if (\$compact) {\n";
-            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', $params]' : (string) $index) . ";\n";
+            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', ' . $params . ']' : (string) $index) . ";\n";
             $code .= $indent . "        }\n";
             $code .= $indent . '        return ' . $outcome . '::found(($routes[' . $index
                 . '] ??= ' . $materialize . '($routePayloads[' . $index . '])), ' . $params . ", true);\n";

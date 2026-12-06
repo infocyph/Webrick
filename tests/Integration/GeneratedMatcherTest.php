@@ -699,3 +699,33 @@ test('dense adaptive routes preserve named arguments and method discovery in eve
         ]);
     }
 })->with('cached matcher modes');
+
+
+test('generated method discovery does not build named route parameters', function (): void {
+    $cache = cachedMatcherPath('webrick-generated-method-existence', 'generated');
+
+    try {
+        RouteCache::build([
+            'matcher' => 'generated',
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar): void {
+                $registrar->get('/existence/{id}/{name}', [CachedClassHandlerFixture::class, 'handle']);
+                $registrar->post('/existence/{id}/{name}', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+        $source = file_get_contents($cache);
+        if (!is_string($source)) {
+            throw new UnexpectedValueException('Expected generated matcher source.');
+        }
+        expect($source)->not->toContain('$params = ');
+        $matcher = GeneratedMatcher::make()->enableCache($cache);
+        $matcher->finalize();
+        [$route, $params] = $matcher->match('HEAD', 'localhost', '/existence/42/alice');
+        expect($route->getPath())->toBe('/existence/{id}/{name}')
+            ->and($params)->toBe(['id' => '42', 'name' => 'alice']);
+        expect(static fn() => $matcher->match('DELETE', 'localhost', '/existence/42/alice'))
+            ->toThrow(MethodNotAllowedException::class);
+    } finally {
+        RouteCache::clear(['matcher' => 'generated', 'cache' => $cache, 'aggressive' => true]);
+    }
+});
