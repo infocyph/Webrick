@@ -385,7 +385,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         }
     }
 
-    /** @return array<string,string|list<string>> */
+    /** @return array<string,list<string>> */
     private static function headerArray(Headers $headers): array
     {
         $normalized = [];
