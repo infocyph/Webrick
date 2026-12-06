@@ -145,7 +145,9 @@ final readonly class WorkermanRuntimeAdapter implements RuntimeAdapterInterface
         $this->send($connection, $this->response($response->getStatusCode(), $headers, ''));
         $chunkClass = $this->chunkClass;
         foreach (ResponseWriterSupport::chunks($response) as $chunk) {
-            $this->send($connection, new $chunkClass($chunk));
+            if ($chunk !== '') {
+                $this->send($connection, new $chunkClass($chunk));
+            }
         }
         $this->send($connection, new $chunkClass(''));
     }

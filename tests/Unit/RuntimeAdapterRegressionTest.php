@@ -406,3 +406,53 @@ test('roadrunner preserves failed nested PSR uploads without opening their strea
         ->and($document->getClientMediaType())->toBe('application/octet-stream');
     expect(fn() => $document->getStream())->toThrow(RuntimeException::class);
 })->with([UPLOAD_ERR_NO_FILE, UPLOAD_ERR_PARTIAL, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_EXTENSION]);
+
+
+test('workerman emits exactly one terminal chunk despite empty producer yields', function (): void {
+    $nativeRequest = new class {
+        public function protocolVersion(): string
+        {
+            return '1.1';
+        }
+    };
+    $responseFixture = new class(200, [], '') {
+        /** @param array<string,string|array<int,string>> $headers */
+        public function __construct(
+            public int $status,
+            public array $headers,
+            public string $body,
+        ) {}
+    };
+    $chunkFixture = new class('') {
+        public function __construct(public string $body) {}
+    };
+    $connection = new class {
+        /** @var list<object|string> */
+        public array $sent = [];
+
+        public function send(object|string $payload): bool
+        {
+            $this->sent[] = $payload;
+
+            return true;
+        }
+    };
+    $adapter = runtime_adapter_workerman($responseFixture::class, $chunkFixture::class);
+    $context = new RuntimeRequestContext(
+        new RoutingInput('GET', '/stream'),
+        static fn(): Request => Request::fake(uri: '/stream'),
+        $adapter->capabilities(),
+        $nativeRequest,
+        $connection,
+    );
+    $response = Response::stream(static fn(): iterable => ['', 'a', '', 'b', ''], status: 200);
+    $adapter->write($response, $context);
+
+    $responseClass = $responseFixture::class;
+    $chunkClass = $chunkFixture::class;
+    expect($connection->sent)->toHaveCount(4)
+        ->and($connection->sent[0])->toEqual(new $responseClass(200, array_merge(array_map(static fn(array $values): string|array => count($values) === 1 ? $values[0] : $values, $response->getHeaders()), ['Transfer-Encoding' => 'chunked']), ''))
+        ->and($connection->sent[1])->toEqual(new $chunkClass('a'))
+        ->and($connection->sent[2])->toEqual(new $chunkClass('b'))
+        ->and($connection->sent[3])->toEqual(new $chunkClass(''));
+});
