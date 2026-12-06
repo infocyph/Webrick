@@ -239,11 +239,7 @@ final class CompiledMatcherDynamicEngine
             if (!is_string($piece)) {
                 return null;
             }
-            if (($spec['type'] ?? null) === 'lit') {
-                if (($spec['val'] ?? null) !== $piece) {
-                    return null;
-                }
-
+            if (($spec['type'] ?? null) === 'lit' && ($spec['val'] ?? null) === $piece) {
                 continue;
             }
 
@@ -304,8 +300,9 @@ final class CompiledMatcherDynamicEngine
         if ($bucket['type'] === 'fallback') {
             return true;
         }
-        $entry = $bucket;
-        if ($bucket['type'] === 'literal') {
+        if ($bucket['type'] === 'single') {
+            $entry = $bucket;
+        } else {
             $segments ??= self::pathSegments($path);
             $value = $segments[$bucket['segment']] ?? null;
             $entry = $value === null ? null : ($bucket['groups'][$value] ?? null);
