@@ -646,10 +646,8 @@ it('rejects corrupt sharded directories and missing listed shards', function ():
         if (!is_string($source)) {
             throw new UnexpectedValueException('Expected directory artifact.');
         }
-        $blob = require $directory;
-        if (!is_array($blob)) {
-            throw new UnexpectedValueException('Expected directory payload.');
-        }
+        $data = \Infocyph\Webrick\Router\Matching\ShardedCacheGeneration::readDirectory($active, 21);
+        $blob = ['_version' => 21, '_data' => $data, '_hash' => hash('xxh128', serialize($data))];
         $corrupt = $blob;
         $corrupt['_hash'] = 'corrupt';
         file_put_contents($directory, '<?php return ' . var_export($corrupt, true) . ';');

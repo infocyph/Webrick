@@ -494,9 +494,9 @@ final readonly class CompiledMatcherIndexCompiler
         $allowed = [];
         foreach ($static as $path => $verbs) {
             $allowed[$path] = self::allowedMethods($verbs);
-            foreach ($verbs as $method => $route) {
-                $id = self::routeIndex($route);
-                $payloads[$id] ??= $route;
+            foreach (array_keys($verbs) as $method) {
+                $id = self::routeIndex($verbs[$method]);
+                $payloads[$id] ??= $verbs[$method];
                 $ids[$method][$path] = $id;
             }
         }
@@ -552,9 +552,9 @@ final readonly class CompiledMatcherIndexCompiler
         $ordered = [];
         foreach ($entries as $entry) {
             $segments = $entry['segments'];
-            foreach ($entry['verbs'] as $method => $route) {
-                $id = self::routeIndex($route);
-                $payloads[$id] ??= $route;
+            foreach (array_keys($entry['verbs']) as $method) {
+                $id = self::routeIndex($entry['verbs'][$method]);
+                $payloads[$id] ??= $entry['verbs'][$method];
                 $ordered[$method][] = [
                     'segments' => $segments,
                     'id' => $id,

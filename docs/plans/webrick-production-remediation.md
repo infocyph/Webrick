@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B40 implementation/review submitted; B41a.1 and B41a.2 generation consistency, corruption regression and typed trust-boundary corrections submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: d2d4d0e8 passed all six QA, PHPStan, archive, clean install, Runwire and PR checks; B41a.3 corrects three blocking Psalm diagnostics and two informational compiler annotations. Hosted verification pending; timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -93,7 +93,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40d.2 | Execution specialization, route argument and metadata review | Implemented/reviewed; hosted verification pending |
 | B41a.1 | Generation pinning and directory corruption regression | Implemented; hosted verification pending |
 | B41a.2 | Typed trust-boundary review and open Psalm annotations | Corrections submitted; re-scan and resolution pending |
-| B41a.3 | Remaining thirteen-family engineering review | Planned |
+| B41a.3 | Resolve final Psalm diagnostics and open compiler annotations | Submitted; hosted verification pending |
+| B41a.4 | Remaining thirteen-family engineering review | Planned |
 | B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
@@ -534,3 +535,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B41a.1 SEC/COMPAT: ShardedMatcher pins its active generation at cache boot, but middlewareRequirements previously resolved the current publication pointer again. Read metadata from the same pinned active directory as route shards; retain existing two-argument generation helper behavior for standalone callers. Add a two-generation regression that queries old reader metadata only after publishing the second generation and checks each reader's route and requirements. Expand directory corruption regression with bad hash and correctly hashed invalid entry, in addition to missing directory/file. No schema or security-gate change. Remaining structural/13-family review and exact-head acceptance still open; hosted verification pending.
 
 - B41a.2 TYPE/SEC: PR 61 review threads PRRT_kwDON6UoHs7AUPnS and PRRT_kwDON6UoHs7AUu2x flagged Psalm MixedAssignment (Fused normalized hosts and sharded directory entry). Feed normalized mixed value directly to its validating boundary; directory uses an explicitly typed mixed predicate and reconstructs a true-valued map after validation, retaining empty-host/root/hash/version and malformed-entry checks. No suppression, no manual claim that code-scanning alerts have closed; verify rescan and resolve only after confirmed. Remaining thirteen-family review and exact-head acceptance open. Hosted verification pending.
+
+- B41a.3 TYPE/QA: [Security & Standards 47662855255](https://github.com/infocyph/Webrick/actions/runs/47662855255) all six QA, archive and clean install passed; PHPStan passed, three analysis jobs blocked by identical Psalm diagnostics (146124285578: dynamic require in corruption fixture, two preg_match pattern type coercions). Build corrupt fixture from validated directory data via production reader, declare predicate non-empty-string (always anchored), and avoid mixed foreach route-value assignment at compiler trust boundaries by passing entries directly into routeIndex validation. Two previous review annotations auto-closed; five new annotations addressed, pending rescan. Runwire 47662855089 and PR 47662853836 passed. No suppression or schema change.

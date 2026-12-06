@@ -79,6 +79,7 @@ final class CompiledMatcherPatternCompiler
     /**
      * @param list<SegmentSpec> $segments
      * @param array<string,string> $fragments Compile-bucket-local normalized segment patterns.
+     * @return non-empty-string
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
