@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B36c–e implementation submitted, Runwire/PR checks green cumulatively at 06b4825; ordinary QA in progress. B37 security regression and review reconciliation submitted, B38 final verification open. Timing deferred; no release or merge authorized.
+Status: B37 engineering implementation/review and docs submitted. B38a corrects test-only PHPStan diagnostics from 06b4825; representative QA, strict archive, Psalm, Runwire and PR checks passed at that head. Exact-head ordinary gates pending; timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -65,7 +65,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B36d | Request and response allocation reduction | Runtime attributes batched; hosted verification pending |
 | B36e | Persistent-worker memory and cache lifecycle | Release build-only canonical indexes after finalize; hosted verification pending |
 | B37 | Full 13-section engineering review | Incremental review across all families; cache-generation regression and deployment docs submitted; exhaustive manual audit not claimed |
-| B38 | Final functional QA and documentation | Documentation submitted; exact-head ordinary QA and outstanding review thread remain open; timing deferred |
+| B38 | Final functional QA and documentation | Documentation submitted; B38a fixes test-only typing; exact-head ordinary QA and review thread reconciliation pending; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -389,3 +389,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 | OPS | Runwire and PR checks passed at 06b4825; latest ordinary run 47650737611 active at review; persistent soak deferred. |
 
 B37 adds a previous-format generation activation regression using the actual publish/resolve lifecycle, including pointer behavior on hosted Linux, and documents the cache migration and historical timing status. The original 3000-lookup regression and domain tests remain mandatory. This is an incremental review of current changes against all thirteen families, combined with earlier B13/B26/B33 inventory and findings; it is not a new exhaustive manual inspection of every rule and production file. One unresolved historical Psalm review thread (13241, max(array)) was identified, now outdated after B36b.1; await analyzer evidence before resolving. Remaining external-host functional failures and current-head ordinary QA must not be silently certified. No Foundation work, merge or release.
+
+- B38a QA/TYPE: [06b4825 Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47650737611) strict archive and clean install passed, four materialized PHP QA configurations passed, PHP 8.5 jobs superseded; all three analysis jobs failed. Representative PHP 8.6 analyzer log 146086076292 has two PHPStan errors only in B36c test's unchecked mixed middleware next result (return.type and method.nonObject); no Psalm failure. Assert Response before withHeader, as in existing middleware regression. No production change or suppression. Runwire 47650737279 and PR 47650735798 passed. Final exact-head CI pending; historical failures retained.

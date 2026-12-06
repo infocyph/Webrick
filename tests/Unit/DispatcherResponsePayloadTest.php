@@ -135,7 +135,12 @@ test('compiled middleware retains request-local arguments across repeated dispat
         register: static function (Registrar $registrar): void {
             $registrar->get('/direct/{id}', static fn(string $id): Response => Response::plaintext($id), [
                 'middleware' => [static function (Request $request, Closure $next): Response {
-                    return $next($request)->withHeader('X-Request-Path', $request->getUri()->getPath());
+                    $response = $next($request);
+                    if (!$response instanceof Response) {
+                        throw new UnexpectedValueException('Expected a compiled middleware Response.');
+                    }
+
+                    return $response->withHeader('X-Request-Path', $request->getUri()->getPath());
                 }],
             ]);
         },
