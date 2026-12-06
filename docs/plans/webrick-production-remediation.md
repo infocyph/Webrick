@@ -60,7 +60,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B35f | Remove obsolete shard filename parameter | Verified cumulatively at 36f2e808; no added suppressions |
 | B36a | Worst-case literal discriminator | Verified cumulatively at 36f2e808; worst-case selection and skewed fixture |
 | B36b | Routing index shard prefix parity | Verified cumulatively at 36f2e808; sharded slash parity regression |
-| B36b.1 | Resolve compiler complexity/type and ShardedMatcher formatting | Submitted; hosted verification pending |
+| B36b.1 | Resolve compiler complexity/type and ShardedMatcher formatting | Verified all analyzer and style gates at 36f2e808 |
 | B36c | Dispatcher and middleware hot paths | Verified cumulatively at 36f2e808; callable boundary and regression corrected by B38 |
 | B36d | Request and response allocation reduction | Verified cumulatively at 36f2e808; request-local metadata |
 | B36e | Persistent-worker memory and cache lifecycle | Verified cumulatively at 36f2e808; index collection and compiled dispatch |
