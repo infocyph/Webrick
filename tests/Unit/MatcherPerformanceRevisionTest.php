@@ -661,3 +661,20 @@ it('rejects corrupt sharded directories and missing listed shards', function ():
         matcherRevisionRemoveTree($root);
     }
 });
+
+
+it('normalizes routing hosts directly with the URI validation contract', function (): void {
+    foreach (['EXAMPLE.COM.', '127.0.0.1', '[2001:DB8::1]'] as $host) {
+        $input = \Infocyph\Webrick\Router\Runtime\RoutingInput::fromServer([
+            'HTTP_HOST' => $host,
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/api/../known?x=1',
+        ], true);
+        expect($input->host)->toBe(rtrim(\Infocyph\Webrick\Request\Core\Uri::fromComponents(host: $host)->getHost(), '.'))
+            ->and($input->path)->toBe('/known');
+    }
+    expect(static fn() => \Infocyph\Webrick\Router\Runtime\RoutingInput::fromServer([
+        'HTTP_HOST' => 'bad@host',
+        'REQUEST_URI' => '/',
+    ], true))->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
+});

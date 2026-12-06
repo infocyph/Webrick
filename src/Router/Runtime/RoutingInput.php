@@ -63,8 +63,9 @@ final readonly class RoutingInput
         $method = $raw === HttpMethodEnum::HEAD->value
             ? HttpMethodEnum::HEAD->value
             : HttpMethodEnum::normalize($request->getEffectiveMethod());
-        $path = $request->getUri()->getPath() ?: '/';
-        $host = $withHost ? self::normalizeHost($request->getUri()->getHost()) : '*';
+        $uri = $request->getUri();
+        $path = $uri->getPath() ?: '/';
+        $host = $withHost ? self::normalizeHost($uri->getHost()) : '*';
 
         return new self($method, Uri::normalizePath($path), $host);
     }
@@ -120,11 +121,11 @@ final readonly class RoutingInput
         }
 
         try {
-            $host = Uri::fromComponents(host: $raw)->getHost();
+            $host = Uri::normalizeHost($raw);
         } catch (\InvalidArgumentException) {
             throw HttpException::badRequest('Illegal Host header.');
         }
-        $host = rtrim(strtolower($host), '.');
+        $host = rtrim($host, '.');
         if ($host === '') {
             throw HttpException::badRequest('Illegal Host header.');
         }

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39d.3 analysis corrections submitted; B39e.2 trusted shard directory implemented (Sharded format 21, Fused 19 unchanged); hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B39d.3/B39e.2 submitted; B40a.1 request preflight optimization submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -81,7 +81,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39d.3 | Correct method discovery type narrowing and complexity | Submitted; hosted verification pending |
 | B39e.1 | Sharded single publication and compiler reuse | Implemented; hosted verification pending |
 | B39e.2 | Trusted shard directory and known-only lookup | Implemented; hosted verification pending |
-| B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
+| B40a.1 | Direct host normalization and empty-group rejection | Implemented; hosted verification pending |
+| B40a.2 | Remaining lazy path-shape and Generated preflight review | Planned |
 | B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
 | B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
@@ -503,3 +504,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B39d.3 TYPE/STRUCT: [Security & Standards 47659218394](https://github.com/infocyph/Webrick/actions/runs/47659218394) six QA, strict archive, clean install and prepare passed; three analysis jobs failed. Representative 146112775275: PHPStan 3, Psalm 3, all in CompiledMatcherDynamicEngine. Literal equality succeeds immediately; mismatched literal falls through the existing invalid-variable rejection, reducing nested control flow. Explicit single-vs-literal branch narrows the allowed predicate entry; no suppression. B39c.5 earlier diagnostics no longer reported. Runwire 47659218209 and PR 47659216249 passed. Hosted verification pending.
 
 - B39e.2 SEC/REQUEST/BUILD: publish generation-local __directory.php containing registered host/bucket pairs before activation; validate format, unconditional directory hash, entry types and wildcard root on boot. Unknown pairs return before filename hashing or filesystem probing; remove request-derived negative memo entirely and retain bounded positive candidate memo. Known missing files fail closed. Shard payloads remain lazy. Preserve hash-derived filenames, existing payload integrity checks and atomic activation. New Sharded format 21 requires rebuild; Fused/Generated unchanged. Retain 3,000-input flood regression with immutable directory and no negative memo; add missing directory and missing listed shard regression. Directory metadata adds bounded build-time/boot work proportional to shard count; no timed performance claim. Hosted verification pending. Remaining corrupt/hash/version/activation and independent exact-head acceptance to be checked before closure.
+
+- B40a.1 REQUEST: RoutingInput now uses Uri::normalizeHost directly instead of allocating and initializing a complete Uri, eliminates redundant lowercase after that helper, reuses one getUri() result. Host validation, trailing-dot handling, IPv6, path normalization and invalid-host rejection retained. Compact matcher returns NOT_FOUND before path-shape work when neither host nor wildcard groups exist. Added host/path/invalid-host regression. Remaining path-shape sharing and Generated lazy segmentation review stay in B40a.2; avoid speculative work on successful paths. Hosted verification pending.

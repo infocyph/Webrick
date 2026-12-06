@@ -50,6 +50,10 @@ final readonly class CompiledMatcherFastEngine
             return $hit;
         }
 
+        if ($hostGroups === [] && $wildcardGroups === []) {
+            return MatchOutcome::notFound();
+        }
+
         [$count, $prefix] = self::pathShape($path);
         $segments = null;
         $hit = $this->dynamic->matchGroups($hostGroups, $method, $path, $count, $prefix, $segments);
@@ -94,6 +98,10 @@ final readonly class CompiledMatcherFastEngine
             if ($hit !== null) {
                 return $hit;
             }
+        }
+
+        if ($hostGroup === null && $wildcardGroup === null) {
+            return MatchOutcome::notFound();
         }
 
         [$count, $prefix] = self::pathShape($path);
