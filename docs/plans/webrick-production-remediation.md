@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: ada1bac ordinary CI fully green (16/16 applicable jobs); B41a.4 cache-boundary hardening and B41a.5 canonical route-value typing submitted. Exact-head ordinary CI, feedback reconciliation and review closure outstanding. Timing deferred; no release or merge authorized.
+Status: B39–B41 ordinary source-level engineering acceptance complete at 1942c4f (16/16 applicable jobs, zero unresolved review threads). This reconciliation is tracker-only. Timed qualification, historical alternate-host HTTP issues and published-package verification remain open; no release or merge authorized.
 
 ## Scope and references
 
@@ -68,35 +68,35 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
 | B39a | Direct compact IR compilation; compatibility and caller inventory | Verified cumulatively at a81230da |
-| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Exclusive representation verified at a81230da; pattern reuse review remains |
+| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Verified cumulatively at 1942c4f; reuse completed in B40b.2/3 |
 | B39b.1 | Remove obsolete compiler compaction and named captures | Verified at a81230da |
 | B39b.2 | Repair syntax regression in adaptive helper removal | Verified at a81230da |
-| B39c.1 | Bounded two-level adaptive literal discrimination | Fused/Sharded implementation submitted; hosted verification pending |
-| B39c.2 | Reuse safe literal decisions in Generated | Implementation and all-cache-mode cross-product regression submitted; hosted verification pending |
+| B39c.1 | Bounded two-level adaptive literal discrimination | Superseded by verified variable-depth B39c.4/5 |
+| B39c.2 | Reuse safe literal decisions in Generated | Superseded by verified variable-depth Generated implementation |
 | B39c.3 | Consolidate validator logic and correct complexity/ordering | Pest/Runwire passed; complexity and Pint failures remain at 9891db62; superseded by B39c.4 |
-| B39c.4 | Variable-depth adaptive decision indexes across all three matchers | All six QA, archive, clean install, Runwire and PR passed at ce36199; analysis failed |
+| B39c.4 | Variable-depth adaptive decision indexes across all three matchers | Verified cumulatively at 1942c4f |
 | B39c.5 | Resolve variable-depth analysis diagnostics | Verified cumulatively: no remaining diagnostics at fee79281 |
-| B39d.1 | Generated method discovery without parameter allocation | Implemented; hosted verification pending |
-| B39d.2 | Compact method existence discovery | Functional QA passed at 75332853; analysis corrections B39d.3 |
+| B39d.1 | Generated method discovery without parameter allocation | Verified cumulatively at 1942c4f |
+| B39d.2 | Compact method existence discovery | Verified cumulatively at 1942c4f |
 | B39d.3 | Correct method discovery type narrowing and complexity | Verified cumulatively: no remaining diagnostics at fee79281 |
-| B39e.1 | Sharded single publication and compiler reuse | Implemented; hosted verification pending |
-| B39e.2 | Trusted shard directory and known-only lookup | Functional QA passed at fee79281; complexity/test diagnostic corrected in B40b.1a; expanded corruption review pending |
-| B40a.1 | Direct host normalization and empty-group rejection | Implemented; hosted verification pending |
-| B40a.2 | Generated host-excluded lazy path segmentation | Implemented; hosted verification pending; further compact path-shape sharing reviewed in B40d |
-| B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Functional QA passed at fee79281 |
-| B40b.1a | Resolve remaining analyzer diagnostics | Submitted; hosted verification pending |
-| B40b.2 | Compile-local pattern preparation and reuse | Implemented; hosted verification pending |
-| B40b.3 | Predicate transformation reuse and validation-boundary review | Implemented; hosted verification pending |
-| B40c.1 | Remove redundant generated literal checks | Implemented; hosted verification pending |
+| B39e.1 | Sharded single publication and compiler reuse | Verified cumulatively at 1942c4f |
+| B39e.2 | Trusted shard directory and known-only lookup | Verified cumulatively at 1942c4f; corruption/generation regression in B41a.1 |
+| B40a.1 | Direct host normalization and empty-group rejection | Verified cumulatively at 1942c4f |
+| B40a.2 | Generated host-excluded lazy path segmentation | Verified cumulatively at 1942c4f |
+| B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Verified cumulatively at 1942c4f |
+| B40b.1a | Resolve remaining analyzer diagnostics | Verified cumulatively at 1942c4f |
+| B40b.2 | Compile-local pattern preparation and reuse | Verified cumulatively at 1942c4f |
+| B40b.3 | Predicate transformation reuse and validation-boundary review | Verified cumulatively at 1942c4f |
+| B40c.1 | Remove redundant generated literal checks | Verified cumulatively at 1942c4f |
 | B40c.2 | Dense hybrid PCRE feasibility and remaining generated code size review | Reviewed; retain native generated PHP branches; hybrid crossover deferred to timed qualification |
-| B40d.1 | Share stateless compact executor for rich and compact matching | Implemented; hosted verification pending |
-| B40d.2 | Execution specialization, route argument and metadata review | Implemented/reviewed; hosted verification pending |
-| B41a.1 | Generation pinning and directory corruption regression | Implemented; hosted verification pending |
-| B41a.2 | Typed trust-boundary review and open Psalm annotations | Corrections submitted; re-scan and resolution pending |
-| B41a.3 | Resolve final Psalm diagnostics and open compiler annotations | Submitted; hosted verification pending |
-| B41a.4 | Decision-boundary hardening and changed-path engineering review | Review recorded; correction submitted; hosted verification pending |
-| B41a.5 | Canonical route-value contract and remaining informational annotations | Submitted; hosted verification pending |
-| B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Planned; all three; timing deferred |
+| B40d.1 | Share stateless compact executor for rich and compact matching | Verified cumulatively at 1942c4f |
+| B40d.2 | Execution specialization, route argument and metadata review | Reviewed and verified at 1942c4f |
+| B41a.1 | Generation pinning and directory corruption regression | Verified cumulatively at 1942c4f |
+| B41a.2 | Typed trust-boundary review and open Psalm annotations | Verified; annotations closed |
+| B41a.3 | Resolve final Psalm diagnostics and open compiler annotations | Verified; annotations closed |
+| B41a.4 | Decision-boundary hardening and changed-path engineering review | Changed-path review recorded; verified at 1942c4f |
+| B41a.5 | Canonical route-value contract and remaining informational annotations | Verified; zero unresolved threads at 1942c4f |
+| B41b | Ordinary hosted QA, docs, tracker and final candidate freeze | Ordinary source acceptance complete at 1942c4f; tracker-only reconciliation; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -562,3 +562,7 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 B41b requires exact-head ordinary green, current review-thread reconciliation, external feedback update and documentation consistency. Historical alternate-host HTTP candidate issues remain open, and optional native acceleration is future-only.
 
 - B41a.5 TYPE/BUILD: ada1bac [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47663843034) 12/12 applicable, [Runwire](https://github.com/infocyph/Webrick/actions/runs/47663842546) 3/3, [PR checks](https://github.com/infocyph/Webrick/actions/runs/47663841491) 1/1 passed. Five earlier annotations closed; two informational MixedAssignment annotations at compiler payload insertion (13449/13450) remain. Use the same route-value union as CanonicalMatcherIndex and ShardedMatcher (CompiledRoute|array|string), with PHPStan/Psalm aliases; restore direct foreach instead of allocating array_keys. Runtime deterministic-ID validation unchanged; unsupported serialized values still reject. No cast, suppression, cache schema or public matcher contract change. Hosted verification pending at new candidate.
+
+### B41b — Source-level ordinary acceptance (2026-12-06)
+
+Exact source HEAD `1942c4f95e7669f75120d33b575459c978ed5d7d`: [Security & Standards 47664284967](https://github.com/infocyph/Webrick/actions/runs/47664284967) 12/12 applicable (three analysis, six stable/lowest QA, clean install, planner, strict docs/no-dev archive); [Runwire 47664284700](https://github.com/infocyph/Webrick/actions/runs/47664284700) 3/3; [PR checks 47664283195](https://github.com/infocyph/Webrick/actions/runs/47664283195) 1/1. All ordinary workflows completed successfully; zero unresolved review threads; mergeable per PR API. Benchmark/release/security-report jobs skipped by existing policy, not counted as passes. Fused format 19, Sharded format 21; Generated unchanged, rebuild for optimized code. Reviewed README, matcher reference, route-cache reference and warmup notes. [External feedback reconciliation 6553b0b](https://github.com/infocyph/infbyte-app-experiment/commit/6553b0b6e86dc2a377397af00806570635f87a9f) records verified ada1bac baseline and pending 1942c4f at the time of writing; this entry supersedes that pending ordinary CI status. B39–B41 source implementation and changed-path engineering acceptance complete; optional Generated hybrid crossover/native extension deferred, no claim of measured speed or exhaustive whole-repo manual audit. Historical 78/96 HTTP remains unresolved; published-package verification and Foundation handoff unchanged. This reconciliation edits only the plan, does not alter PHP source, trigger timed qualification, merge, tag or publish. Verify its own ordinary workflow status separately.
