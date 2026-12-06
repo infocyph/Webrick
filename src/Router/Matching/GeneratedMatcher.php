@@ -352,8 +352,13 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     /**
      * @param array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
      */
-    private function renderDynamicEntries(array $entries, string $indent): string
+    private function renderDynamicEntries(array $entries, string $indent, int $depth = 0): string
     {
+        $dispatch = $this->renderLiteralDispatch($entries, $indent, $depth);
+        if ($dispatch !== null) {
+            return $dispatch;
+        }
+
         $code = '';
         foreach ($entries as $entry) {
             $condition = $this->renderCondition($entry['segments'], $indent . '        ');
@@ -364,6 +369,42 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
         }
 
         return $code;
+    }
+
+    /**
+     * @param array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
+     */
+    private function renderLiteralDispatch(array $entries, string $indent, int $depth): ?string
+    {
+        $threshold = $depth === 0 ? CompiledMatcherIndexCompiler::DEFAULT_CHUNK_SIZE : intdiv(CompiledMatcherIndexCompiler::DEFAULT_CHUNK_SIZE, 2);
+        if ($depth >= 2 || count($entries) <= $threshold
+            || array_any($entries, static fn(array $entry): bool => !CompiledMatcherPatternCompiler::isCompilable($entry['segments']))) {
+            return null;
+        }
+
+        $selection = CompiledMatcherIndexCompiler::bestLiteralSegment(array_values($entries));
+        if ($selection === null || $selection['distinct'] < ($depth === 0 ? 4 : 2)) {
+            return null;
+        }
+
+        $segment = $selection['segment'];
+        $groups = [];
+        foreach ($entries as $path => $entry) {
+            $literal = $entry['segments'][$segment]['val'] ?? null;
+            if (!is_string($literal)) {
+                return null;
+            }
+            $groups[$literal][$path] = $entry;
+        }
+
+        $code = $indent . "switch ('/' . (\$segments[{$segment}] ?? '')) {\n";
+        foreach ($groups as $literal => $group) {
+            $code .= $indent . '    case ' . var_export('/' . $literal, true) . ":\n";
+            $code .= $this->renderDynamicEntries($group, $indent . '        ', $depth + 1);
+            $code .= $indent . "        break;\n";
+        }
+
+        return $code . $indent . "}\n";
     }
 
     /**

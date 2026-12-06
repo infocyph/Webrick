@@ -654,3 +654,46 @@ test('numeric first path segments remain distinct in all persisted matcher modes
         ]);
     }
 })->with('cached matcher modes');
+
+
+test('dense adaptive routes preserve named arguments and method discovery in every cache mode', function (
+    string $mode,
+    Closure $makeMatcher,
+): void {
+    $cache = cachedMatcherPath('webrick-adaptive-cross-product', $mode);
+
+    try {
+        RouteCache::build([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar): void {
+                for ($i = 0; $i < 25; ++$i) {
+                    for ($j = 0; $j < 25; ++$j) {
+                        $registrar->get('/cross/{id}/' . $i . '/' . $j . '/{name}', [CachedClassHandlerFixture::class, 'handle']);
+                    }
+                }
+                $registrar->post('/cross/{id}/3/5/{name}', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+        $matcher = makeTestMatcher($makeMatcher)->enableCache($cache);
+        expect($matcher->canBootFromCache())->toBeTrue();
+        $matcher->finalize();
+        foreach (['GET', 'HEAD', 'POST'] as $method) {
+            [$route, $vars] = $matcher->match($method, 'localhost', '/cross/42/3/5/alice');
+            expect($route->getPath())->toBe('/cross/{id}/3/5/{name}')
+                ->and($vars)->toBe(['id' => '42', 'name' => 'alice']);
+        }
+        expect(static fn() => $matcher->match('DELETE', 'localhost', '/cross/42/3/5/alice'))
+            ->toThrow(MethodNotAllowedException::class);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/03/5/alice'))
+            ->toThrow(RouteNotFoundException::class);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/3/25/alice'))
+            ->toThrow(RouteNotFoundException::class);
+    } finally {
+        RouteCache::clear([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+})->with('cached matcher modes');

@@ -262,3 +262,9 @@ platform support, native memory safety, extension-to-PHP call overhead,
 artifact compatibility and long-running worker stability. Adoption requires
 reproducible end-to-end profiling and correctness parity, not an isolated
 native microbenchmark. No mandatory native extension is planned.
+
+Generated PHP uses the same worst-case literal selection rule for dense, safely
+composable dynamic families, emitting at most two nested literal switches.
+The generated-code representation remains independent of compact matcher IR;
+small families and mixed callable constraints retain ordered branches. Rebuild
+generated artifacts to receive these build-time optimizations.

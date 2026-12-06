@@ -117,7 +117,7 @@ final readonly class CompiledMatcherIndexCompiler
      * @param list<array{segments:list<SegmentSpec>, ...}> $routes
      * @return array{segment:int,distinct:int,largest:int}|null
      */
-    private static function bestLiteralSegment(array $routes): ?array
+    public static function bestLiteralSegment(array $routes): ?array
     {
         if ($routes === []) {
             return null;
