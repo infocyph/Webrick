@@ -729,3 +729,37 @@ test('generated method discovery does not build named route parameters', functio
         RouteCache::clear(['matcher' => 'generated', 'cache' => $cache, 'aggressive' => true]);
     }
 });
+
+
+test('sharded readers keep middleware requirements pinned to their active generation', function (): void {
+    $cache = cachedMatcherPath('webrick-generation-pin', 'sharded');
+    MiddlewareAliases::register('generation-first', CachedInvokableHandlerFixture::class);
+    MiddlewareAliases::register('generation-second', CachedInvokableHandlerFixture::class);
+
+    try {
+        $first = CompiledRoute::fromRoute(new Route('GET', '/first', [CachedClassHandlerFixture::class, 'handle']))
+            ->withMiddleware(['generation-first']);
+        $builder = ShardedMatcher::make()->enableCache($cache)->enableCacheWrite();
+        $builder->add($first);
+        $builder->finalize();
+
+        $reader = ShardedMatcher::make()->enableCache($cache);
+        $reader->finalize();
+
+        $second = CompiledRoute::fromRoute(new Route('GET', '/second', [CachedClassHandlerFixture::class, 'handle']))
+            ->withMiddleware(['generation-second']);
+        $builder = ShardedMatcher::make()->enableCache($cache)->enableCacheWrite();
+        $builder->add($second);
+        $builder->finalize();
+
+        $next = ShardedMatcher::make()->enableCache($cache);
+        $next->finalize();
+        expect($reader->middlewareRequirements())->toBe(['generation-first'])
+            ->and($reader->matchCompiled('GET', '*', '/first'))->toBe($first->getIndex())
+            ->and($next->middlewareRequirements())->toBe(['generation-second'])
+            ->and($next->matchCompiled('GET', '*', '/second'))->toBe($second->getIndex());
+    } finally {
+        MiddlewareAliases::reset();
+        RouteCache::clear(['matcher' => 'sharded', 'cache' => $cache, 'aggressive' => true]);
+    }
+});

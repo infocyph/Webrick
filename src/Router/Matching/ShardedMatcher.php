@@ -262,7 +262,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     {
         return !$this->cacheReadable
             ? matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements))
-            : ShardedCacheGeneration::middlewareRequirements($this->cacheDir, self::INDEX_CACHE_VERSION);
+            : ShardedCacheGeneration::middlewareRequirements($this->cacheDir, self::INDEX_CACHE_VERSION, $this->activeCacheDir);
     }
 
     /**

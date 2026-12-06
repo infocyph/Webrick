@@ -646,6 +646,23 @@ it('rejects corrupt sharded directories and missing listed shards', function ():
         if (!is_string($source)) {
             throw new UnexpectedValueException('Expected directory artifact.');
         }
+        $blob = require $directory;
+        if (!is_array($blob)) {
+            throw new UnexpectedValueException('Expected directory payload.');
+        }
+        $corrupt = $blob;
+        $corrupt['_hash'] = 'corrupt';
+        file_put_contents($directory, '<?php return ' . var_export($corrupt, true) . ';');
+        $reader = ShardedMatcher::make()->enableCache($root);
+        expect(static fn(): bool => $reader->canBootFromCache())->toThrow(RuntimeException::class, 'directory hash mismatch');
+
+        $corrupt = $blob;
+        $corrupt['_data'] = ['*' => ['__root' => false]];
+        $corrupt['_hash'] = hash('xxh128', serialize($corrupt['_data']));
+        file_put_contents($directory, '<?php return ' . var_export($corrupt, true) . ';');
+        $reader = ShardedMatcher::make()->enableCache($root);
+        expect(static fn(): bool => $reader->canBootFromCache())->toThrow(RuntimeException::class, 'directory entry');
+
         unlink($directory);
         $reader = ShardedMatcher::make()->enableCache($root);
         expect(static fn(): bool => $reader->canBootFromCache())->toThrow(RuntimeException::class, 'directory is missing');

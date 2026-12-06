@@ -36,9 +36,9 @@ final class ShardedCacheGeneration
      * @return list<string>
      * @throws \RuntimeException
      */
-    public static function middlewareRequirements(string $cacheDir, int $version): array
+    public static function middlewareRequirements(string $cacheDir, int $version, ?string $active = null): array
     {
-        $active = self::resolve($cacheDir, $version);
+        $active ??= self::resolve($cacheDir, $version);
         if ($active === null) {
             return [];
         }
