@@ -143,6 +143,7 @@ final readonly class TransportRequestFactory
     /**
      * @return array{raw:null,fields:array<string,mixed>,files:null,rejection:Response}
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException
      */
     private static function rejectedRoutingForm(int $status): array
     {
