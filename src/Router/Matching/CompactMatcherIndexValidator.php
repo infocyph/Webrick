@@ -51,17 +51,15 @@ final class CompactMatcherIndexValidator
             if (!isset($depths[$id])) {
                 throw new \UnexpectedValueException('Compact matcher decision node is unreachable.');
             }
-            if (!isset($node['segment'])) {
-                continue;
-            }
-            if ($depths[$id] >= CompiledMatcherIndexCompiler::MAX_DECISION_DEPTH) {
+            $depth = $depths[$id];
+            if ($depth > CompiledMatcherIndexCompiler::MAX_DECISION_DEPTH) {
                 throw new \UnexpectedValueException('Compact matcher decision depth exceeds the limit.');
             }
-            foreach ($node['groups'] as $child) {
+            foreach ($node['groups'] ?? [] as $child) {
                 if ($child <= $id || !isset($nodes[$child]) || isset($depths[$child])) {
                     throw new \UnexpectedValueException('Compact matcher decision tree link is invalid.');
                 }
-                $depths[$child] = $depths[$id] + 1;
+                $depths[$child] = $depth + 1;
             }
         }
     }

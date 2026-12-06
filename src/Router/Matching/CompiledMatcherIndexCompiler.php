@@ -129,7 +129,7 @@ final readonly class CompiledMatcherIndexCompiler
         }
 
         $selection = self::bestLiteralSegment($routes);
-        if ($selection === null || $selection['distinct'] < 2 || $selection['largest'] > $count * 0.75) {
+        if ($selection === null || $selection['distinct'] < 2 || $selection['largest'] > $count - intdiv($count + 3, 4)) {
             return null;
         }
 
@@ -409,7 +409,7 @@ final readonly class CompiledMatcherIndexCompiler
         $nodes = [];
         $this->compileLiteralNode($routes, $segment, 0, $nodes);
 
-        return ['nodes' => $nodes];
+        return ['nodes' => array_values($nodes)];
     }
 
     /**
@@ -430,7 +430,7 @@ final readonly class CompiledMatcherIndexCompiler
 
     /**
      * @param list<array{segments:list<SegmentSpec>,id:int, ...}> $routes
-     * @param list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}> $nodes
+     * @param array<int,array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}> $nodes
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */

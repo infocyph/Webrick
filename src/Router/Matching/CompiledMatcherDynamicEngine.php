@@ -428,14 +428,12 @@ final class CompiledMatcherDynamicEngine
     private function findFastDispatch(array $dispatch, string $path, array &$segments): ?array
     {
         $nodes = $dispatch['nodes'];
-        $node = $nodes[0] ?? null;
-        while ($node !== null && isset($node['segment'])) {
-            $literal = $segments[$node['segment']] ?? null;
-            $next = $literal === null ? null : ($node['groups'][$literal] ?? null);
-            $node = $next === null ? null : ($nodes[$next] ?? null);
+        $node = $nodes[0] ?? [];
+        while (isset($node['segment'], $segments[$node['segment']])) {
+            $node = $nodes[$node['groups'][$segments[$node['segment']]] ?? -1] ?? [];
         }
 
-        return $node === null ? null : self::findFastDispatchSteps($node['steps'], $path);
+        return self::findFastDispatchSteps($node['steps'] ?? [], $path);
     }
 
     /**
