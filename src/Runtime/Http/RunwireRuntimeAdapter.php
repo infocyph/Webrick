@@ -15,12 +15,9 @@ use Infocyph\Runwire\Http\ResponseWriterInterface;
 use Infocyph\Runwire\Network\Enum\WriteState;
 use Infocyph\Runwire\Network\WriteResult;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
-use Infocyph\Webrick\Constants\MediaTypeEnum;
-use Infocyph\Webrick\Exceptions\HttpException;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
-use Infocyph\Webrick\Support\HttpUtils;
 use RuntimeException;
 
 /** Adapts released Runwire HTTP request/writer contracts to Webrick. */
@@ -92,72 +89,15 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         $this->binding->assertRequest($runwireContext);
         $scopeBridge = $this->binding->scopeBridge($nativeRequest);
         $bodyStream = new RunwireRequestBodyStream($nativeRequest->body, $runwireContext->cancellation);
-        $formResolved = false;
-        $form = [];
-        $multipartFiles = null;
-        $rawForm = null;
-        $preRoutingResponse = null;
-        $maxRoutingFormBytes = $this->maxRoutingFormBytes;
         $maxMultipartBytes = $this->maxMultipartBytes;
-        $resolveRoutingForm = static function () use (
-            $nativeRequest,
-            $bodyStream,
-            $maxRoutingFormBytes,
-            $maxMultipartBytes,
-            &$formResolved,
-            &$form,
-            &$multipartFiles,
-            &$rawForm,
-            &$preRoutingResponse,
-        ): array {
-            $contentType = $nativeRequest->headers->first('content-type') ?? '';
-            $mediaType = HttpUtils::baseMediaType($contentType);
-            $limit = match ($mediaType) {
-                MediaTypeEnum::FORM_URLENCODED->base() => $maxRoutingFormBytes,
-                MediaTypeEnum::MULTIPART_FORM_DATA->base() => $maxMultipartBytes === null ? null : min($maxRoutingFormBytes, $maxMultipartBytes),
-                default => null,
-            };
-            if ($limit === null) {
-                return [];
-            }
-            if ($formResolved) {
-                return $form;
-            }
-            $rawForm = $bodyStream->getContentsUpTo($limit);
-            if ($rawForm === null) {
-                $preRoutingResponse = Response::json(
-                    ['error' => 'payload_too_large'],
-                    413,
-                    ['Cache-Control' => 'no-store'],
-                );
-
-                return [];
-            }
-            if ($mediaType === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
-                try {
-                    $multipart = MultipartForm::decode($rawForm, $contentType);
-                    $form = $multipart['fields'];
-                    $multipartFiles = $multipart['files'];
-                } catch (HttpException $error) {
-                    $preRoutingResponse = Response::json(
-                        ['error' => $error->getStatusCode() === 413 ? 'payload_too_large' : 'invalid_multipart'],
-                        $error->getStatusCode(),
-                        ['Cache-Control' => 'no-store'],
-                    );
-
-                    return [];
-                } finally {
-                    $bodyStream->close();
-                }
-            } else {
-                parse_str($rawForm, $parsed);
-                $form = self::stringMap($parsed);
-            }
-            $formResolved = true;
-
-            return $form;
-        };
-        $routingForm = RoutingFormInput::resolve($routingServer, $resolveRoutingForm);
+        $routingForm = RoutingFormInput::requiresForm($routingServer)
+            ? TransportRequestFactory::resolveRunwireRoutingForm(
+                $bodyStream,
+                $nativeRequest->headers->first('content-type') ?? '',
+                $this->maxRoutingFormBytes,
+                $maxMultipartBytes,
+            )
+            : null;
         $execution = new RuntimeRequestExecution(
             requestId: $runwireContext->requestId,
             startMonotonicNanoseconds: $runwireContext->startMonotonicNanoseconds,
@@ -167,24 +107,20 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         );
 
         return new RuntimeRequestContext(
-            RoutingInput::fromServer($routingServer, $withHost, $routingForm),
-            static function () use ($nativeRequest, $routingServer, $bodyStream, $rawForm, $formResolved, $form, $maxMultipartBytes, $multipartFiles): Request {
+            RoutingInput::fromServer($routingServer, $withHost, $routingForm['fields'] ?? []),
+            static function () use ($nativeRequest, $routingServer, $bodyStream, $routingForm, $maxMultipartBytes): Request {
                 $headers = self::headerArray($nativeRequest->headers);
-                $server = self::appendHeaderServerParams($routingServer, $headers);
-                $cookies = self::cookies($nativeRequest->headers);
-                if ($multipartFiles !== null && $rawForm !== null) {
-                    return TransportRequestFactory::fromParts($server, $headers, $rawForm, $form, $multipartFiles, cookies: $cookies);
-                }
 
                 return TransportRequestFactory::fromRunwireParts(
-                    $server,
+                    self::appendHeaderServerParams($routingServer, $headers),
                     $headers,
                     $bodyStream,
-                    $rawForm,
-                    $formResolved ? $form : null,
+                    $routingForm['raw'] ?? null,
+                    $routingForm['fields'] ?? null,
                     $headers['content-type'][0] ?? '',
                     $maxMultipartBytes,
-                    $cookies,
+                    self::cookies($nativeRequest->headers),
+                    $routingForm['files'] ?? null,
                 );
             },
             $this->runtimeCapabilities,
@@ -192,7 +128,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             $nativeResponse,
             $execution,
             $scopeBridge,
-            $preRoutingResponse,
+            $routingForm['rejection'] ?? null,
         );
     }
 
@@ -461,22 +397,6 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             $headers,
             ResponseWriterSupport::knownLength($response),
         ));
-    }
-
-    /**
-     * @param array<array-key,mixed> $value
-     * @return array<string,mixed>
-     */
-    private static function stringMap(array $value): array
-    {
-        $map = [];
-        foreach ($value as $key => $entry) {
-            if (is_string($key)) {
-                $map[$key] = $entry;
-            }
-        }
-
-        return $map;
     }
 
     private static function targetAuthority(string $target): ?string

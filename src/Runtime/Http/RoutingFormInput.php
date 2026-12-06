@@ -20,26 +20,32 @@ final readonly class RoutingFormInput
      */
     public static function resolve(array $server, Closure $resolve): array
     {
+        return self::requiresForm($server) ? $resolve() : [];
+    }
+
+    /** @param array<string,mixed> $server */
+    public static function requiresForm(array $server): bool
+    {
         $method = $server['REQUEST_METHOD'] ?? null;
         if (!is_string($method) || HttpMethodEnum::normalize($method) !== HttpMethodEnum::POST->value) {
-            return [];
+            return false;
         }
         if (!Request::getMethodParamOverride()) {
-            return [];
+            return false;
         }
 
         foreach (['HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_HTTP_METHOD_OVERRIDE'] as $key) {
             $header = $server[$key] ?? null;
             if (is_string($header) && $header !== '') {
-                return [];
+                return false;
             }
         }
 
         $contentType = $server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? null;
         if (!is_string($contentType) || !HttpUtils::isFormContentType($contentType)) {
-            return [];
+            return false;
         }
 
-        return $resolve();
+        return true;
     }
 }

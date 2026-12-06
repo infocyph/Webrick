@@ -360,6 +360,9 @@ test('swoole routing preserves method override header lists without selecting am
 
 
 test('roadrunner filters connection-specific headers for multiplexed host metadata', function (string $version, bool $multiplexed): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
     $native = $this->createMock(\Psr\Http\Message\ServerRequestInterface::class);
     $native->method('getProtocolVersion')->willReturn($version);
     /** @var array<string,list<string>> $written */

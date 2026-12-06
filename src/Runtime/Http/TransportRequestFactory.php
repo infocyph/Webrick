@@ -12,6 +12,7 @@ use Infocyph\Webrick\Request\Core\StringBody;
 use Infocyph\Webrick\Request\Core\UploadedFileCollection;
 use Infocyph\Webrick\Request\Core\Uri;
 use Infocyph\Webrick\Request\Request;
+use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Support\HttpUtils;
 
 /** Build a full Request only after the compiled execution plan asks for one. */
@@ -73,7 +74,11 @@ final readonly class TransportRequestFactory
         string $contentType,
         ?int $maxMultipartBytes,
         array $cookies,
+        ?UploadedFileCollection $multipartFiles = null,
     ): Request {
+        if ($multipartFiles !== null && $rawForm !== null) {
+            return self::fromParts($server, $headers, $rawForm, $form, $multipartFiles, cookies: $cookies);
+        }
         if ($maxMultipartBytes === null || HttpUtils::baseMediaType($contentType) !== MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
             return self::fromParts($server, $headers, $rawForm ?? $bodyStream, $form, cookies: $cookies);
         }
@@ -90,6 +95,83 @@ final readonly class TransportRequestFactory
             // Only this view is closed; Runwire still owns transport cleanup.
             $bodyStream->close();
         }
+    }
+
+    /**
+     * @return array{raw:?string,fields:array<string,mixed>,files:?UploadedFileCollection,rejection:?Response}|null
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+     * @throws \LogicException
+     * @throws \Infocyph\Runwire\Exception\CancelledException
+     * @throws \OverflowException
+     */
+    public static function resolveRunwireRoutingForm(
+        RunwireRequestBodyStream $bodyStream,
+        string $contentType,
+        int $maxRoutingFormBytes,
+        ?int $maxMultipartBytes,
+    ): ?array {
+        $mediaType = HttpUtils::baseMediaType($contentType);
+        $limit = match ($mediaType) {
+            MediaTypeEnum::FORM_URLENCODED->base() => $maxRoutingFormBytes,
+            MediaTypeEnum::MULTIPART_FORM_DATA->base() => $maxMultipartBytes === null ? null : min($maxRoutingFormBytes, $maxMultipartBytes),
+            default => null,
+        };
+        if ($limit === null) {
+            return null;
+        }
+        $raw = $bodyStream->getContentsUpTo($limit);
+        if ($raw === null) {
+            return self::rejectedRoutingForm(413);
+        }
+        if ($mediaType === MediaTypeEnum::MULTIPART_FORM_DATA->base()) {
+            try {
+                $multipart = MultipartForm::decode($raw, $contentType);
+
+                return ['raw' => $raw, 'fields' => $multipart['fields'], 'files' => $multipart['files'], 'rejection' => null];
+            } catch (HttpException $error) {
+                return self::rejectedRoutingForm($error->getStatusCode());
+            } finally {
+                $bodyStream->close();
+            }
+        }
+        parse_str($raw, $parsed);
+
+        return ['raw' => $raw, 'fields' => self::stringMap($parsed), 'files' => null, 'rejection' => null];
+    }
+
+    /**
+     * @return array{raw:null,fields:array<string,mixed>,files:null,rejection:Response}
+     * @throws \InvalidArgumentException
+     */
+    private static function rejectedRoutingForm(int $status): array
+    {
+        return [
+            'raw' => null,
+            'fields' => [],
+            'files' => null,
+            'rejection' => Response::json(
+                ['error' => $status === 413 ? 'payload_too_large' : 'invalid_multipart'],
+                $status,
+                ['Cache-Control' => 'no-store'],
+            ),
+        ];
+    }
+
+    /**
+     * @param array<array-key,mixed> $value
+     * @return array<string,mixed>
+     */
+    private static function stringMap(array $value): array
+    {
+        $map = [];
+        foreach ($value as $key => $entry) {
+            if (is_string($key)) {
+                $map[$key] = $entry;
+            }
+        }
+
+        return $map;
     }
 
     /**
