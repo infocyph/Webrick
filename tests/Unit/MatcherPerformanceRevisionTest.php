@@ -756,3 +756,18 @@ it('shares normalized constraint fragments between positional and predicate patt
         ->and(preg_match($predicate, '/repeat/foo/bar'))->toBe(1)
         ->and(preg_match($predicate, '/repeat/foo/42'))->toBe(0);
 });
+
+
+it('omits literal comparisons already proven by generated decision branches', function (): void {
+    $index = new CanonicalMatcherIndex();
+    for ($i = 0; $i < 64; ++$i) {
+        $index->add('*', matcherRevisionRoute('GET', "/proven/{id}/literal-{$i}/{name}"));
+    }
+    $compiler = new \Infocyph\Webrick\Router\Matching\GeneratedMatcherIndexCompiler();
+    [, $hosts] = $compiler->compile($index->hosts());
+    $source = $compiler->renderDynamicHosts($hosts);
+    expect($source)->toContain('switch (\'/\' . ($segments[2] ?? \'\'))')
+        ->not->toContain('($segments[2] ?? null) ===')
+        ->toContain('(string)($segments[1] ?? \'\')')
+        ->toContain('(string)($segments[3] ?? \'\')');
+});

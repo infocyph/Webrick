@@ -147,11 +147,15 @@ final class GeneratedMatcherIndexCompiler
 
     /**
      * @param list<array<string,mixed>> $segments
+     * @param array<int,true> $knownLiterals
      */
-    private function renderCondition(array $segments, string $indent): string
+    private function renderCondition(array $segments, string $indent, array $knownLiterals): string
     {
         $checks = [];
         foreach ($segments as $index => $segment) {
+            if (isset($knownLiterals[$index])) {
+                continue;
+            }
             if (($segment['type'] ?? null) === 'lit') {
                 $checks[] = "(\$segments[{$index}] ?? null) === " . var_export($segment['val'], true);
 
@@ -173,19 +177,20 @@ final class GeneratedMatcherIndexCompiler
 
     /**
      * @param array<array-key,array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
+     * @param array<int,true> $knownLiterals
      * @throws \UnexpectedValueException
      */
-    private function renderDynamicEntries(array $entries, string $indent, int $depth = 0): string
+    private function renderDynamicEntries(array $entries, string $indent, int $depth = 0, array $knownLiterals = []): string
     {
         $routes = array_values($entries);
         $segment = CompiledMatcherIndexCompiler::selectLiteralSplit($routes, $depth, CompiledMatcherIndexCompiler::DEFAULT_CHUNK_SIZE);
         if ($segment !== null && ($depth !== 0 || array_all($routes, static fn(array $entry): bool => CompiledMatcherPatternCompiler::isCompilable($entry['segments'])))) {
-            return $this->renderLiteralDispatch($routes, $indent, $depth, $segment);
+            return $this->renderLiteralDispatch($routes, $indent, $depth, $segment, $knownLiterals);
         }
 
         $code = '';
         foreach ($entries as $entry) {
-            $condition = $this->renderCondition($entry['segments'], $indent . '        ');
+            $condition = $this->renderCondition($entry['segments'], $indent . '        ', $knownLiterals);
             $code .= $indent . "if ({$condition}) {\n";
             $code .= $this->renderVerbDispatch($entry['verbs'], $indent . '    ', $this->renderParams($entry['segments']));
             $code .= $indent . "}\n";
@@ -228,14 +233,16 @@ final class GeneratedMatcherIndexCompiler
 
     /**
      * @param list<array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
+     * @param array<int,true> $knownLiterals
      * @throws \UnexpectedValueException
      */
-    private function renderLiteralDispatch(array $entries, string $indent, int $depth, int $segment): string
+    private function renderLiteralDispatch(array $entries, string $indent, int $depth, int $segment, array $knownLiterals): string
     {
+        $knownLiterals[$segment] = true;
         $code = $indent . "switch ('/' . (\$segments[{$segment}] ?? '')) {\n";
         foreach (CompiledMatcherIndexCompiler::partitionLiteralRoutes($entries, $segment) as $literal => $group) {
             $code .= $indent . '    case ' . var_export('/' . $literal, true) . ":\n";
-            $code .= $this->renderDynamicEntries($group, $indent . '        ', $depth + 1);
+            $code .= $this->renderDynamicEntries($group, $indent . '        ', $depth + 1, $knownLiterals);
             $code .= $indent . "        break;\n";
         }
 
