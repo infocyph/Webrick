@@ -39,6 +39,8 @@ final class SecurityMiddlewareKernelBench
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function __construct()
     {
@@ -49,6 +51,8 @@ final class SecurityMiddlewareKernelBench
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function setUp(): void
     {

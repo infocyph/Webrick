@@ -23,6 +23,7 @@ fetch_metrics() {
         queue) (( pid == 22 )) && queue=32768 ;;
         active) (( pid == 22 )) && active=2 ;;
         backlog) (( pid == 22 )) && backlog=1 ;;
+        biased) pid=$((count % 7 == 0 ? 22 : 11)) ;;
         missing) pid=11 ;;
         unknown) pid=33 ;;
         rejected) rejected=1 ;;
@@ -39,6 +40,12 @@ MODE=stale
 fetch_drained_soak_workers 0 "$EVENTS" "$EVIDENCE" > "$SOAK_METRICS_TEST_ROOT/result.json"
 jq -e 'length == 2 and all(.[]; .queued_bytes_current == 0)' "$SOAK_METRICS_TEST_ROOT/result.json" >/dev/null
 jq -e -s 'length == 6 and .[0].queued_bytes_current == 32768 and .[-1].queued_bytes_current == 0' "$EVIDENCE" >/dev/null
+
+MODE=biased
+rm -f "$COUNT"
+fetch_drained_soak_workers 0 "$EVENTS" "$EVIDENCE" > "$SOAK_METRICS_TEST_ROOT/result.json"
+jq -e 'length == 2 and all(.[]; .queued_bytes_current == 0)' "$SOAK_METRICS_TEST_ROOT/result.json" >/dev/null
+jq -e -s 'length == 21 and ([.[].pid] | unique | length == 2)' "$EVIDENCE" >/dev/null
 
 for MODE in queue delayed_leak active backlog missing unknown rejected malformed unavailable; do
     rm -f "$COUNT"

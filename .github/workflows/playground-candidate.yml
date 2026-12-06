@@ -1,0 +1,227 @@
+name: Webrick Candidate Playground Qualification
+
+on:
+  # Deliberate diagnostic refs only; no ordinary PR or main-branch execution.
+  # Avoid default-branch dispatch context and privileged pull_request_target.
+  push:
+    branches: [qualification/webrick-smoke, qualification/webrick-routing, qualification/webrick-http]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      playground_sha: ${{ steps.matrix.outputs.playground_sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: infocyph/infbyte-app-experiment
+          # Reviewed fixture correction, separate from published-package qualification.
+          ref: 782ff6d367b64abd19936bdd51c0ea0db39318d8
+          persist-credentials: false
+      - id: matrix
+        name: Select Webrick-owned frozen playground tuples
+        env:
+          GROUP: ${{ github.ref_name == 'qualification/webrick-routing' && 'routing' || github.ref_name == 'qualification/webrick-http' && 'http' || 'smoke' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          groups = {"routing": [], "http": []}
+          owner = None
+          for line in Path(".github/workflows/production-workloads.yml").read_text().splitlines():
+              header = re.fullmatch(r"  ([a-z0-9-]+):", line)
+              if header:
+                  owner = header[1]
+              row = re.fullmatch(r"\s*- \{(scenario: [^}]+)\}\s*", line)
+              if row and owner in groups:
+                  fields = dict(part.strip().split(": ", 1) for part in row[1].split(","))
+                  assert fields.get("php", "8.5").strip("'") == "8.5"
+                  groups[owner].append({
+                      "worker": owner, "scenario": fields["scenario"],
+                      "backend": fields["backend"], "host": fields.get("host", "worker"),
+                      "matcher": fields.get("matcher", "fused"),
+                  })
+          if len(groups["routing"]) != 99 or len(groups["http"]) != 158:
+              raise SystemExit("Frozen upstream workload inventory changed; review ownership.")
+          # Foundation's app readiness, database sessions and OAuth lifecycle
+          # belong to Foundation's own qualification, not Webrick's matrix.
+          # Keep the original workload inventory intact in the playground.
+          foundation_counts = {"browser-database": 36, "oauth-http": 12, "http": 14}
+          for scenario, expected in foundation_counts.items():
+              actual = sum(row["scenario"] == scenario for row in groups["http"])
+              if actual != expected:
+                  raise SystemExit(f"Foundation ownership inventory changed for {scenario}: {actual}.")
+          groups["http"] = [row for row in groups["http"]
+                            if row["scenario"] not in foundation_counts]
+          if len(groups["http"]) != 96:
+              raise SystemExit("Expected all 96 Webrick HTTP integration tuples.")
+          group = os.environ["GROUP"]
+          if group == "smoke":
+              scenarios = {"ecosystem-route-attributes", "ecosystem-signed-compiled-invalid-expiry",
+                           "ecosystem-compiled-policy-preflight", "ecosystem-routing",
+                           "ecosystem-middleware-policies"}
+              rows = [row for row in groups["routing"] if row["scenario"] in scenarios
+                      and row["backend"] == "pgsql" and row["host"] == "worker"]
+              # Select the original native focused Webrick integration cases.
+              # Foundation-owned scenarios have already been excluded above.
+              http_scenarios = {"browser-policy-trace", "browser-policy-cors",
+                                "browser-policy-representation", "browser-file",
+                                "browser", "transfer", "transfer-cleanup"}
+              rows += [row for row in groups["http"] if row["scenario"] in http_scenarios
+                       and row["backend"] == "pgsql" and row["host"] == "native"]
+              if len(rows) != 23:
+                  raise SystemExit(f"Expected 23 frozen Webrick-owned remediation tuples, found {len(rows)}.")
+              print("Focused qualification: 23 Webrick tuples; Foundation readiness belongs to Foundation.")
+          else:
+              rows = groups[group]
+          if not rows or len(rows) > 256:
+              raise SystemExit("Invalid GitHub Actions matrix size; split into explicit shards.")
+          if len({tuple(sorted(row.items())) for row in rows}) != len(rows):
+              raise SystemExit("Duplicate frozen workload tuple.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("playground_sha=" + subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), file=output)
+              print("matrix=" + json.dumps({"include": rows}, separators=(",", ":")), file=output)
+          PY
+
+  qualify:
+    if: github.ref == 'refs/heads/qualification/webrick-smoke' || github.ref == 'refs/heads/qualification/webrick-routing' || github.ref == 'refs/heads/qualification/webrick-http'
+    name: "${{ matrix.scenario }} / ${{ matrix.backend }} / ${{ matrix.host }} / ${{ matrix.matcher }}"
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ (matrix.worker == 'routing' || matrix.backend == 'pgsql') && 'postgres:17' || '' }}
+        env:
+          POSTGRES_DB: experiment
+          POSTGRES_USER: experiment
+          POSTGRES_PASSWORD: experiment
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U experiment -d experiment" --health-interval 5s --health-timeout 5s --health-retries 15
+      mysql:
+        image: ${{ (matrix.worker == 'routing' || matrix.backend == 'mysql') && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_DATABASE: experiment
+          MYSQL_USER: experiment
+          MYSQL_PASSWORD: experiment
+          MYSQL_ROOT_PASSWORD: experiment-root
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h localhost --silent" --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: ${{ matrix.backend == 'mariadb' && 'mariadb:11.4' || '' }}
+        env:
+          MARIADB_DATABASE: experiment
+          MARIADB_USER: experiment
+          MARIADB_PASSWORD: experiment
+          MARIADB_ROOT_PASSWORD: experiment-root
+        ports: ['3307:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 15
+      valkey:
+        image: ${{ endsWith(matrix.scenario, '-valkey') && 'valkey/valkey:8' || '' }}
+        ports: ['6380:6379']
+        options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 15
+      memcached:
+        image: ${{ endsWith(matrix.scenario, '-memcached') && 'memcached:1.6' || '' }}
+        ports: ['11211:11211']
+      mailpit:
+        image: ${{ matrix.worker == 'http' && 'axllent/mailpit:latest' || '' }}
+        ports: ['1025:1025', '8025:8025']
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      HOST_MODE: ${{ matrix.host }}
+      LAB_MATCHER: ${{ matrix.matcher }}
+      DB_BACKEND: ${{ matrix.backend }}
+      PHP_SERIES: '8.5'
+      SOAK: '0'
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PLAYGROUND_SHA: ${{ needs.plan.outputs.playground_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: infocyph/infbyte-app-experiment
+          ref: ${{ needs.plan.outputs.playground_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: .webrick-candidate
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-production-workload
+        with:
+          worker_type: ${{ matrix.worker }}
+          scenario: ${{ matrix.scenario }}
+          backend: ${{ matrix.backend }}
+          host: ${{ matrix.host }}
+          extensions: pcntl, pdo_mysql, pdo_pgsql, pdo_sqlite, sqlite3, redis, curl, mbstring, intl, sodium, zip, fileinfo, apcu, shmop, sysvsem${{ endsWith(matrix.scenario, '-memcached') && ', memcached' || '' }}${{ matrix.scenario == 'ecosystem-compression-codings' && ', brotli, zstd' || '' }}${{ matrix.host == 'swoole' && ', swoole' || '' }}${{ matrix.host == 'openswoole' && ', openswoole' || '' }}
+      - name: Install exact candidate with Composer, not vendor edits
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$GITHUB_WORKSPACE/.webrick-candidate"
+          test "$(git -C "$candidate" rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$PLAYGROUND_SHA"
+          cp "$EVIDENCE/packages.json" "$EVIDENCE/published-packages.json"
+          printf 'candidate=%s\nplayground=%s\n' "$CANDIDATE_SHA" "$PLAYGROUND_SHA" > "$EVIDENCE/candidate-revision.txt"
+          mkdir -p "$RUNNER_TEMP/webrick-package"
+          composer --working-dir="$candidate" archive --format=zip --dir="$RUNNER_TEMP"
+          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -name 'infocyph-webrick-*.zip' -print -quit)"
+          test -n "$archive"
+          sha256sum "$archive" > "$EVIDENCE/candidate-archive.sha256"
+          unzip -q "$archive" -d "$RUNNER_TEMP/webrick-package"
+          package="$(dirname "$(find "$RUNNER_TEMP/webrick-package" -name composer.json -print -quit)")"
+          test -f "$package/src/Response/Response.php"
+          cd "$PROJECT"
+          installed="$(composer show infocyph/webrick --format=json | jq -er '.versions[0]')"
+          alias="${installed#v}"
+          [[ "$alias" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          printf 'solver_alias=%s (candidate only, not a published release)\n' "$alias" >> "$EVIDENCE/candidate-revision.txt"
+          repository="$(jq -cn --arg path "$package" '{type:"path",url:$path,options:{symlink:false,versions:{"infocyph/webrick":"dev-candidate"}}}')"
+          composer config --json repositories.webrick-candidate "$repository"
+          composer require --no-update --no-interaction "infocyph/webrick:dev-candidate as $alias"
+          composer update infocyph/webrick --with-all-dependencies --no-dev --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs --no-dev
+          composer show --format=json > "$EVIDENCE/packages.json"
+          php -r 'require "vendor/autoload.php"; if (\Composer\InstalledVersions::getPrettyVersion("infocyph/webrick") !== "dev-candidate") exit(1);'
+          diff -qr "$candidate/src" vendor/infocyph/webrick/src
+          test ! -L vendor/infocyph/webrick
+          test ! -d vendor/infocyph/phpforge
+      - name: Execute unchanged frozen routing or HTTP workload
+        env:
+          POSTGRES_SERVICE: ${{ job.services.postgres.id }}
+          REDIS_SERVICE: ${{ job.services.redis.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.worker }}" == routing ]]; then
+            bash qa/workloads/ecosystem.sh
+          else
+            bash qa/workloads/http.sh
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: candidate-${{ matrix.scenario }}-${{ matrix.backend }}-${{ matrix.host }}-${{ matrix.matcher }}
+          path: ${{ runner.temp }}/workload-evidence/
+          if-no-files-found: error
+          retention-days: 30

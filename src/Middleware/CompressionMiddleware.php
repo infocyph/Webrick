@@ -353,7 +353,7 @@ final readonly class CompressionMiddleware
             }
         }
 
-        if ($best !== null && $bestQ > 0.0 && $identityQ <= $bestQ) {
+        if ($best !== null && $identityQ <= $bestQ) {
             return $best;
         }
         if ($identityQ > 0.0) {

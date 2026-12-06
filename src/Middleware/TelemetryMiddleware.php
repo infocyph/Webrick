@@ -53,7 +53,7 @@ final readonly class TelemetryMiddleware
 
         $this->otelAvailable = $this->enableOtelIntegration
             && class_exists('OpenTelemetry\\API\\Globals')
-            && class_exists('OpenTelemetry\\API\\Trace\\SpanKind');
+            && interface_exists('OpenTelemetry\\API\\Trace\\SpanKind');
     }
 
     /**

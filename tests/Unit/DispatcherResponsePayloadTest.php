@@ -6,6 +6,7 @@ use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Definition\Registrar;
+use Infocyph\Webrick\Router\Dispatch\RouteArgumentBinder;
 use Infocyph\Webrick\Router\Kernel\RouterKernel;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
 use Psr\Log\NullLogger;
@@ -15,6 +16,8 @@ use Psr\Log\NullLogger;
  * @throws \RuntimeException
  * @throws \InvalidArgumentException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function dispatchResponsePayloadForTest(mixed $payload, array $middleware = []): Response
 {
@@ -98,4 +101,54 @@ test('dispatcher preserves existing non-array route result behavior', function (
 
     expect($response->getStatusCode())->toBe(202)
         ->and((string) $response->getBody())->toBe('already a response');
+});
+
+test('dynamic dispatch preserves request injection and integer route binding', function (): void {
+    $kernel = RouterKernel::bootWithRegistrar(
+        log: new NullLogger,
+        matcher: FusedMatcher::make(),
+        register: static function (Registrar $registrar): void {
+            $registrar->get('/static', static fn(Request $request): Response => Response::plaintext($request->getUri()->getPath(), 200));
+            $registrar->get('/item/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
+        },
+        invoker: ContainerBuilder::create('webrick.tests.dispatcher-binding')->input(Request::class)->build(),
+    );
+
+    expect($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static')
+        ->and($kernel->handle(mockRequest('GET', '/item/0042'))->getStringBody())->toBe('42')
+        ->and($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static');
+});
+
+test('route argument binding preserves non-string injection and absent arguments', function (): void {
+    $request = mockRequest('GET', '/binding');
+    $arguments = ['id' => '0042', 'request' => $request, 'count' => 7, 'label' => '0009'];
+
+    expect(RouteArgumentBinder::bind($arguments, ['id', 'request', 'count', 'missing']))
+        ->toBe(['id' => 42, 'request' => $request, 'count' => 7, 'label' => '0009']);
+});
+
+
+test('compiled middleware retains request-local arguments across repeated dispatch', function (): void {
+    $kernel = RouterKernel::bootWithRegistrar(
+        log: new NullLogger,
+        matcher: FusedMatcher::make(),
+        register: static function (Registrar $registrar): void {
+            $registrar->get('/direct/{id}', static fn(string $id): Response => Response::plaintext($id), [
+                'middleware' => [static function (Request $request, Closure $next): Response {
+                    $response = $next($request);
+                    if (!$response instanceof Response) {
+                        throw new UnexpectedValueException('Expected a compiled middleware Response.');
+                    }
+
+                    return $response->withHeader('X-Request-Path', $request->getUri()->getPath());
+                }],
+            ]);
+        },
+        invoker: ContainerBuilder::create('webrick.tests.dispatcher-native-middleware')->input(Request::class)->build(),
+    );
+    foreach (['first', 'second'] as $id) {
+        $response = $kernel->handle(mockRequest('GET', '/direct/' . $id));
+        expect($response->getStringBody())->toBe($id)
+            ->and($response->getHeaderLine('X-Request-Path'))->toBe('/direct/' . $id);
+    }
 });

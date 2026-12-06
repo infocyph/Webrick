@@ -65,9 +65,10 @@ counts as a field; byte accounting includes the header name, a two-byte
 separator, and the value.
 
 **Declared request length:** Content-Length must be an unsigned decimal.
-An invalid value or simultaneous nonempty Content-Length and Transfer-Encoding
-yields **400 Bad Request**. A declared body larger than the configured ceiling
-yields **413 Payload Too Large**.
+An invalid value or simultaneous Content-Length and Transfer-Encoding fields
+yields **400 Bad Request**, including when body-size enforcement is disabled or
+the method is excluded. A declared body larger than an applicable configured
+ceiling yields **413 Payload Too Large**.
 
 **Stream size:** Known body sizes are compared against the ceiling. For an
 unknown-size stream, the middleware reads 8-KiB chunks and stops at the first

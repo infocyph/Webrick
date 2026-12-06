@@ -17,6 +17,8 @@ use JsonSerializable;
  */
 final class Dispatcher
 {
+    private readonly RuntimeDescriptorInvoker $resolver;
+
     private readonly RuntimeAliasInvoker $runtimeAliases;
 
     /** @var array<int, MiddlewarePipeline> */
@@ -32,6 +34,7 @@ final class Dispatcher
         private readonly array $preGlobalRaw = [],
         private readonly array $postGlobalRaw = [],
     ) {
+        $this->resolver = new RuntimeDescriptorInvoker($invoker);
         $this->runtimeAliases = new RuntimeAliasInvoker($invoker);
     }
 
@@ -39,13 +42,15 @@ final class Dispatcher
      * @param array<string,mixed> $vars
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
      */
     public function dispatch(CompiledRoute $route, Request $request, array $vars): Response
     {
         $request = $this->attachRouteAttributes($route, $request, $vars);
 
         if ($this->preGlobalRaw === [] && $route->getMiddlewares() === [] && $this->postGlobalRaw === []) {
-            return $this->dispatchFinal($route, $request);
+            return $this->dispatchFinal($route->getHandler(), $request);
         }
 
         $routeId = $route->getIndex();
@@ -115,17 +120,7 @@ final class Dispatcher
     {
         $handler = $route->getHandler();
 
-        return function (Request $request) use ($handler): Response {
-            $routeVars = $this->normalizeNamedArguments($request->getAttribute('route_params', []));
-            $result = $this->invokeRouteHandler(
-                $handler,
-                $routeVars + ['request' => $request],
-            );
-
-            return $result instanceof Response
-                ? $result
-                : Response::json($this->normalizeResponsePayload($result));
-        };
+        return fn(Request $request): Response => $this->dispatchFinal($handler, $request);
     }
 
     /**
@@ -162,15 +157,6 @@ final class Dispatcher
         }
 
         return $out;
-    }
-
-    /** @param class-string $class */
-    private function canInstantiateWithoutArguments(string $class): bool
-    {
-        $ref = new \ReflectionClass($class);
-        $ctor = $ref->getConstructor();
-
-        return $ctor === null || array_all($ctor->getParameters(), fn($param) => $param->isOptional());
     }
 
     /**
@@ -212,12 +198,15 @@ final class Dispatcher
 
     /**
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
-    private function dispatchFinal(CompiledRoute $route, Request $request): Response
+    private function dispatchFinal(mixed $handler, Request $request): Response
     {
         $routeVars = $this->normalizeNamedArguments($request->getAttribute('route_params', []));
         $result = $this->invokeRouteHandler(
-            $route->getHandler(),
+            $handler,
             $routeVars + ['request' => $request],
         );
 
@@ -265,24 +254,24 @@ final class Dispatcher
     }
 
     /**
-     * @param class-string $class
+     * @param array<string,mixed> $arguments
      * @throws \InvalidArgumentException
      */
-    private function instantiateClassViaInterMix(string $class): object
+    private function invokeBoundHandler(callable $handler, array $arguments): mixed
     {
-        try {
-            return $this->invoker->make($class);
-        } catch (\Throwable $e) {
-            if ($this->canInstantiateWithoutArguments($class)) {
-                return new $class();
-            }
-
-            throw new InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $e);
+        if (array_any($arguments, static fn(mixed $value): bool => is_string($value))) {
+            $names = RouteArgumentBinder::integerParameters(new \ReflectionFunction(Closure::fromCallable($handler)));
+            $arguments = RouteArgumentBinder::bind($arguments, $names);
         }
+
+        return $this->invoker->invoke($handler, $arguments);
     }
 
     /**
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
     private function invokeClassMiddleware(string $class, Request $req, callable $next): Response
     {
@@ -290,7 +279,7 @@ final class Dispatcher
             throw new InvalidArgumentException("Middleware class '{$class}' not found.");
         }
 
-        $instance = $this->instantiateClassViaInterMix($class);
+        $instance = $this->resolver->instance($class, allowUnboundFallback: true);
         if (!is_callable($instance)) {
             throw new InvalidArgumentException("Middleware {$class} must be invokable (__invoke).");
         }
@@ -304,27 +293,33 @@ final class Dispatcher
      * @param class-string $class
      * @param array<string,mixed> $callArgs
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
     private function invokeInstanceMethod(string $class, string $method, array $callArgs): mixed
     {
-        $callable = [$this->invoker->make($class), $method];
+        $callable = [$this->resolver->instance($class), $method];
         if (!is_callable($callable)) {
             throw new InvalidArgumentException("Route handler {$class}::{$method} is not callable.");
         }
 
-        return $this->invoker->invoke(Closure::fromCallable($callable), $callArgs);
+        return $this->invokeBoundHandler(Closure::fromCallable($callable), $callArgs);
     }
 
     /**
      * @param array<string,mixed> $callArgs
      * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
      */
     private function invokeRouteHandler(mixed $handler, array $callArgs): mixed
     {
         $classMethod = $this->classMethodArrayHandler($handler);
         if ($classMethod !== null) {
             if (is_callable($classMethod)) {
-                return $this->invoker->invoke(Closure::fromCallable($classMethod), $callArgs);
+                return $this->invokeBoundHandler(Closure::fromCallable($classMethod), $callArgs);
             }
 
             return $this->invokeInstanceMethod($classMethod[0], $classMethod[1], $callArgs);
@@ -341,7 +336,7 @@ final class Dispatcher
             throw new InvalidArgumentException('Route handler is not callable.');
         }
 
-        return $this->invoker->invoke($handler, $callArgs);
+        return $this->invokeBoundHandler($handler, $callArgs);
     }
 
     private function isDirectMiddlewareCallable(mixed $mw): bool

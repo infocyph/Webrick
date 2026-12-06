@@ -7,6 +7,8 @@ use Infocyph\Webrick\Request\Core\ServerRequest;
 use Infocyph\Webrick\Request\Core\Stream;
 use Infocyph\Webrick\Request\Core\UploadedFile;
 use Infocyph\Webrick\Request\Core\Uri;
+use Infocyph\Webrick\Request\Http\ArrayCsrfTokenStore;
+use Infocyph\Webrick\Request\Http\Csrf;
 use Infocyph\Webrick\Request\Request;
 
 describe('Request', function () {
@@ -56,6 +58,25 @@ describe('Request', function () {
             ->and($manual->getServerParams())->toBe([])
             ->and($fake->getCookieParams())->toBe([])
             ->and($fake->getServerParams())->toBe([]);
+    });
+
+    it('keeps CSRF proof separate from cookie and query transport', function (): void {
+        $token = str_repeat('a', 64);
+        $csrf = new Csrf(new ArrayCsrfTokenStore($token));
+        $other = new Csrf(new ArrayCsrfTokenStore(str_repeat('b', 64)));
+        $request = Request::fake(method: 'POST', uri: 'https://experiment.test/session')
+            ->withCookieParams(['sid' => 'browser-one', '_token' => $token]);
+
+        expect($csrf->matches($request))->toBeFalse()
+            ->and($csrf->matches($request->withQueryParams(['_token' => $token])))->toBeFalse()
+            ->and($csrf->matches(Request::fake(method: 'POST', uri: 'https://experiment.test/session?_token=' . $token)))->toBeFalse()
+            ->and($csrf->matches($request->withParsedBody(['_token' => $token])))->toBeTrue()
+            ->and($csrf->matches($request->withHeader('X-CSRF-Token', $token)))->toBeTrue()
+            ->and($csrf->matches($request->withHeader('X-XSRF-Token', $csrf->maskedToken())))->toBeTrue()
+            ->and($csrf->matches($request->withHeader('X-CSRF-Token', [$token, $token])))->toBeFalse()
+            ->and($other->matches($request->withHeader('X-CSRF-Token', $token)))->toBeFalse()
+            ->and($csrf->matches($request))->toBeFalse()
+            ->and($request->getCookieParams())->toBe(['sid' => 'browser-one', '_token' => $token]);
     });
 
     it('is immutable', function () {

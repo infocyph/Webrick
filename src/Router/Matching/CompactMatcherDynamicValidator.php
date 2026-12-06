@@ -21,7 +21,7 @@ final class CompactMatcherDynamicValidator
 
     /**
      * @param array<int,mixed> $routes
-     * @return array<string,array<int,array<string,DynamicBucket>>>
+     * @return array<string,array<int,array<array-key,DynamicBucket>>>
      * @throws \UnexpectedValueException
      */
     public static function validateDynamic(mixed $raw, array $routes, bool $validateRegex): array
@@ -42,7 +42,7 @@ final class CompactMatcherDynamicValidator
     }
 
     /**
-     * @return array<int,array<string,AllowedBucket>>
+     * @return array<int,array<array-key,AllowedBucket>>
      * @throws \UnexpectedValueException
      */
     public static function validateDynamicAllowed(mixed $raw, bool $validateRegex): array
@@ -107,7 +107,7 @@ final class CompactMatcherDynamicValidator
             return [
                 'type' => 'single',
                 'regex' => $regex,
-                'methods' => self::validateMethodList($raw['methods'] ?? null),
+                'methods' => CompactMatcherIndexValidator::validateMethodList($raw['methods'] ?? null),
             ];
         }
 
@@ -141,7 +141,7 @@ final class CompactMatcherDynamicValidator
             self::assertRegex($regex, $validateRegex, 'Compact matcher allowed-method PCRE cannot be compiled.');
             $groups[$literal] = [
                 'regex' => $regex,
-                'methods' => self::validateMethodList($entry['methods'] ?? null),
+                'methods' => CompactMatcherIndexValidator::validateMethodList($entry['methods'] ?? null),
             ];
         }
 
@@ -150,16 +150,13 @@ final class CompactMatcherDynamicValidator
 
     /**
      * @param array<array-key,mixed> $raw
-     * @return array<string,AllowedBucket>
+     * @return array<array-key,AllowedBucket>
      * @throws \UnexpectedValueException
      */
     private static function validateAllowedPrefixes(array $raw, bool $validateRegex): array
     {
         $prefixes = [];
         foreach ($raw as $prefix => $bucket) {
-            if (!is_string($prefix)) {
-                throw new \UnexpectedValueException('Compact matcher allowed-method prefix bucket is invalid.');
-            }
             $prefixes[$prefix] = self::validateAllowedBucket($bucket, $validateRegex);
         }
 
@@ -171,32 +168,34 @@ final class CompactMatcherDynamicValidator
      * @phpstan-return DynamicBucket
      * @throws \UnexpectedValueException
      */
-    private static function validateBucket(mixed $raw, array $routes, bool $validateRegex): array
+    private static function validateBucket(mixed $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         if (!is_array($raw)) {
             throw new \UnexpectedValueException('Compact matcher dynamic bucket is invalid.');
         }
 
-        $stepsRaw = $raw['steps'] ?? null;
-        $stepsRaw = self::listValue($stepsRaw, 'Compact matcher dynamic steps are invalid.', true);
+        if (array_key_exists('fast_dispatch', $raw)) {
+            if (($raw['steps'] ?? null) !== []) {
+                throw new \UnexpectedValueException('Compact matcher adaptive bucket cannot contain ordinary steps.');
+            }
+
+            return ['steps' => [], 'fast_dispatch' => self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex, $segmentCount)];
+        }
+
+        $stepsRaw = self::listValue($raw['steps'] ?? null, 'Compact matcher dynamic steps are invalid.', true);
 
         $steps = [];
         foreach ($stepsRaw as $step) {
             $steps[] = self::validateStep($step, $routes, $validateRegex);
         }
 
-        $bucket = ['steps' => $steps];
-        if (array_key_exists('fast_dispatch', $raw)) {
-            $bucket['fast_dispatch'] = self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex);
-        }
-
-        return $bucket;
+        return ['steps' => $steps];
     }
 
     /**
      * @param array<array-key,mixed> $raw
      * @param array<int,mixed> $routes
-     * @return array<int,array<string,DynamicBucket>>
+     * @return array<int,array<array-key,DynamicBucket>>
      * @throws \UnexpectedValueException
      */
     private static function validateCounts(array $raw, array $routes, bool $validateRegex): array
@@ -206,7 +205,7 @@ final class CompactMatcherDynamicValidator
             if (!is_int($count) || $count < 0 || !is_array($prefixes)) {
                 throw new \UnexpectedValueException('Compact matcher segment-count map is invalid.');
             }
-            $counts[$count] = self::validatePrefixes($prefixes, $routes, $validateRegex);
+            $counts[$count] = self::validatePrefixes($prefixes, $routes, $validateRegex, $count);
         }
 
         return $counts;
@@ -237,39 +236,24 @@ final class CompactMatcherDynamicValidator
      * @phpstan-return FastDispatch
      * @throws \UnexpectedValueException
      */
-    private static function validateFastDispatch(mixed $raw, array $routes, bool $validateRegex): array
+    private static function validateFastDispatch(mixed $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         if (!is_array($raw)) {
             throw new \UnexpectedValueException('Compact matcher adaptive dispatch is invalid.');
         }
 
-        $segment = $raw['segment'] ?? null;
-        $groups = $raw['groups'] ?? null;
-        if (!is_int($segment) || $segment < 0 || !is_array($groups) || $groups === []) {
-            throw new \UnexpectedValueException('Compact matcher adaptive metadata is invalid.');
+        $nodes = [];
+        foreach (self::listValue($raw['nodes'] ?? null, 'Compact matcher decision nodes are invalid.', true) as $node) {
+            if (!is_array($node)) {
+                throw new \UnexpectedValueException('Compact matcher decision node is invalid.');
+            }
+            $nodes[] = isset($node['segment'])
+                ? CompactMatcherIndexValidator::validateDecisionBranch($node, $segmentCount)
+                : ['steps' => self::validateFastSteps(self::listValue($node['steps'] ?? null, 'Compact matcher decision leaf is invalid.', true), $routes, $validateRegex)];
         }
+        CompactMatcherIndexValidator::validateDecisionTree($nodes);
 
-        return [
-            'segment' => $segment,
-            'groups' => self::validateFastGroups($groups, $routes, $validateRegex),
-        ];
-    }
-
-    /**
-     * @param array<array-key,mixed> $raw
-     * @param array<int,mixed> $routes
-     * @return array<array-key,list<FastDispatchStep>>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateFastGroups(array $raw, array $routes, bool $validateRegex): array
-    {
-        $groups = [];
-        foreach ($raw as $literal => $steps) {
-            $steps = self::listValue($steps, 'Compact matcher adaptive literal group is invalid.', true);
-            $groups[$literal] = self::validateFastSteps($steps, $routes, $validateRegex);
-        }
-
-        return $groups;
+        return ['nodes' => $nodes];
     }
 
     /**
@@ -279,12 +263,12 @@ final class CompactMatcherDynamicValidator
      */
     private static function validateFastStep(mixed $raw, array $routes, bool $validateRegex): array
     {
-        if (!is_array($raw) || !is_string($raw['regex'] ?? null) || !is_array($raw['routes'] ?? null)) {
-            throw new \UnexpectedValueException('Compact matcher adaptive PCRE step is invalid.');
+        if (!is_array($raw) || !is_string($raw['regex'] ?? null) || !is_array($raw['routes'] ?? null) || $raw['routes'] === []) {
+            throw new \UnexpectedValueException('Compact matcher PCRE step is invalid.');
         }
 
         $regex = $raw['regex'];
-        self::assertRegex($regex, $validateRegex, 'Compact matcher adaptive PCRE cannot be compiled.');
+        self::assertRegex($regex, $validateRegex, 'Compact matcher PCRE cannot be compiled.');
 
         return ['regex' => $regex, 'routes' => self::validateRouteMap($raw['routes'], $routes)];
     }
@@ -318,25 +302,6 @@ final class CompactMatcherDynamicValidator
         }
 
         return ['type' => 'lit', 'val' => $value];
-    }
-
-    /**
-     * @return list<string>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateMethodList(mixed $raw): array
-    {
-        $raw = self::listValue($raw, 'Compact matcher method list is invalid.', true);
-
-        $seen = [];
-        foreach ($raw as $method) {
-            if (!is_string($method) || $method === '' || isset($seen[$method])) {
-                throw new \UnexpectedValueException('Compact matcher method token is invalid or duplicated.');
-            }
-            $seen[$method] = true;
-        }
-
-        return array_keys($seen);
     }
 
     /**
@@ -382,31 +347,20 @@ final class CompactMatcherDynamicValidator
      */
     private static function validatePcreStep(array $raw, array $routes, bool $validateRegex): array
     {
-        $regex = $raw['regex'] ?? null;
-        $map = $raw['routes'] ?? null;
-        if (!is_string($regex) || $regex === '' || !is_array($map) || $map === []) {
-            throw new \UnexpectedValueException('Compact matcher PCRE step is invalid.');
-        }
-
-        self::assertRegex($regex, $validateRegex, 'Compact matcher PCRE cannot be compiled.');
-
-        return ['type' => 'pcre', 'regex' => $regex, 'routes' => self::validateRouteMap($map, $routes)];
+        return ['type' => 'pcre', ...self::validateFastStep($raw, $routes, $validateRegex)];
     }
 
     /**
      * @param array<array-key,mixed> $raw
      * @param array<int,mixed> $routes
-     * @return array<string,DynamicBucket>
+     * @return array<array-key,DynamicBucket>
      * @throws \UnexpectedValueException
      */
-    private static function validatePrefixes(array $raw, array $routes, bool $validateRegex): array
+    private static function validatePrefixes(array $raw, array $routes, bool $validateRegex, int $segmentCount): array
     {
         $prefixes = [];
         foreach ($raw as $prefix => $bucket) {
-            if (!is_string($prefix)) {
-                throw new \UnexpectedValueException('Compact matcher prefix bucket is invalid.');
-            }
-            $prefixes[$prefix] = self::validateBucket($bucket, $routes, $validateRegex);
+            $prefixes[$prefix] = self::validateBucket($bucket, $routes, $validateRegex, $segmentCount);
         }
 
         return $prefixes;

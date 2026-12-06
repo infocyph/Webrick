@@ -18,6 +18,24 @@ describe('ConditionalValidator', function () {
             ->and($validator->isRangeFresh($ifRange))->toBeFalse();
     });
 
+    it('requires an exact modification date for If-Range', function (string $date, bool $fresh): void {
+        $validator = new ConditionalValidator(lastModified: 1_700_000_000);
+
+        expect($validator->isRangeFresh(mockRequest('GET', '/', ['If-Range' => $date])))->toBe($fresh);
+    })->with([
+        ['Tue, 14 Nov 2023 22:13:19 GMT', false],
+        ['Tue, 14 Nov 2023 22:13:20 GMT', true],
+        ['Tue, 14 Nov 2023 22:13:21 GMT', false],
+        ['invalid date', false],
+    ]);
+
+    it('rejects If-Range dates without authoritative modification metadata', function (): void {
+        $request = mockRequest('GET', '/', ['If-Range' => 'Thu, 01 Jan 1970 00:00:00 GMT']);
+
+        expect((new ConditionalValidator())->isRangeFresh($request))->toBeFalse()
+            ->and((new ConditionalValidator(lastModified: 0))->isRangeFresh($request))->toBeTrue();
+    });
+
     it('uses case-sensitive weak comparison for If-None-Match', function () {
         $validator = new ConditionalValidator('"Tag"');
         $weakMatch = $validator->evaluate(mockRequest('GET', '/', ['If-None-Match' => 'W/"Tag"']));

@@ -15,11 +15,9 @@ use Infocyph\Runwire\Http\ResponseWriterInterface;
 use Infocyph\Runwire\Network\Enum\WriteState;
 use Infocyph\Runwire\Network\WriteResult;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
-use Infocyph\Webrick\Constants\MediaTypeEnum;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
-use Infocyph\Webrick\Support\HttpUtils;
 use RuntimeException;
 
 /** Adapts released Runwire HTTP request/writer contracts to Webrick. */
@@ -42,10 +40,12 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         bool $transportCompression = false,
         bool $transportRequestLimits = true,
         private int $maxRoutingFormBytes = 8_388_608,
+        private ?int $maxMultipartBytes = 8_388_608,
     ) {
         if ($maxRoutingFormBytes <= 0) {
             throw new \InvalidArgumentException('maxRoutingFormBytes must be positive.');
         }
+        MultipartForm::validateLimit($maxMultipartBytes);
         $this->binding = new RunwireRuntimeBinding(
             $runtimeContext,
             $interMix,
@@ -84,49 +84,20 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
             throw new RuntimeException('Runwire runtime requires HttpRequest and ResponseWriterInterface handles.');
         }
 
-        $routingServer = self::serverParams($nativeRequest, false);
+        $routingServer = self::baseServerParams($nativeRequest);
         $runwireContext = $nativeRequest->context;
         $this->binding->assertRequest($runwireContext);
         $scopeBridge = $this->binding->scopeBridge($nativeRequest);
         $bodyStream = new RunwireRequestBodyStream($nativeRequest->body, $runwireContext->cancellation);
-        $formResolved = false;
-        $form = [];
-        $rawForm = null;
-        $preRoutingResponse = null;
-        $maxRoutingFormBytes = $this->maxRoutingFormBytes;
-        $resolveRoutingForm = static function () use (
-            $nativeRequest,
-            $bodyStream,
-            $maxRoutingFormBytes,
-            &$formResolved,
-            &$form,
-            &$rawForm,
-            &$preRoutingResponse,
-        ): array {
-            $contentType = $nativeRequest->headers->first('content-type') ?? '';
-            if (HttpUtils::baseMediaType($contentType) !== MediaTypeEnum::FORM_URLENCODED->base()) {
-                return [];
-            }
-            if ($formResolved) {
-                return $form;
-            }
-            $rawForm = $bodyStream->getContentsUpTo($maxRoutingFormBytes);
-            if ($rawForm === null) {
-                $preRoutingResponse = Response::json(
-                    ['error' => 'payload_too_large'],
-                    413,
-                    ['Cache-Control' => 'no-store'],
-                );
-
-                return [];
-            }
-            parse_str($rawForm, $parsed);
-            $form = self::stringMap($parsed);
-            $formResolved = true;
-
-            return $form;
-        };
-        $routingForm = RoutingFormInput::resolve($routingServer, $resolveRoutingForm);
+        $maxMultipartBytes = $this->maxMultipartBytes;
+        $routingForm = RoutingFormInput::requiresForm($routingServer)
+            ? TransportRequestFactory::resolveRunwireRoutingForm(
+                $bodyStream,
+                $nativeRequest->headers->first('content-type') ?? '',
+                $this->maxRoutingFormBytes,
+                $maxMultipartBytes,
+            )
+            : null;
         $execution = new RuntimeRequestExecution(
             requestId: $runwireContext->requestId,
             startMonotonicNanoseconds: $runwireContext->startMonotonicNanoseconds,
@@ -136,20 +107,28 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         );
 
         return new RuntimeRequestContext(
-            RoutingInput::fromServer($routingServer, $withHost, $routingForm),
-            static fn(): Request => TransportRequestFactory::fromParts(
-                self::serverParams($nativeRequest, true),
-                self::headerArray($nativeRequest->headers),
-                $rawForm ?? $bodyStream,
-                $formResolved ? $form : null,
-                cookies: self::cookies($nativeRequest->headers),
-            ),
+            RoutingInput::fromServer($routingServer, $withHost, $routingForm['fields'] ?? []),
+            static function () use ($nativeRequest, $routingServer, $bodyStream, $routingForm, $maxMultipartBytes): Request {
+                $headers = self::headerArray($nativeRequest->headers);
+
+                return TransportRequestFactory::fromRunwireParts(
+                    self::appendHeaderServerParams($routingServer, $headers),
+                    $headers,
+                    $bodyStream,
+                    $routingForm['raw'] ?? null,
+                    $routingForm['fields'] ?? null,
+                    $headers['content-type'][0] ?? '',
+                    $maxMultipartBytes,
+                    self::cookies($nativeRequest->headers),
+                    $routingForm['files'] ?? null,
+                );
+            },
             $this->runtimeCapabilities,
             $nativeRequest,
             $nativeResponse,
             $execution,
             $scopeBridge,
-            $preRoutingResponse,
+            $routingForm['rejection'] ?? null,
         );
     }
 
@@ -172,7 +151,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
         $cancellation = $request->context->cancellation;
         self::assertNotCancelled($cancellation);
-        $headers = self::responseHeaders($response, $request->version !== ProtocolVersion::HTTP_1_1);
+        $headers = self::responseHeaders($response, $request->version === ProtocolVersion::HTTP_2);
         self::writeAndAwaitDrain(
             $writer->start($response->getStatusCode(), $headers),
             $writer,
@@ -217,15 +196,12 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
     /**
      * @param array<string,mixed> $server
+     * @param array<string,list<string>> $headers
      * @return array<string,mixed>
      */
-    private static function appendHeaderServerParams(array $server, Headers $headers): array
+    private static function appendHeaderServerParams(array $server, array $headers): array
     {
-        $values = [];
-        foreach ($headers->fields() as $field) {
-            $values[$field->name][] = $field->value;
-        }
-        foreach ($values as $name => $entries) {
+        foreach ($headers as $name => $entries) {
             $key = match ($name) {
                 'content-length' => 'CONTENT_LENGTH',
                 'content-type' => 'CONTENT_TYPE',
@@ -243,10 +219,11 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
     private static function appendRoutingHeaders(array &$server, Headers $headers): void
     {
         foreach (['content-type', 'x-http-method-override', 'http-method-override'] as $name) {
-            $value = $headers->first($name);
-            if ($value === null) {
+            $values = $headers->all($name);
+            if ($values === []) {
                 continue;
             }
+            $value = $name === 'content-type' ? $values[0] : implode(',', $values);
             $key = match ($name) {
                 'content-type' => 'CONTENT_TYPE',
                 'x-http-method-override' => 'HTTP_X_HTTP_METHOD_OVERRIDE',
@@ -346,9 +323,6 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
                 isset($matches['port'][0]) ? (int) $matches['port'] : null,
             ];
         }
-        if (filter_var($endpoint, FILTER_VALIDATE_IP) !== false) {
-            return [$endpoint, null];
-        }
         if (substr_count($endpoint, ':') !== 1) {
             return [$endpoint, null];
         }
@@ -381,7 +355,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         }
     }
 
-    /** @return array<string,string|list<string>> */
+    /** @return array<string,list<string>> */
     private static function headerArray(Headers $headers): array
     {
         $normalized = [];
@@ -415,38 +389,14 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
     /**
      * @throws \InvalidArgumentException
      */
-    private static function responseHeaders(Response $response, bool $http2Or3): Headers
+    private static function responseHeaders(Response $response, bool $http2): Headers
     {
-        $headers = ResponseWriterSupport::headerMap($response, $http2Or3);
+        $headers = ResponseWriterSupport::headerMap($response, $http2);
 
         return Headers::fromArray(ResponseWriterSupport::withKnownLength(
             $headers,
             ResponseWriterSupport::knownLength($response),
         ));
-    }
-
-    /** @return array<string,mixed> */
-    private static function serverParams(HttpRequest $request, bool $withHeaders): array
-    {
-        $server = self::baseServerParams($request);
-
-        return $withHeaders ? self::appendHeaderServerParams($server, $request->headers) : $server;
-    }
-
-    /**
-     * @param array<array-key,mixed> $value
-     * @return array<string,mixed>
-     */
-    private static function stringMap(array $value): array
-    {
-        $map = [];
-        foreach ($value as $key => $entry) {
-            if (is_string($key)) {
-                $map[$key] = $entry;
-            }
-        }
-
-        return $map;
     }
 
     private static function targetAuthority(string $target): ?string
@@ -478,7 +428,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         self::assertAccepted($result, $operation);
         if ($result->pressured()) {
             RunwireResponseContinuation::awaitDrain($writer, $cancellation);
-            self::assertNotCancelled($cancellation);
         }
+        self::assertNotCancelled($cancellation);
     }
 }

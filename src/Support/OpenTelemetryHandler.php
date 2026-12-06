@@ -14,11 +14,12 @@ final readonly class OpenTelemetryHandler
 {
     private const string OTEL_GLOBALS = 'OpenTelemetry\\API\\Globals';
 
-    private const string OTEL_SPAN_KIND_SERVER = 'OpenTelemetry\\API\\Trace\\SpanKind::KIND_SERVER';
+    // Stable OpenTelemetry API values; the SDK remains an optional dependency.
+    private const int OTEL_SPAN_KIND_SERVER = 2;
 
-    private const string OTEL_STATUS_ERROR = 'OpenTelemetry\\API\\Trace\\StatusCode::STATUS_ERROR';
+    private const string OTEL_STATUS_ERROR = 'Error';
 
-    private const string OTEL_STATUS_OK = 'OpenTelemetry\\API\\Trace\\StatusCode::STATUS_OK';
+    private const string OTEL_STATUS_OK = 'Ok';
 
     public function __construct(private TelemetryOptions $options) {}
 
@@ -29,10 +30,11 @@ final readonly class OpenTelemetryHandler
     public function handle(Request $req, Closure $next): Response
     {
         $startNs = hrtime(true);
-        $span = $this->startServerSpan($req, $startNs);
-        $scope = $this->callObject($span, 'activate');
+        $span = $this->startServerSpan($req, (int) (microtime(true) * 1_000_000_000.0));
+        $scope = null;
 
         try {
+            $scope = $this->callObject($span, 'activate');
             $this->addSpanAttributes($span, $req);
             [$traceId, $spanId] = $this->extractTraceContext($span);
             $requestId = $this->deriveRequestId($req);
@@ -77,13 +79,16 @@ final readonly class OpenTelemetryHandler
             return $resp;
         } catch (\Throwable $e) {
             $this->call($span, 'recordException', [$e]);
-            $this->call($span, 'setStatus', [$this->otelStatusError(), $e->getMessage()]);
+            $this->call($span, 'setStatus', [self::OTEL_STATUS_ERROR, $e->getMessage()]);
 
             throw $e;
         } finally {
-            $this->call($span, 'end');
-            if (method_exists($scope, 'detach')) {
-                $this->call($scope, 'detach');
+            try {
+                $this->call($span, 'end');
+            } finally {
+                if ($scope !== null && method_exists($scope, 'detach')) {
+                    $this->call($scope, 'detach');
+                }
             }
         }
     }
@@ -306,46 +311,6 @@ final readonly class OpenTelemetryHandler
     }
 
     /**
-     * @throws \RuntimeException
-     */
-    private function otelIntConstant(string $name, int $fallback, string $label): int
-    {
-        if (!defined($name)) {
-            return $fallback;
-        }
-        $value = constant($name);
-        if (!is_int($value)) {
-            throw new RuntimeException("Invalid {$label} constant.");
-        }
-
-        return $value;
-    }
-
-    /**
-     * @throws \RuntimeException
-     */
-    private function otelSpanKindServer(): int
-    {
-        return $this->otelIntConstant(self::OTEL_SPAN_KIND_SERVER, 1, 'OpenTelemetry SpanKind::KIND_SERVER');
-    }
-
-    /**
-     * @throws \RuntimeException
-     */
-    private function otelStatusError(): int
-    {
-        return $this->otelIntConstant(self::OTEL_STATUS_ERROR, 2, 'OpenTelemetry StatusCode::STATUS_ERROR');
-    }
-
-    /**
-     * @throws \RuntimeException
-     */
-    private function otelStatusOk(): int
-    {
-        return $this->otelIntConstant(self::OTEL_STATUS_OK, 1, 'OpenTelemetry StatusCode::STATUS_OK');
-    }
-
-    /**
      * @param bool|int|float|string|array<int|string,mixed>|null $value
      * @throws \RuntimeException
      */
@@ -361,12 +326,12 @@ final readonly class OpenTelemetryHandler
     {
         $series = StatusEnum::tryFrom($statusCode)?->series() ?? intdiv($statusCode, 100);
         if ($series === 5) {
-            $this->call($span, 'setStatus', [$this->otelStatusError(), 'HTTP ' . $statusCode]);
+            $this->call($span, 'setStatus', [self::OTEL_STATUS_ERROR, 'HTTP ' . $statusCode]);
 
             return;
         }
 
-        $this->call($span, 'setStatus', [$this->otelStatusOk()]);
+        $this->call($span, 'setStatus', [self::OTEL_STATUS_OK]);
         if ($series === 4) {
             $this->setSpanAttribute($span, 'http.status_class', '4xx');
         }
@@ -375,7 +340,7 @@ final readonly class OpenTelemetryHandler
     /**
      * @throws \RuntimeException
      */
-    private function startServerSpan(Request $req, int $startNs): object
+    private function startServerSpan(Request $req, int $startEpochNs): object
     {
         if (!class_exists(self::OTEL_GLOBALS)) {
             throw new RuntimeException('OpenTelemetry Globals class not found.');
@@ -391,8 +356,8 @@ final readonly class OpenTelemetryHandler
         $context = $this->call($propagator, 'extract', [$this->headersToCarrier($req)]);
         $builder = $this->callObject($tracer, 'spanBuilder', [$this->buildSpanName($req)]);
         $builder = $this->callObject($builder, 'setParent', [$context]);
-        $builder = $this->callObject($builder, 'setSpanKind', [$this->otelSpanKindServer()]);
-        $builder = $this->callObject($builder, 'setStartTimestamp', [$startNs]);
+        $builder = $this->callObject($builder, 'setSpanKind', [self::OTEL_SPAN_KIND_SERVER]);
+        $builder = $this->callObject($builder, 'setStartTimestamp', [$startEpochNs]);
 
         return $this->callObject($builder, 'startSpan');
     }

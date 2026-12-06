@@ -16,7 +16,7 @@ final class VaryContext
     {
         foreach ($headers as $header) {
             foreach (explode(',', $header) as $token) {
-                $canonical = self::canonical($token);
+                $canonical = ucwords(strtolower(trim($token)), '-');
                 if ($canonical !== '') {
                     $this->tokens[strtolower($canonical)] = $canonical;
                 }
@@ -33,18 +33,5 @@ final class VaryContext
     public function clear(): void
     {
         $this->tokens = [];
-    }
-
-    private static function canonical(string $token): string
-    {
-        $token = trim($token);
-        if ($token === '') {
-            return '';
-        }
-
-        return implode('-', array_map(
-            static fn(string $part): string => $part === '' ? '' : ucfirst(strtolower($part)),
-            explode('-', $token),
-        ));
     }
 }

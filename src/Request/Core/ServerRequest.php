@@ -73,7 +73,7 @@ class ServerRequest extends Message
      * @param array<array-key,mixed> $server
      * @param array<array-key,mixed> $headers
      * @param array<array-key,mixed>|object|null $parsed
-     * @param array<array-key,mixed> $files
+     * @param array<array-key,mixed>|UploadedFileCollection $files
      * @param array<array-key,mixed>|null $query
      * @param array<array-key,mixed> $cookies
      * @throws \InvalidArgumentException
@@ -86,7 +86,7 @@ class ServerRequest extends Message
         ?BodyStream $body = null,
         string $httpVer = '1.1',
         private array|object|null $parsed = null,
-        array $files = [],
+        array|UploadedFileCollection $files = [],
         private ?string $requestTarget = null,
         ?array $query = null,
         array $cookies = [],
@@ -96,7 +96,13 @@ class ServerRequest extends Message
         $this->requestTarget = self::validateRequestTarget($this->requestTarget);
         $this->uri = $uri instanceof Uri ? $uri : new Uri($uri);
         $this->server = self::stringMap($server);
-        $this->filesSpec = self::stringMap($files);
+        if ($files instanceof UploadedFileCollection) {
+            $this->filesSpec = [];
+            $this->filesHydrated = $files->all();
+            $this->filesCollection = $files;
+        } else {
+            $this->filesSpec = self::stringMap($files);
+        }
         $this->cookie = self::stringMap($cookies);
         $this->query = server_request_query_parameters($query, $this->uri);
 
@@ -165,7 +171,7 @@ class ServerRequest extends Message
             $body,
             $httpVersion,
             self::stringMap($_POST),
-            self::stringMap($_FILES),
+            $_FILES === [] ? [] : new UploadedFileCollection(UploadedFilesNormalizer::normaliseSapi(self::stringMap($_FILES))),
             query: $_GET === [] ? null : self::stringMap($_GET),
             cookies: self::stringMap($_COOKIE),
         );
@@ -561,7 +567,10 @@ class ServerRequest extends Message
      */
     private function methodOverride(): ?string
     {
-        $header = $this->getHeaderLine('X-HTTP-Method-Override') ?: $this->getHeaderLine('HTTP-Method-Override');
+        $header = $this->getHeaderLine('X-HTTP-Method-Override');
+        if ($header === '') {
+            $header = $this->getHeaderLine('HTTP-Method-Override');
+        }
         if ($header !== '') {
             $candidate = HttpMethodEnum::normalize($header);
 

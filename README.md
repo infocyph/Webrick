@@ -29,21 +29,22 @@ runtime from an environment string.
 - Explicit match outcomes for FOUND / 404 / 405 / automatic OPTIONS handling.
 - Lazy request promotion and capability-driven compiled dispatch.
 - Native string and file response bodies; stream objects only at interop boundaries.
-- SAPI/CLI emitters plus dedicated Swoole/OpenSwoole, RoadRunner and Workerman runtime adapters.
-- Optional Runwire 3.0+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
+- SAPI/CLI emitters plus dedicated Swoole/OpenSwoole and RoadRunner runtime adapters.
+- Optional Runwire 4.0.1+ application/runtime bridge for native portable/prefork and supported host-driver deployments without making Runwire a Webrick production requirement.
 - Request-local state and explicit InterMix scopes for persistent workers.
 - Signed/temporary URLs, range requests, conditional responses and cache policy handling.
-- Negotiation, compression, response cache, throttling, telemetry, request limits,
-  CORS/security policies and optional cookie encryption.
-- Optional [risk admission](docs/middleware/risk-admission.rst) with host-supplied
-  allow/challenge/deny/unavailable decisions, route opt-in and explicit shadow mode.
+- Negotiation, compression, cache validators, PSR-6 response caching and Vary handling.
+- Gateway hardening, request limits, CORS/security policies, optional cookie encryption and atomic throttling.
+- Optional route-specific risk admission with host-supplied allow/challenge/deny/unavailable decisions, route opt-in and explicit shadow mode.
+- Request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
+- Bounded native multipart decoding for Runwire, with an explicit raw-stream opt-out.
 - Optional PSR-7 and CacheLayer interoperability without making either part of the hot core.
 
 ## Requirements
 
-- PHP 8.4+
-- Composer 2.x
-- InterMix `^11.2.1`
+- PHP 8.4+ (CI covers PHP 8.4, 8.5 and 8.6)
+- Composer 2.x and `ext-filter`
+- InterMix `^11.3`
 
 Install:
 
@@ -54,16 +55,19 @@ composer require infocyph/webrick
 CacheLayer remains optional:
 
 ```bash
-composer require infocyph/cachelayer:^4.0.2
+composer require infocyph/cachelayer:^4.2
 ```
 
 Use it only when an application chooses a CacheLayer-backed PSR-6 store or
 atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
+The response-cache namespace is versioned to v6 for unambiguous variant
+encoding. The throttle counter namespace is versioned to v4 to isolate scope
+and identity boundaries; coordinate worker upgrades because counters restart.
 
-Runwire also remains optional. A host that selects the Runwire runtime bridge
-provides a compatible Runwire 3.0+ installation; ordinary Webrick/SAPI use and
+Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; HTTP/3 is outside its supported Webrick integration scope. A host that selects the Runwire runtime bridge
+provides a compatible Runwire 4.0.1+ installation; ordinary Webrick/SAPI use and
 Webrick's direct runtime adapters do not require it. When the host also uses
 InterMix's Runwire integration, Webrick borrows that exact request/scope context
 instead of opening a parallel DI scope.
@@ -201,12 +205,14 @@ boundary outside runtime-writable artifact paths.
 
 ## Persistent runtimes
 
-Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman integrations use
+**Breaking change:** Direct Workerman integration has been removed. Migrate to Runwire 4.0.1+ using a supported runtime driver, or use the standalone SAPI integration. Runwire does not provide a Workerman driver.
+
+Webrick's direct Swoole/OpenSwoole and RoadRunner integrations use
 `RuntimeAdapterInterface` and `RuntimeServer`. Runtime choice is explicit at
 worker bootstrap; Webrick does not perform per-request environment or extension
 discovery.
 
-Runwire 3.0+ is an optional alternative host runtime. A Runwire-hosted Webrick
+Runwire 4.0.1+ is an optional alternative host runtime. A Runwire-hosted Webrick
 application composes `RunwireRuntimeApplicationFactory` /
 `RunwireRuntimeApplication` with `RuntimeServer` and `RunwireRuntimeAdapter`
 around the same compiled kernel. Runwire remains authoritative for runtime
@@ -222,8 +228,7 @@ Classic synchronous SAPIs use `DefaultEmitter`; CLI uses `CliEmitter`. If a host
 framework owns response emission, return/adapt the Webrick response instead of
 emitting it twice.
 
-See [`docs/deployments/runwire.rst`](docs/deployments/runwire.rst) for the Runwire
-and Foundation/application handoff contract.
+See the Runwire deployment guide in the [Webrick documentation](https://docs.infocyph.com/projects/webrick/) for the host/application handoff contract.
 
 ## Matcher cache tooling
 
@@ -241,6 +246,8 @@ Clear matcher cache artifacts with:
 ```bash
 php ./webrick route:clear --matcher=sharded --cache=.route-cache --aggressive=1
 ```
+
+Rebuild existing Fused (format 19) and Sharded (format 21) route caches when upgrading. Adaptive dynamic buckets now persist only their selected dispatch representation; Sharded retains collision-resistant shard identities. Build and publish the replacement artifacts before serving traffic. Stale formats are rejected.
 
 Compiled production release artifacts are a separate concern and are produced
 through `ReleaseCompiler`.
@@ -311,8 +318,12 @@ acceptance is tested without making either project a Webrick dependency.
 
 Use same-run ratios against controls and judge sustainable successful full HTTP
 throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
-release diagnostics; tune production code only when representative measurements
-show a regression.
+diagnostics, not an end-to-end throughput claim. Routine PR CI runs QA,
+static/security analysis, functional integration, harness self-tests and
+package checks. Security & Standards runs on ordinary pull requests,
+main/master pushes, schedules and manual dispatch. Timed PHPForge benchmarks,
+HTTP A/B, A/A and extended soak are deferred; dedicated performance workflows
+are retained for explicit manual dispatch. Functional integration remains active.
 
 ## Security
 

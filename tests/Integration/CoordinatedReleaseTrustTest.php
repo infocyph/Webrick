@@ -102,3 +102,56 @@ test('coordinated release detects tampered executable router bytes before requir
         cleanTestCache($directory);
     }
 });
+
+test('coordinated release rejects missing or non-string artifact identities', function (string $section, string $field, string|int|bool|null $value): void {
+    $directory = sys_get_temp_dir() . '/webrick-release-fields-' . bin2hex(random_bytes(8));
+    if (!mkdir($directory, 0700)) {
+        throw new RuntimeException('Unable to create release metadata fixture.');
+    }
+
+    $manifestPath = $directory . '/release.json';
+    $builder = ContainerBuilder::create('webrick.release.fields.' . bin2hex(random_bytes(4)));
+
+    try {
+        $manifest = new ReleaseCompiler()->compile(
+            builder: $builder,
+            register: static function (Registrar $registrar): void {
+                $registrar->get('/safe', static fn(): Response => Response::plaintext('safe', 200));
+            },
+            environment: 'production',
+            configFingerprint: 'release-fields',
+            intermixPath: $directory . '/intermix.php',
+            routerPath: $directory . '/router.php',
+            releaseManifestPath: $manifestPath,
+        );
+        $metadata = $manifest[$section] ?? null;
+        if (!is_array($metadata)) {
+            throw new UnexpectedValueException('Missing compiled metadata.');
+        }
+        if ($value === null) {
+            unset($metadata[$field]);
+        } else {
+            $metadata[$field] = $value;
+        }
+        $manifest[$section] = $metadata;
+        $manifest['release_fingerprint'] = ReleaseCompiler::fingerprintManifest($manifest);
+        file_put_contents($manifestPath, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        expect(fn() => new ReleaseArtifactLoader()->load(
+            $builder, $manifestPath, 'production', 'release-fields',
+        ))->toThrow(UnexpectedValueException::class);
+    } finally {
+        cleanTestCache($directory);
+    }
+})->with([
+    ['intermix', 'path', null],
+    ['intermix', 'digest', 42],
+    ['intermix', 'graph', 'invalid'],
+    ['intermix', 'build', null],
+    ['intermix', 'artifact', false],
+    ['webrick', 'path', null],
+    ['webrick', 'meta', false],
+    ['webrick', 'digest', 'invalid'],
+    ['webrick', 'fingerprint', null],
+    ['webrick', 'routes', -1],
+]);

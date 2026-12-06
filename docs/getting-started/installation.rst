@@ -12,8 +12,8 @@ Install
 
 Core runtime dependencies are intentionally small:
 
-- PHP 8.4+
-- InterMix ``^11.2.1``
+- PHP 8.4+ (hosted CI covers 8.4, 8.5 and 8.6) and ``ext-filter``
+- InterMix ``^11.3``
 - PSR cache/log contracts used by portable integrations
 
 ArrayKit is not a mandatory Webrick dependency. CacheLayer, PSR-7 interfaces/factories, OpenTelemetry SDK/exporters and persistent-server packages remain optional.
@@ -107,7 +107,7 @@ Webrick 6 release metadata uses xxh128 deployment identities:
 - ``webrick.digest`` for Webrick artifact deployment identity;
 - ``webrick.fingerprint`` for ``CompiledRouterKernel::fromPrevalidatedArtifact()``.
 
-There is no legacy ``sha256`` release-metadata compatibility path in Webrick 6.
+Current coordinated manifests additionally carry ``source_sha256`` identities for executable artifact integrity. Older compatible xxh128 metadata remains readable; obsolete algorithm-specific ``sha256`` field names from pre-6 manifests are not accepted.
 
 For a standalone compiled synchronous SAPI, prefer ``$kernel->handle()`` without eagerly creating ``Request::fromGlobals()``. The compiled kernel creates a full request only when the matched execution plan requires one, and ``DefaultEmitter`` can emit without a request object by consulting SAPI globals for method-sensitive behavior.
 

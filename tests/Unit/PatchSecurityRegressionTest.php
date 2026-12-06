@@ -118,6 +118,10 @@ test('response cache subtracts existing response age from freshness', function (
 });
 
 test('response cache treats incomplete payloads as misses', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(true);
     $item->method('get')->willReturn(['s' => 200]);
@@ -163,7 +167,7 @@ test('multiplexed SAPI responses exclude connection-specific fields', function (
     expect($emitter->headers)->not->toHaveKey('Connection')->not->toHaveKey('Transfer-Encoding')
         ->not->toHaveKey('X-Hop')->not->toHaveKey('Te')
         ->and($emitter->headers['X-Valid'])->toBe('yes');
-})->with(['HTTP/2', 'HTTP/3']);
+})->with(['HTTP/2', 'HTTP/2.0', 'HTTP/9']);
 
 test('cookie serialization rejects invalid names after public mutation', function (): void {
     $cookie = Cookie::make('valid');
@@ -180,6 +184,10 @@ test('Forwarded authority parsing preserves valid quoted IPv6 and case insensiti
 });
 
 test('cached responses include resident time in Age', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $item = $this->createMock(CacheItemInterface::class);
     $item->method('isHit')->willReturn(true);
     $item->method('get')->willReturn([
@@ -216,6 +224,10 @@ test('absolute signature verification cannot degrade to a relative signature', f
 });
 
 test('PSR bridge preserves an explicitly supplied request target', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $streams = $this->createMock(StreamFactoryInterface::class);
     $streams->method('createStream')->willReturn($this->createMock(StreamInterface::class));
     $target = $this->createMock(ServerRequestInterface::class);
@@ -230,6 +242,10 @@ test('PSR bridge preserves an explicitly supplied request target', function (): 
 });
 
 test('PSR bridge enforces the native streaming chunk contract', function (): void {
+    if (PHP_SAPI !== 'cli') {
+        throw new LogicException('PHPUnit mocks require the CLI test runner.');
+    }
+
     $target = $this->createMock(ResponseInterface::class);
     $target->method('withProtocolVersion')->willReturnSelf();
     $factory = $this->createMock(ResponseFactoryInterface::class);
@@ -240,7 +256,7 @@ test('PSR bridge enforces the native streaming chunk contract', function (): voi
     expect(fn(): ResponseInterface => $bridge->response($source, $factory))->toThrow(UnexpectedValueException::class);
 });
 
-test('native response filtering preserves HTTP1 and strips HTTP2 and HTTP3 connection fields', function (): void {
+test('native response filtering preserves HTTP1 and strips multiplexed connection fields', function (): void {
     $response = Response::create('body', headers: ['Connection' => 'X-Hop', 'X-Hop' => 'private', 'TE' => 'trailers', 'X-Valid' => 'yes']);
 
     expect(ResponseWriterSupport::headerMap($response, false))->toHaveKey('X-Hop')->toHaveKey('Te')
@@ -277,3 +293,20 @@ test('late Vary requirements cannot store a tenant response under an unvaried ke
     expect((string) $middleware($first, $next)->getBody())->toBe('tenant-one')
         ->and((string) $middleware($second, $next)->getBody())->toBe('tenant-two');
 })->with([true, false]);
+
+
+test('request framing remains validated when body size enforcement is disabled or method is excluded', function (string $method, int $limit): void {
+    $middleware = new RequestLimitsMiddleware(maxBodyBytes: $limit);
+
+    foreach ([
+        ['Content-Length' => 'invalid'],
+        ['Content-Length' => '4', 'Transfer-Encoding' => 'chunked'],
+    ] as $headers) {
+        $request = new Request($method, '/', headers: $headers, body: new StringBody('body'));
+        expect(fn() => $middleware($request, static fn(): Response => Response::create('unreachable')))
+            ->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
+    }
+
+    $request = new Request($method, '/', headers: ['Content-Length' => '4'], body: new StringBody('body'));
+    expect($middleware($request, static fn(): Response => Response::create('accepted'))->getStatusCode())->toBe(200);
+})->with([['GET', 1], ['POST', 0]]);

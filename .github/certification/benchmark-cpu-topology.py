@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 
-def split_cores(topology):
-    """Allocate disjoint physical cores, sharing observer with client only on 2-core hosts."""
+def split_cores(topology, single_client=False):
+    """Separate physical roles where possible; isolate single-client scheduling on SMT."""
     groups = {}
     for cpu, core in topology.items():
         groups.setdefault(core, []).append(cpu)
@@ -23,6 +23,12 @@ def split_cores(topology):
         observers = clients[:]
         servers = sorted(groups[cores[0]])
         quality = "two_physical_cores_observer_shares_client"
+        if single_client and len(clients) > 1:
+            # c1/c5 use one wrk event loop. Avoid migrating it across siblings
+            # or scheduling observer work on its logical CPU.
+            observers = clients[1:]
+            clients = clients[:1]
+            quality = "two_physical_cores_separate_logical_client_observer"
     if not servers or not clients or not observers:
         raise ValueError("Missing benchmark CPU role")
     if set(servers) & set(clients) or set(servers) & set(observers):
@@ -50,6 +56,12 @@ def self_test():
     assert split_cores(siblings) == (
         [0, 2], [1, 3], [1, 3], "two_physical_cores_observer_shares_client"
     )
+    assert split_cores(siblings, single_client=True) == (
+        [0, 2], [1], [3], "two_physical_cores_separate_logical_client_observer"
+    )
+    assert split_cores({0: (0, 0), 1: (0, 1)}, single_client=True) == (
+        [0], [1], [1], "two_physical_cores_observer_shares_client"
+    )
     two_sockets = {0: (0, 0), 1: (1, 0), 2: (0, 1), 3: (1, 1)}
     server, client, observer, quality = split_cores(two_sockets)
     assert server == [0, 2]
@@ -75,7 +87,8 @@ def main():
     if len(sys.argv) != 3 or sys.argv[1] != "--output":
         raise SystemExit("Usage: benchmark-cpu-topology.py --output <affinity evidence file>")
     topology = live_topology()
-    servers, clients, observers, quality = split_cores(topology)
+    single_client = os.environ.get("CERT_CONCURRENCY") in ("1", "5")
+    servers, clients, observers, quality = split_cores(topology, single_client=single_client)
     settings = {
         "CERT_SERVER_CPUS": ",".join(map(str, servers)),
         "CERT_LOAD_CPUS": ",".join(map(str, clients)),
@@ -93,7 +106,7 @@ def main():
     with output.open("w", encoding="utf-8") as evidence:
         evidence.write(f"allowed_cpu_set={','.join(map(str, sorted(topology)))}\n")
         evidence.write(f"physical_core_groups={len(set(topology.values()))}\n")
-        evidence.write("note=two-core hosts share observer and client CPU; calibration must prove repeatability\n")
+        evidence.write("note=two-core hosts share observer and client physical core; calibration must prove repeatability\n")
         for cpu, core in sorted(topology.items()):
             evidence.write(f"cpu{cpu}_socket_core={core[0]},{core[1]}\n")
         for key, value in settings.items():

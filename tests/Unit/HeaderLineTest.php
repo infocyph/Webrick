@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Infocyph\Webrick\Response\Headers\HeaderPolicy;
 use Infocyph\Webrick\Support\HeaderLine;
+use Infocyph\Webrick\Support\VaryContext;
 
 it('keeps valid HTTP response header values unchanged', function (): void {
     expect(HeaderLine::validated('Content-Type', 'text/plain; charset=utf-8'))
@@ -44,4 +46,15 @@ it('rejects header-name delimiters and permits obs-text values without rewriting
     }
 
     expect(HeaderLine::validated('X-Bytes', "\x80\xff"))->toBe("X-Bytes: \x80\xff");
+});
+
+it('normalizes and deduplicates vary tokens consistently', function (): void {
+    $context = new VaryContext;
+    $context->add('accept-ENCODING, origin', 'ACCEPT-encoding, X--test', ' *, ');
+
+    expect($context->all())->toBe(['Accept-Encoding', 'Origin', 'X--Test', '*'])
+        ->and(HeaderPolicy::mergeCsv('Vary', 'accept-ENCODING, origin', 'ACCEPT-encoding, X--test, *'))
+        ->toBe('Accept-Encoding, Origin, X--Test, *');
+    $context->clear();
+    expect($context->all())->toBe([]);
 });

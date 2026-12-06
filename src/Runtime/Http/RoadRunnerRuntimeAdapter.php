@@ -8,6 +8,7 @@ use Closure;
 use Generator;
 use Infocyph\Webrick\Interop\Psr7\PsrBodyStreamAdapter;
 use Infocyph\Webrick\Request\Core\UploadedFile;
+use Infocyph\Webrick\Request\Core\UploadedFileCollection;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
@@ -116,7 +117,7 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
     {
         $nativeRequest = $context->nativeRequest;
         $http2 = $nativeRequest instanceof ServerRequestInterface
-            && in_array($nativeRequest->getProtocolVersion(), ['2', '2.0', '3', '3.0'], true);
+            && ResponseWriterSupport::isMultiplexedProtocol('HTTP/' . $nativeRequest->getProtocolVersion());
         $headers = ResponseWriterSupport::headerMap($response, $http2);
         $size = ResponseWriterSupport::knownLength($response);
         if (!isset($headers['Content-Length']) && $size !== null) {
@@ -191,11 +192,11 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
 
     /**
      * @param array<array-key,mixed> $files
-     * @return array<string,UploadedFile|array<array-key,mixed>>
+     * @return array{}|UploadedFileCollection
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      */
-    private static function mapUploadedFiles(array $files): array
+    private static function mapUploadedFiles(array $files): array|UploadedFileCollection
     {
         $out = [];
         foreach ($files as $name => $file) {
@@ -208,7 +209,7 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
             }
         }
 
-        return $out;
+        return $out === [] ? [] : new UploadedFileCollection($out);
     }
 
     /**
@@ -233,10 +234,12 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
             return null;
         }
 
+        $error = $file->getError();
+
         return new UploadedFile(
-            new PsrBodyStreamAdapter($file->getStream()),
+            $error === UPLOAD_ERR_OK ? new PsrBodyStreamAdapter($file->getStream()) : '',
             $file->getSize(),
-            $file->getError(),
+            $error,
             $file->getClientFilename(),
             $file->getClientMediaType(),
         );

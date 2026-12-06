@@ -30,7 +30,11 @@ function webrick_checked_scope_marker(mixed $value): WebrickRuntimeScopedMarker
     return $value;
 }
 
-/** @return array{RuntimeContainerInterface,InterMixRuntime} */
+/**
+ * @return array{RuntimeContainerInterface,InterMixRuntime}
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
+ */
 function webrick_runtime_scope_fixture(): array
 {
     $builder = ContainerBuilder::create('webrick.runtime.scope.' . bin2hex(random_bytes(6)));

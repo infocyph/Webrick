@@ -112,11 +112,12 @@ final readonly class ResponseWriterSupport
         }
     }
 
-    /** A host may expose an unknown or malformed SERVER_PROTOCOL value. */
+    /** Defensively filter connection-specific fields for HTTP major versions above one. */
     public static function isMultiplexedProtocol(mixed $protocol): bool
     {
         return is_string($protocol)
-            && (str_starts_with($protocol, 'HTTP/2') || str_starts_with($protocol, 'HTTP/3'));
+            && str_starts_with($protocol, 'HTTP/')
+            && (int) substr($protocol, 5) >= 2;
     }
 
     public static function knownLength(Response $response): ?int

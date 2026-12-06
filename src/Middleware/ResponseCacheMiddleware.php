@@ -19,7 +19,7 @@ use RuntimeException;
 /** Small shared response micro-cache using native string response bodies. */
 final readonly class ResponseCacheMiddleware
 {
-    private const string CACHE_KEY_PREFIX = 'webrick.hr.v5.';
+    private const string CACHE_KEY_PREFIX = 'webrick.hr.v6.';
 
     private CachePolicy $policy;
 
@@ -137,15 +137,7 @@ final readonly class ResponseCacheMiddleware
 
     private function canonicalHeaderToken(string $token): string
     {
-        $token = trim($token);
-        if ($token === '') {
-            return '';
-        }
-
-        return implode('-', array_map(
-            static fn(string $part): string => $part === '' ? '' : ucfirst(strtolower($part)),
-            explode('-', $token),
-        ));
+        return ucwords(strtolower(trim($token)), '-');
     }
 
     /**
@@ -159,10 +151,9 @@ final readonly class ResponseCacheMiddleware
             return true;
         }
 
-        $keyed = $varyPairs;
         foreach (explode(',', $vary) as $token) {
             $name = $this->canonicalHeaderToken($token);
-            if ($name === '' || $name === '*' || $name === 'Authorization' || $name === 'Cookie' || !isset($keyed[$name])) {
+            if ($name === '' || $name === '*' || $name === 'Authorization' || $name === 'Cookie' || !isset($varyPairs[$name])) {
                 return false;
             }
         }
@@ -196,21 +187,19 @@ final readonly class ResponseCacheMiddleware
         $query = $this->includeQuery ? $uri->getQuery() : '';
 
         ksort($pairs, SORT_STRING);
-        $nul = "\0";
-        $buffer = $method . $nul
-            . $scheme . $nul
-            . $host . $nul
-            . ($uri->getPath() ?: '/') . $nul
-            . $query . $nul
-            . $this->stringFromMixed($req->getAttribute('negotiated.type', ''), '') . $nul
-            . $this->stringFromMixed($req->getAttribute('negotiated.charset', ''), '') . $nul
-            . $this->stringFromMixed($req->getAttribute('locale', ''), '');
+        $identity = [
+            $method,
+            $scheme,
+            $host,
+            $uri->getPath() ?: '/',
+            $query,
+            $this->stringFromMixed($req->getAttribute('negotiated.type', ''), ''),
+            $this->stringFromMixed($req->getAttribute('negotiated.charset', ''), ''),
+            $this->stringFromMixed($req->getAttribute('locale', ''), ''),
+            $pairs,
+        ];
 
-        foreach ($pairs as $name => $value) {
-            $buffer .= $nul . $name . $nul . $value;
-        }
-
-        return self::CACHE_KEY_PREFIX . rtrim(strtr(base64_encode(hash('sha256', $buffer, true)), '+/', '-_'), '=');
+        return self::CACHE_KEY_PREFIX . rtrim(strtr(base64_encode(hash('sha256', serialize($identity), true)), '+/', '-_'), '=');
     }
 
     /** @return array{s:int,h:array<string,list<string>>,b:string,pv:string,rp:string,t:int} */

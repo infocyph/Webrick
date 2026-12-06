@@ -1,7 +1,7 @@
 Runwire Runtime Performance
 ===========================
 
-Webrick 6 carries forward a focused PHPBench fixture for the optional Runwire 3 runtime bridge in ``benchmarks/RunwireRuntimeBench.php``. The purpose is to keep the adapter, request-promotion, scope and response-writing costs visible without adding a second benchmark harness or a production dependency.
+Webrick 6 carries forward a focused PHPBench fixture for the optional Runwire 4 runtime bridge in ``benchmarks/RunwireRuntimeBench.php``. The purpose is to keep the adapter, request-promotion, scope and response-writing costs visible without adding a second benchmark harness or a production dependency.
 
 Measurement setup
 -----------------
@@ -64,14 +64,14 @@ That earlier release review required **no production-code tuning**. Preserving t
 Benchmark limits
 ----------------
 
-The current Webrick workflow uploads raw PHP 8.4 and PHP 8.5 benchmark artifacts, but this repository does not configure a checked-in ``benchmark_result_file`` / ``benchmark_baseline_file`` pair for PHPForge's automatic regression comparison. The benchmark job therefore records and validates execution, while release decisions still require direct inspection of the measured bridge costs and representative application benchmarks.
+The PHPForge matrix covers PHP 8.4, 8.5 and 8.6 and uploads raw benchmark artifacts, but this repository does not configure a checked-in ``benchmark_result_file`` / ``benchmark_baseline_file`` pair for PHPForge's automatic regression comparison. The benchmark job therefore records and validates execution, while release decisions still require direct inspection of the measured bridge costs and representative application benchmarks.
 
 Do not turn the numbers above into universal latency budgets. For production decisions, measure the selected Runwire host/driver with representative routes, middleware, request/response sizes, concurrency, transport protocol, OPcache settings and real downstream work. End-to-end throughput, p50/p95/p99 latency, failures, CPU and memory remain the authoritative deployment measures.
 
 Release decision
 ----------------
 
-For Webrick 6's Runwire adapter release:
+For the historical Runwire 2.1 adapter review (not current Runwire 4 certification):
 
 - no new runtime dependency was introduced for performance work;
 - no production runtime code was changed solely to chase microbenchmark numbers;
@@ -79,3 +79,8 @@ For Webrick 6's Runwire adapter release:
 - zero-scope compiled routes remain free of InterMix request-scope work;
 - Runwire remains the transport/lifecycle owner and Webrick does not add a competing scheduler or buffering layer;
 - future tuning should require a reproducible regression in this fixture or representative end-to-end application measurements.
+
+Current release qualification
+-----------------------------
+
+The historical microbenchmark values above do not establish current Runwire 4 throughput or p99. Hosted full runtime certification is an optional diagnostic after ordinary QA passes, not a current release gate. The reviewed same-runtime reference uses the same admission implementation and identical resolved Composer locks; the historical 6.0.4 comparison has a separate legacy reference profile. Record exact source revisions and measured dependency locks. See :doc:`testing` for the optional measurement workflow and budgets.

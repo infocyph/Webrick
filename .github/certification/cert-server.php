@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Infocyph\InterMix\DI\ContainerBuilder;
 use Infocyph\Runwire\Http\Headers;
-use Infocyph\Runwire\Http\Http3\Http3Options;
 use Infocyph\Runwire\Http\HttpRequest;
 use Infocyph\Runwire\Http\ResponseWriterInterface;
 use Infocyph\Runwire\Network\TlsOptions;
@@ -89,6 +88,9 @@ function certification_artifacts(string $root): array
     ];
 }
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ */
 function certification_builder(): ContainerBuilder
 {
     $builder = ContainerBuilder::create('webrick.runtime.certification');
@@ -112,6 +114,8 @@ function certification_cleanup_artifact(string $path): void
  * @throws \InvalidArgumentException
  * @throws \RuntimeException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function certification_prepare(string $root): void
 {
@@ -250,13 +254,11 @@ function certification_prepare(string $root): void
         }
     }
     $report = $builder->compile($paths['intermix']);
-    if (isset($report['graph'])) {
-        if (file_put_contents(
-            $paths['intermix'] . '.release.php',
-            "<?php\n\nreturn " . var_export($report['graph'], true) . ";\n",
-        ) === false) {
-            throw new RuntimeException('Unable to write certification deployment graph identity.');
-        }
+    if (file_put_contents(
+        $paths['intermix'] . '.release.php',
+        "<?php\n\nreturn " . var_export($report['graph'], true) . ";\n",
+    ) === false) {
+        throw new RuntimeException('Unable to write certification deployment graph identity.');
     }
     new RouterArtifactCompiler()->compile($build, $paths['router']);
 }
@@ -265,6 +267,8 @@ function certification_prepare(string $root): void
  * @throws \InvalidArgumentException
  * @throws \RuntimeException
  * @throws \LogicException
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
  */
 function certification_kernel(string $root): CompiledRouterKernel
 {
@@ -363,7 +367,6 @@ function certification_runwire(
     string $address,
     ?string $tlsCertificate,
     ?string $tlsKey,
-    bool $http3,
     int $workers,
     int $recycleRequests,
     int $recycleSeconds,
@@ -396,12 +399,6 @@ function certification_runwire(
             privateKey: $tlsKey,
             alpnProtocols: ['h2', 'http/1.1'],
         ));
-    }
-    if ($http3) {
-        if ($tlsCertificate === null) {
-            throw new RuntimeException('HTTP/3 certification requires TLS certificate and key paths.');
-        }
-        $definition = $definition->withHttp3(new Http3Options());
     }
 
     $runtime = Runtime::create(new RuntimeOptions(
@@ -495,7 +492,6 @@ if ($command !== 'runwire') {
 $address = (string) ($arguments['address'] ?? '127.0.0.1:18081');
 $tlsCertificate = isset($arguments['tls-cert']) ? realpath((string) $arguments['tls-cert']) : null;
 $tlsKey = isset($arguments['tls-key']) ? realpath((string) $arguments['tls-key']) : null;
-$http3 = filter_var($arguments['http3'] ?? false, FILTER_VALIDATE_BOOL);
 $workers = max(1, min(32, (int) ($arguments['workers'] ?? 1)));
 $recycleRequests = max(0, (int) ($arguments['recycle'] ?? 0));
 $recycleSeconds = max(0, (int) ($arguments['recycle-seconds'] ?? 0));
@@ -506,7 +502,6 @@ certification_runwire(
     $address,
     $tlsCertificate === false ? null : $tlsCertificate,
     $tlsKey === false ? null : $tlsKey,
-    $http3,
     $workers,
     $recycleRequests,
     $recycleSeconds,

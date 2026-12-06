@@ -211,7 +211,12 @@ final readonly class GatewayHardeningMiddleware
             return $response;
         }
 
-        $location = trim($response->getHeaderLine('Location'));
+        $locations = $response->getHeader('Location');
+        if (count($locations) !== 1) {
+            throw HttpException::badRequest('Ambiguous redirect target');
+        }
+
+        $location = trim($locations[0]);
         $parts = $this->parseRedirectTarget($location);
         $host = $parts['host'] ?? null;
         if ($host !== null && $host !== '' && !$this->redirectHostAllowed($host, $req->getUri()->getHost())) {

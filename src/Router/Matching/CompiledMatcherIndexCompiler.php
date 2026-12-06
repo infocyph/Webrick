@@ -15,9 +15,9 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * combined into MARK-based PCRE chunks, while callable/arbitrary-regex routes
  * remain individual fallback steps that act as precedence barriers.
  *
- * Rich route payload/named-capture data remains available for matchOutcome(),
- * while compact production dispatch receives deterministic scalar route IDs
- * plus a positional branch-reset PCRE that avoids named-capture bookkeeping.
+ * Emit compact IR directly: a central payload table, deterministic scalar
+ * route IDs and positional PCRE with ordered user-visible parameter names.
+ * Rich results resolve the same winning ID from the central table.
  * Large all-PCRE families may additionally receive a build-time-selected
  * literal-segment discriminator when it sharply reduces the candidate set.
  *
@@ -27,17 +27,20 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * identifies every canonical route shape; ambiguous families retain the
  * general cross-method fallback so 405/OPTIONS semantics stay exact.
  *
- * @phpstan-type RouteValue mixed
+ * @phpstan-type RouteValue CompiledRoute|array<array-key,mixed>|string
+ * @psalm-type RouteValue = CompiledRoute|array<array-key,mixed>|string
  * @phpstan-type SegmentSpec array<string,mixed>
  * @phpstan-type CanonicalDynamicEntry array{segments:list<SegmentSpec>,verbs:array<string,RouteValue>}
- * @phpstan-type FastRouteEntry array{route:RouteValue,id:int,params:array<string,string>,fast_params:list<string>}
- * @phpstan-type PcreStep array{type:'pcre',regex:string,fast_regex:string,routes:array<string,FastRouteEntry>}
+ * @phpstan-type PreparedDynamicEntry array{segments:list<SegmentSpec>,verbs:array<string,RouteValue>,pattern:array{0:string,1:list<string>}|null}
+ * @phpstan-type PreparedRoute array{segments:list<SegmentSpec>,id:int,pattern:array{0:string,1:list<string>}|null}
+ * @phpstan-import-type MatcherGroup from CompiledMatcherFastEngine
+ * @phpstan-type PcreStep array{type:'pcre',regex:string,routes:array<string,FastDispatchEntry>}
  * @phpstan-type FastDispatchEntry array{id:int,params:list<string>}
  * @phpstan-type FastDispatchStep array{regex:string,routes:array<string,FastDispatchEntry>}
- * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>}
+ * @phpstan-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
  * @phpstan-type AllowedLiteralEntry array{regex:string,methods:list<string>}
  * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
- * @phpstan-type FallbackStep array{type:'fallback',segments:list<SegmentSpec>,route:RouteValue,id:int}
+ * @phpstan-type FallbackStep array{type:'fallback',segments:list<SegmentSpec>,id:int}
  * @phpstan-type DynamicStep PcreStep|FallbackStep
  * @phpstan-type DynamicBucket array{steps:list<DynamicStep>,fast_dispatch?:FastDispatch}
  */
@@ -50,6 +53,8 @@ final readonly class CompiledMatcherIndexCompiler
      */
     public const int DEFAULT_CHUNK_SIZE = 48;
 
+    public const int MAX_DECISION_DEPTH = 8;
+
     /**
      * @throws \InvalidArgumentException
      */
@@ -61,8 +66,82 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param array<string,array{static:array<string,array<string,mixed>>,dynamic:array<int,array<string,array<string,CanonicalDynamicEntry>>>}> $indexes
-     * @return array<string,array{static:array<string,array<string,RouteValue>>,static_ids:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<string,DynamicBucket>>>,dynamic_allowed:array<int,array<string,AllowedBucket>>}>
+     * @param list<array{segments:list<SegmentSpec>, ...}> $routes
+     * @return array{segment:int,distinct:int,largest:int}|null
+     */
+    public static function bestLiteralSegment(array $routes): ?array
+    {
+        if ($routes === []) {
+            return null;
+        }
+
+        $best = null;
+        $bestScore = [PHP_INT_MAX, 0];
+        foreach ($routes[0]['segments'] as $segment => $_spec) {
+            $values = [];
+            $largest = 0;
+            foreach ($routes as $route) {
+                $literal = self::literalSegment($route['segments'], $segment);
+                if ($literal === null) {
+                    continue 2;
+                }
+                $count = $values[$literal] = ($values[$literal] ?? 0) + 1;
+                $largest = max($largest, $count);
+            }
+
+            $distinct = count($values);
+            $score = [$largest, -$distinct];
+            if ($score < $bestScore) {
+                $best = ['segment' => $segment, 'distinct' => $distinct, 'largest' => $largest];
+                $bestScore = $score;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * @template T of array{segments:list<SegmentSpec>, ...}
+     * @param list<T> $routes
+     * @return array<array-key,non-empty-list<T>>
+     * @throws \UnexpectedValueException
+     */
+    public static function partitionLiteralRoutes(array $routes, int $segment): array
+    {
+        $groups = [];
+        foreach ($routes as $entry) {
+            $key = self::literalSegment($entry['segments'], $segment)
+                ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
+            $groups[$key][] = $entry;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Select a beneficial, disjoint split; stop on small or heavily skewed families.
+     *
+     * @param list<array{segments:list<SegmentSpec>, ...}> $routes
+     */
+    public static function selectLiteralSplit(array $routes, int $depth, int $chunkSize): ?int
+    {
+        $count = count($routes);
+        $threshold = $depth === 0 ? $chunkSize : max(1, intdiv($chunkSize, 2));
+        if ($depth >= self::MAX_DECISION_DEPTH || $count <= $threshold) {
+            return null;
+        }
+
+        $selection = self::bestLiteralSegment($routes);
+        if ($selection === null || $selection['distinct'] < 2 || $selection['largest'] > $count - intdiv($count + 3, 4)) {
+            return null;
+        }
+
+        return $selection['segment'];
+    }
+
+    /**
+     * @param array<string,array{static:array<string,array<string,RouteValue>>,dynamic:array<int,array<array-key,array<string,CanonicalDynamicEntry>>>}> $indexes
+     * @return array<string,MatcherGroup>
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
@@ -70,18 +149,20 @@ final readonly class CompiledMatcherIndexCompiler
     {
         $compiled = [];
         foreach ($indexes as $host => $index) {
-            [$static, $staticIds, $staticAllowed] = $this->compileStatic($index['static']);
-            [$dynamic, $dynamicAllowed] = $this->compileDynamic($index['dynamic']);
+            $routes = [];
+            [$static, $staticAllowed] = $this->compileStatic($index['static'], $routes);
+            [$dynamic, $dynamicAllowed] = $this->compileDynamic($index['dynamic'], $routes);
+            ksort($routes, SORT_NUMERIC);
             $compiled[$host] = [
+                'routes' => $routes,
                 'static' => $static,
-                'static_ids' => $staticIds,
                 'static_allowed' => $staticAllowed,
                 'dynamic' => $dynamic,
                 'dynamic_allowed' => $dynamicAllowed,
             ];
         }
 
-        return $compiled;
+        return CompactMatcherIndexValidator::validateHosts($compiled);
     }
 
     /**
@@ -109,36 +190,6 @@ final readonly class CompiledMatcherIndexCompiler
     private static function balancedChunkSize(int $count, int $parts): int
     {
         return max(1, (int) ceil($count / $parts));
-    }
-
-    /**
-     * @param list<array{segments:list<SegmentSpec>, ...}> $routes
-     * @return array{segment:int,distinct:int}|null
-     */
-    private static function bestLiteralSegment(array $routes): ?array
-    {
-        if ($routes === []) {
-            return null;
-        }
-
-        $best = null;
-        foreach ($routes[0]['segments'] as $segment => $_spec) {
-            $values = [];
-            foreach ($routes as $route) {
-                $literal = self::literalSegment($route['segments'], $segment);
-                if ($literal === null) {
-                    continue 2;
-                }
-                $values[$literal] = true;
-            }
-
-            $distinct = count($values);
-            if ($best === null || $distinct > $best['distinct']) {
-                $best = ['segment' => $segment, 'distinct' => $distinct];
-            }
-        }
-
-        return $best;
     }
 
     /**
@@ -182,6 +233,29 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
+     * @param array<string,CanonicalDynamicEntry> $entries
+     * @param array<string,string> $fragments
+     * @return array<string,PreparedDynamicEntry>
+     * @throws \LogicException
+     * @throws \UnexpectedValueException
+     */
+    private static function prepareDynamicEntries(array $entries, array &$fragments): array
+    {
+        $prepared = [];
+        foreach ($entries as $path => $entry) {
+            $segments = $entry['segments'];
+            $prepared[$path] = [
+                ...$entry,
+                'pattern' => CompiledMatcherPatternCompiler::isCompilable($segments)
+                    ? CompiledMatcherPatternCompiler::positionalPattern($segments, $fragments)
+                    : null,
+            ];
+        }
+
+        return $prepared;
+    }
+
+    /**
      * @throws \UnexpectedValueException
      */
     private static function routeIndex(mixed $route): int
@@ -204,24 +278,25 @@ final readonly class CompiledMatcherIndexCompiler
      * most one canonical shape, so its complete method set can be returned
      * without losing overlapping-route Allow semantics.
      *
-     * @param array<string,CanonicalDynamicEntry> $entries
+     * @param array<string,PreparedDynamicEntry> $entries
+     * @param array<string,string> $fragments
      * @return AllowedBucket
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
-    private function compileAllowedBucket(array $entries): array
+    private function compileAllowedBucket(array $entries, array &$fragments): array
     {
         $routeCount = count($entries);
         $routes = array_values($entries);
         if ($routeCount === 1) {
             $entry = $routes[0];
-            if (!CompiledMatcherPatternCompiler::isCompilable($entry['segments'])) {
+            if ($entry['pattern'] === null) {
                 return ['type' => 'fallback'];
             }
 
             return [
                 'type' => 'single',
-                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments']),
+                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments'], $fragments),
                 'methods' => self::allowedMethods($entry['verbs']),
             ];
         }
@@ -230,7 +305,7 @@ final readonly class CompiledMatcherIndexCompiler
         }
 
         foreach ($routes as $entry) {
-            if (!CompiledMatcherPatternCompiler::isCompilable($entry['segments'])) {
+            if ($entry['pattern'] === null) {
                 return ['type' => 'fallback'];
             }
         }
@@ -245,7 +320,7 @@ final readonly class CompiledMatcherIndexCompiler
             $literal = self::literalSegment($entry['segments'], $selection['segment'])
                 ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
             $groups[$literal] = [
-                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments']),
+                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments'], $fragments),
                 'methods' => self::allowedMethods($entry['verbs']),
             ];
         }
@@ -254,29 +329,7 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param non-empty-list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}> $routes
-     * @return non-empty-list<FastDispatchStep>
-     * @throws \LogicException
-     * @throws \UnexpectedValueException
-     */
-    private function compileBalancedFastDispatchSteps(array $routes): array
-    {
-        $count = count($routes);
-        $parts = max(1, (int) round($count / $this->chunkSize));
-        $size = self::balancedChunkSize($count, $parts);
-        $steps = [];
-
-        foreach (array_chunk($routes, $size) as $chunk) {
-            $steps[] = $this->compileFastDispatchStep($chunk);
-        }
-
-        // Non-empty routes and a positive chunk size produce at least one step.
-        /** @var non-empty-list<FastDispatchStep> $steps */
-        return $steps;
-    }
-
-    /**
-     * @param non-empty-list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}> $routes
+     * @param non-empty-list<PreparedRoute> $routes
      * @return non-empty-list<PcreStep>
      * @throws \LogicException
      * @throws \UnexpectedValueException
@@ -289,7 +342,7 @@ final readonly class CompiledMatcherIndexCompiler
         $steps = [];
 
         foreach (array_chunk($routes, $size) as $chunk) {
-            $steps[] = $this->compilePcreStep($chunk);
+            $steps[] = ['type' => 'pcre', ...$this->compileFastDispatchStep($chunk)];
         }
 
         // Non-empty routes and a positive chunk size produce at least one step.
@@ -298,38 +351,39 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param list<array{segments:list<SegmentSpec>,route:RouteValue,id:int,pcre:bool}> $routes
+     * @param list<PreparedRoute> $routes
      * @return DynamicBucket
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
     private function compileBucket(array $routes): array
     {
-        $bucket = ['steps' => $this->compileSteps($routes)];
         $dispatch = $this->compileFastLiteralDispatch($routes);
-        if ($dispatch !== null) {
-            $bucket['fast_dispatch'] = $dispatch;
-        }
 
-        return $bucket;
+        return $dispatch === null
+            ? ['steps' => $this->compileSteps($routes)]
+            : ['steps' => [], 'fast_dispatch' => $dispatch];
     }
 
     /**
-     * @param array<int,array<string,array<string,CanonicalDynamicEntry>>> $dynamic
-     * @return array{0:array<string,array<int,array<string,DynamicBucket>>>,1:array<int,array<string,AllowedBucket>>}
+     * @param array<int,array<array-key,array<string,CanonicalDynamicEntry>>> $dynamic
+     * @param array<int,RouteValue> $payloads
+     * @return array{0:array<string,array<int,array<array-key,DynamicBucket>>>,1:array<int,array<array-key,AllowedBucket>>}
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
-    private function compileDynamic(array $dynamic): array
+    private function compileDynamic(array $dynamic, array &$payloads): array
     {
         $methods = [];
         $allowed = [];
 
         foreach ($dynamic as $count => $prefixes) {
             foreach ($prefixes as $prefix => $entries) {
-                $allowed[$count][$prefix] = $this->compileAllowedBucket($entries);
+                $fragments = [];
+                $prepared = self::prepareDynamicEntries($entries, $fragments);
+                $allowed[$count][$prefix] = $this->compileAllowedBucket($prepared, $fragments);
 
-                $ordered = $this->orderDynamicRoutes($entries);
+                $ordered = $this->orderDynamicRoutes($prepared, $payloads);
 
                 foreach ($ordered as $method => $routes) {
                     $methods[$method][$count][$prefix] = $this->compileBucket($routes);
@@ -341,7 +395,7 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param non-empty-list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}> $routes
+     * @param non-empty-list<PreparedRoute> $routes
      * @return FastDispatchStep
      * @throws \LogicException
      * @throws \UnexpectedValueException
@@ -352,136 +406,107 @@ final readonly class CompiledMatcherIndexCompiler
         $routeMap = [];
         foreach ($routes as $index => $entry) {
             $mark = 'r' . $index;
-            [$pattern, $params] = CompiledMatcherPatternCompiler::positionalPattern($entry['segments']);
+            [$pattern, $params] = $entry['pattern'] ?? throw new \LogicException('Non-PCRE route cannot enter a PCRE chunk.');
             $alternatives[] = '(?:' . $pattern . ')(*MARK:' . $mark . ')';
             $routeMap[$mark] = ['id' => $entry['id'], 'params' => $params];
         }
 
         $regex = '~\\A(?|' . implode('|', $alternatives) . ')\\z~D';
         if (preg_match($regex, '') === false) {
-            throw new \UnexpectedValueException('Failed to compile adaptive matcher PCRE chunk.');
+            throw new \UnexpectedValueException('Failed to compile matcher PCRE chunk.');
         }
 
         return ['regex' => $regex, 'routes' => $routeMap];
     }
 
     /**
-     * Builds a compact-only literal discriminator when one segment is literal
-     * in every route, has enough distinct values to materially shrink the
-     * candidate set, and the entire family is safe for combined PCRE matching.
-     * Distinct literal values are disjoint, so grouping cannot alter route
-     * precedence; order remains intact inside each selected group.
+     * Select an adaptive index only for safe PCRE families. Every split is
+     * disjoint, so order is preserved within the selected leaf.
      *
-     * @param list<array{segments:list<SegmentSpec>,route:RouteValue,id:int,pcre:bool}> $routes
+     * @param list<PreparedRoute> $routes
      * @return FastDispatch|null
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
     private function compileFastLiteralDispatch(array $routes): ?array
     {
-        $routeCount = count($routes);
-        if ($routeCount <= $this->chunkSize) {
-            return null;
-        }
-        foreach ($routes as $entry) {
-            if (!$entry['pcre']) {
-                return null;
-            }
-        }
-
-        $selection = self::bestLiteralSegment($routes);
-        if ($selection === null || $selection['distinct'] < 4) {
-            return null;
-        }
-        if ((int) ceil($routeCount / $selection['distinct']) > max(1, intdiv($this->chunkSize, 2))) {
+        $segment = self::selectLiteralSplit($routes, 0, $this->chunkSize);
+        if ($segment === null || array_any($routes, static fn(array $entry): bool => $entry['pattern'] === null)) {
             return null;
         }
 
-        /** @var array<string,list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}>> $groups */
-        $groups = [];
-        foreach ($routes as $entry) {
-            $key = self::literalSegment($entry['segments'], $selection['segment'])
-                ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
-            $groups[$key][] = [
-                'segments' => $entry['segments'],
-                'route' => $entry['route'],
-                'id' => $entry['id'],
-            ];
-        }
+        $nodes = [];
+        $this->compileLiteralNode($routes, $segment, 0, $nodes);
 
-        $compiled = [];
-        foreach ($groups as $key => $group) {
-            // Each group was formed by appending at least one canonical entry.
-            /** @var non-empty-list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}> $group */
-            $compiled[$key] = $this->compileBalancedFastDispatchSteps($group);
-        }
-
-        return ['segment' => $selection['segment'], 'groups' => $compiled];
+        return ['nodes' => array_values($nodes)];
     }
 
     /**
-     * @param non-empty-list<array{segments:list<SegmentSpec>,route:RouteValue,id:int}> $routes
-     * @return PcreStep
+     * @param list<PreparedRoute> $routes
+     * @return list<FastDispatchStep>
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
-    private function compilePcreStep(array $routes): array
+    private function compileLiteralLeaf(array $routes): array
     {
-        $alternatives = [];
-        $fastAlternatives = [];
-        $routeMap = [];
-
-        foreach ($routes as $index => $entry) {
-            $mark = 'r' . $index;
-            [$pattern, $params] = CompiledMatcherPatternCompiler::namedPattern($entry['segments'], $index);
-            [$fastPattern, $fastParams] = CompiledMatcherPatternCompiler::positionalPattern($entry['segments']);
-            $alternatives[] = '(?:' . $pattern . ')(*MARK:' . $mark . ')';
-            $fastAlternatives[] = '(?:' . $fastPattern . ')(*MARK:' . $mark . ')';
-            $routeMap[$mark] = [
-                'route' => $entry['route'],
-                'id' => $entry['id'],
-                'params' => $params,
-                'fast_params' => $fastParams,
-            ];
+        $steps = [];
+        foreach (array_chunk($routes, $this->chunkSize) as $chunk) {
+            $steps[] = $this->compileFastDispatchStep($chunk);
         }
 
-        $regex = '~(?J)\\A(?:' . implode('|', $alternatives) . ')\\z~D';
-        $fastRegex = '~\\A(?|' . implode('|', $fastAlternatives) . ')\\z~D';
-        if (preg_match($regex, '') === false || preg_match($fastRegex, '') === false) {
-            throw new \UnexpectedValueException('Failed to compile combined matcher PCRE chunk.');
+        return $steps;
+    }
+
+    /**
+     * @param list<PreparedRoute> $routes
+     * @param array<int,array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}> $nodes
+     * @throws \LogicException
+     * @throws \UnexpectedValueException
+     */
+    private function compileLiteralNode(array $routes, ?int $segment, int $depth, array &$nodes): int
+    {
+        $id = count($nodes);
+        $nodes[] = ['steps' => []];
+        if ($segment === null) {
+            $nodes[$id] = ['steps' => $this->compileLiteralLeaf($routes)];
+
+            return $id;
         }
 
-        return [
-            'type' => 'pcre',
-            'regex' => $regex,
-            'fast_regex' => $fastRegex,
-            'routes' => $routeMap,
-        ];
+        $groups = [];
+        foreach (self::partitionLiteralRoutes($routes, $segment) as $literal => $group) {
+            $next = self::selectLiteralSplit($group, $depth + 1, $this->chunkSize);
+            $groups[$literal] = $this->compileLiteralNode($group, $next, $depth + 1, $nodes);
+        }
+        $nodes[$id] = ['segment' => $segment, 'groups' => $groups];
+
+        return $id;
     }
 
     /**
      * @param array<string,array<string,RouteValue>> $static
-     * @return array{0:array<string,array<string,RouteValue>>,1:array<string,array<string,int>>,2:array<string,list<string>>}
+     * @param array<int,RouteValue> $payloads
+     * @return array{0:array<string,array<string,int>>,1:array<string,list<string>>}
      * @throws \UnexpectedValueException
      */
-    private function compileStatic(array $static): array
+    private function compileStatic(array $static, array &$payloads): array
     {
-        $compiled = [];
         $ids = [];
         $allowed = [];
         foreach ($static as $path => $verbs) {
             $allowed[$path] = self::allowedMethods($verbs);
             foreach ($verbs as $method => $route) {
-                $compiled[$method][$path] = $route;
-                $ids[$method][$path] = self::routeIndex($route);
+                $id = self::routeIndex($route);
+                $payloads[$id] ??= $route;
+                $ids[$method][$path] = $id;
             }
         }
 
-        return [$compiled, $ids, $allowed];
+        return [$ids, $allowed];
     }
 
     /**
-     * @param list<array{segments:list<SegmentSpec>,route:RouteValue,id:int,pcre:bool}> $routes
+     * @param list<PreparedRoute> $routes
      * @return list<DynamicStep>
      * @throws \UnexpectedValueException
      * @throws \LogicException
@@ -492,12 +517,8 @@ final readonly class CompiledMatcherIndexCompiler
         $pcreBuffer = [];
 
         foreach ($routes as $entry) {
-            if ($entry['pcre']) {
-                $pcreBuffer[] = [
-                    'segments' => $entry['segments'],
-                    'route' => $entry['route'],
-                    'id' => $entry['id'],
-                ];
+            if ($entry['pattern'] !== null) {
+                $pcreBuffer[] = $entry;
 
                 continue;
             }
@@ -509,7 +530,6 @@ final readonly class CompiledMatcherIndexCompiler
             $steps[] = [
                 'type' => 'fallback',
                 'segments' => self::compileFallbackSegments($entry['segments']),
-                'route' => $entry['route'],
                 'id' => $entry['id'],
             ];
         }
@@ -522,23 +542,24 @@ final readonly class CompiledMatcherIndexCompiler
     }
 
     /**
-     * @param array<string,CanonicalDynamicEntry> $entries
-     * @return array<string,list<array{segments:list<SegmentSpec>,route:RouteValue,id:int,pcre:bool}>>
+     * @param array<string,PreparedDynamicEntry> $entries
+     * @param array<int,RouteValue> $payloads
+     * @return array<string,list<PreparedRoute>>
      * @throws \UnexpectedValueException
      */
-    private function orderDynamicRoutes(array $entries): array
+    private function orderDynamicRoutes(array $entries, array &$payloads): array
     {
-        /** @var array<string,list<array{segments:list<SegmentSpec>,route:RouteValue,id:int,pcre:bool}>> $ordered */
+        /** @var array<string,list<PreparedRoute>> $ordered */
         $ordered = [];
         foreach ($entries as $entry) {
             $segments = $entry['segments'];
-            $canCompile = CompiledMatcherPatternCompiler::isCompilable($segments);
             foreach ($entry['verbs'] as $method => $route) {
+                $id = self::routeIndex($route);
+                $payloads[$id] ??= $route;
                 $ordered[$method][] = [
                     'segments' => $segments,
-                    'route' => $route,
-                    'id' => self::routeIndex($route),
-                    'pcre' => $canCompile,
+                    'id' => $id,
+                    'pattern' => $entry['pattern'],
                 ];
             }
         }

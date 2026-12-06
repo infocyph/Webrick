@@ -55,3 +55,36 @@ test('range responses preserve native offset and length', function (): void {
         }
     }
 });
+
+test('native range reads preserve cursor across chunks seeks and string conversion', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'webrick-cursor-');
+    if ($path === false) {
+        throw new RuntimeException('Unable to create temporary file.');
+    }
+
+    file_put_contents($path, '0123456789');
+
+    try {
+        $file = new FileBody($path, 2, 6);
+
+        try {
+            expect($file->read(2))->toBe('23')
+                ->and($file->tell())->toBe(2)
+                ->and((string) $file)->toBe('234567')
+                ->and($file->tell())->toBe(2)
+                ->and($file->read(2))->toBe('45');
+            $file->seek(-1, SEEK_END);
+            expect($file->read(8))->toBe('7')
+                ->and($file->eof())->toBeTrue()
+                ->and($file->read(1))->toBe('');
+            $file->rewind();
+            expect($file->read(1))->toBe('2');
+            $file->close();
+            expect($file->read(2))->toBe('34');
+        } finally {
+            $file->close();
+        }
+    } finally {
+        unlink($path);
+    }
+});

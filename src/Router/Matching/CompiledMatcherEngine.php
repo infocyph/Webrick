@@ -25,9 +25,9 @@ final class CompiledMatcherEngine
     /** @var array<int,CompiledRoute> */
     private array $materialized = [];
 
-    public function __construct()
+    public function __construct(?CompiledMatcherFastEngine $fastEngine = null)
     {
-        $this->fastEngine = new CompiledMatcherFastEngine();
+        $this->fastEngine = $fastEngine ?? new CompiledMatcherFastEngine();
     }
 
     /**
@@ -39,7 +39,11 @@ final class CompiledMatcherEngine
     {
         $result = $this->fastEngine->match($hostGroups, $wildcardGroups, $method, $path);
 
-        return $this->richOutcome($result, [...$hostGroups, ...$wildcardGroups], $method);
+        if ($result instanceof MatchOutcome) {
+            return $result;
+        }
+
+        return $this->richOutcome($result, $hostGroups, $wildcardGroups, $method);
     }
 
     /**
@@ -65,6 +69,10 @@ final class CompiledMatcherEngine
         string $path,
     ): MatchOutcome {
         $result = $this->fastEngine->matchSingle($hostGroup, $wildcardGroup, $method, $path);
+        if ($result instanceof MatchOutcome) {
+            return $result;
+        }
+
         $groups = [];
         if ($hostGroup !== null) {
             $groups[] = $hostGroup;
@@ -73,7 +81,7 @@ final class CompiledMatcherEngine
             $groups[] = $wildcardGroup;
         }
 
-        return $this->richOutcome($result, $groups, $method);
+        return $this->richOutcome($result, $groups, [], $method);
     }
 
     /**
@@ -92,12 +100,18 @@ final class CompiledMatcherEngine
     }
 
     /**
-     * @param list<MatcherGroup> $groups
+     * @param list<MatcherGroup> $hostGroups
+     * @param list<MatcherGroup> $wildcardGroups
      * @throws \UnexpectedValueException
      */
-    private static function routePayload(array $groups, int $id): mixed
+    private static function routePayload(array $hostGroups, array $wildcardGroups, int $id): mixed
     {
-        foreach ($groups as $group) {
+        foreach ($hostGroups as $group) {
+            if (array_key_exists($id, $group['routes'])) {
+                return $group['routes'][$id];
+            }
+        }
+        foreach ($wildcardGroups as $group) {
             if (array_key_exists($id, $group['routes'])) {
                 return $group['routes'][$id];
             }
@@ -122,19 +136,16 @@ final class CompiledMatcherEngine
     }
 
     /**
-     * @param CompiledMatch $result
-     * @param list<MatcherGroup> $groups
+     * @param int|array{0:int,1:array<string,string>} $result
+     * @param list<MatcherGroup> $hostGroups
+     * @param list<MatcherGroup> $wildcardGroups
      * @throws \UnexpectedValueException
      */
-    private function richOutcome(int|array|MatchOutcome $result, array $groups, string $method): MatchOutcome
+    private function richOutcome(int|array $result, array $hostGroups, array $wildcardGroups, string $method): MatchOutcome
     {
-        if ($result instanceof MatchOutcome) {
-            return $result;
-        }
-
         $id = is_int($result) ? $result : $result[0];
         $params = is_int($result) ? [] : $result[1];
-        $route = $this->materialize(self::routePayload($groups, $id), $id);
+        $route = $this->materialize(self::routePayload($hostGroups, $wildcardGroups, $id), $id);
         $headFallback = $method === HttpMethodEnum::HEAD->value
             && HttpMethodEnum::normalize($route->getMethod()) === HttpMethodEnum::GET->value;
 

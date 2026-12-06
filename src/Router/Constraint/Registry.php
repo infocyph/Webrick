@@ -18,9 +18,9 @@ final class Registry
         'float' => 'is_numeric',
         'alpha' => 'ctype_alpha',
         'alnum' => 'ctype_alnum',
-        'bool' => 'Infocyph\\Webrick\\Router\\Constraint\\Registry::isBoolString',
+        'bool' => self::class . '::isBoolString',
         'json' => 'json_validate',
-        'ipv6' => 'Infocyph\\Webrick\\Router\\Constraint\\Registry::isIpv6String',
+        'ipv6' => self::class . '::isIpv6String',
     ];
 
     /**

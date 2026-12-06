@@ -158,6 +158,9 @@ final class RunwireBridgeWriterFixture implements ResponseWriterInterface
     }
 }
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ */
 function runwire_bridge_builder(): ContainerBuilder
 {
     $builder = ContainerBuilder::create('webrick.runwire.bridge.' . bin2hex(random_bytes(6)));

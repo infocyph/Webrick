@@ -26,6 +26,7 @@ final class ResponseCacheBench
     /**
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
+     * @throws \LogicException
      */
     public function __construct()
     {
@@ -35,6 +36,7 @@ final class ResponseCacheBench
     /**
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
+     * @throws \LogicException
      */
     public function setUp(): void
     {
@@ -70,6 +72,8 @@ final class ResponseCacheBench
     /**
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
+     * @throws \Infocyph\CacheLayer\Exceptions\CacheInvalidArgumentException
+     * @throws \LogicException
      */
     #[Bench\BeforeMethods('setUp')]
     public function benchReadFailure(): void
@@ -87,6 +91,10 @@ final class ResponseCacheBench
         return Response::json(['ok' => true]);
     }
 
+    /**
+     * @throws \Infocyph\CacheLayer\Exceptions\CacheInvalidArgumentException
+     * @throws \LogicException
+     */
     private function failingStore(): CacheInterface
     {
         return new class (Cache::memory('bench-response-failure')) implements CacheInterface {

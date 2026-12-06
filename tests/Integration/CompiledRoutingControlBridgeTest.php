@@ -236,6 +236,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testCoordinatedReleaseRejectsNonLocalRouterPathsBeforeHashing(): void
     {
@@ -313,6 +315,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testCoordinatedReleaseChecksRouterBytesBeforeExecution(): void
     {
@@ -402,6 +406,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \InvalidArgumentException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testCoordinatedReleasePreservesLegacySourceDigestFallback(): void
     {
@@ -545,6 +551,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     #[DataProvider('compiledReleaseBootModes')]
     public function testDirectCompiledFastPathsRemainScopeless(string $matcherMode, string $manifestRepresentation, bool $trusted): void
@@ -652,6 +660,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     #[DataProvider('compiledReleaseBootModes')]
     public function testNativeRequestInputsAndHostAutoBindingSurviveCompiledBoot(
@@ -747,6 +757,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testDevelopmentBindingUsesTheHostsOptInSetting(): void
     {
@@ -787,6 +799,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testDefaultRoutingControlsStayIndependentFromApplicationErrors(): void
     {
@@ -840,6 +854,8 @@ final class CompiledRoutingControlBridgeTest extends TestCase
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function testRoutingControlsUseApplicationErrorHandlerOnlyWhenEnabled(): void
     {

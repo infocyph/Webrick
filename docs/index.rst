@@ -11,8 +11,12 @@ What you get
 - Signed URLs: relative or absolute signing, TTL or explicit expiry, ignored query parameters and key rotation.
 - Error boundary: typed HTTP exceptions, negotiated error rendering and an optional process-level ``PhpErrorBridge``.
 - Middleware: explicit pre-global/post-global stacks, aliases, tagged application middleware and compiled execution plans.
+- Representation policies: negotiation, compression, conditional validators, response caching and Vary handling.
+- Security and admission: gateway hardening, request limits, CORS/security policies, signed URL verification, atomic throttling, optional encrypted cookies and route-specific host-owned risk decisions.
+- Operations: request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
+- Requests: typed route bindings, negotiated body parsing, uploaded files and bounded native Runwire multipart decoding with a raw-stream opt-out.
 - Responses: JSON, plaintext, redirects, streaming, ranged files/downloads and views.
-- Runtime boundaries: synchronous emitters, direct persistent-runtime adapters, and an optional Runwire 3.0+ application/runtime bridge for native/prefork or supported host drivers.
+- Runtime boundaries: synchronous emitters, direct Swoole/OpenSwoole and RoadRunner adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers (HTTP/1.1 and HTTP/2 only).
 - DI lifecycle: the application owns InterMix; Webrick receives the host ``RuntimeContainerInterface`` in development and the host ``ProductionContainer`` in compiled production.
 - Deployment artifacts: matcher caches are independent from the strict compiled Webrick + InterMix production release artifact.
 
@@ -64,6 +68,8 @@ Production runtime
 Production does **not** boot the registrar kernel from a matcher cache. Compile the Webrick execution artifact together with the application-owned InterMix runtime using ``RouteCompiler`` / ``ReleaseCompiler`` and boot ``CompiledRouterKernel`` with the host-selected ``ProductionContainer``.
 
 Matcher cache remains useful as a deploy-time matcher optimization, but it is not the complete production application artifact.
+
+Direct Workerman support has been removed; migrate to a supported Runwire driver or standalone SAPI. See the runtime deployment guide for supported paths.
 
 Runwire is optional. A host that chooses it composes the same compiled kernel through ``RunwireRuntimeApplicationFactory`` / ``RuntimeServer`` / ``RunwireRuntimeAdapter``; ordinary SAPI/shared-hosting and Webrick's direct persistent-runtime adapters remain independent. See `Runwire Runtime <./deployments/runwire.rst>`__.
 

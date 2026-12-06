@@ -33,6 +33,8 @@ final class RuntimeMiddlewareDescriptorBench
     /**
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function __construct()
     {
@@ -42,6 +44,8 @@ final class RuntimeMiddlewareDescriptorBench
     /**
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function setUp(): void
     {

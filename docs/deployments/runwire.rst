@@ -1,9 +1,9 @@
 Runwire Runtime
 ===============
 
-Webrick 6.1 can run behind Runwire 3.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain first-class paths.
+Webrick can run behind Runwire 4.0.1 or later through its optional native runtime bridge. Runwire is **not** a production dependency of Webrick: ordinary SAPI/shared-hosting installs and Webrick's direct Swoole/OpenSwoole and RoadRunner adapters remain first-class paths.
 
-Use Runwire 3.1 or later for the corrected HTTP/1, HTTP/2 and HTTP/3 graceful-drain admission boundaries, expected broken-pipe stream-write handling, and bounded worker-fatal diagnostics. Runwire owns worker replacement and drain deadlines; Webrick uses the host's normal application lifecycle.
+Use Runwire 4.0.1 or later for HTTP/1.1 and HTTP/2 graceful-drain admission boundaries, expected broken-pipe stream-write handling, and bounded worker-fatal diagnostics. Runwire owns worker replacement and drain deadlines; Webrick uses the host's normal application lifecycle.
 
 Choose the Runwire bridge when the application wants Runwire to own runtime selection, worker/process lifecycle, request cancellation/deadlines, drain/shutdown behavior and runtime metrics while Webrick remains the HTTP routing/application kernel.
 
@@ -31,10 +31,10 @@ Responsibilities stay with one owner:
 
 Do not add a second lifecycle engine, a second request-scope store or a second response completion path around this bridge.
 
-Runwire 3.1 also tightens authorization for *outbound* PSR HTTP bridge requests.
+Runwire also enforces explicit authorization for *outbound* PSR HTTP bridge requests.
 Webrick's native inbound router and runtime adapter do not invoke that
 outbound bridge. A host using it independently must configure explicit
-trusted destination authorization under Runwire's 3.1 contract; do not
+trusted destination authorization under Runwire's contract; do not
 assume that upgrading the inbound Webrick bridge grants outbound access.
 
 InterMix 11 borrowed request scope
@@ -118,7 +118,7 @@ Response completion
 
 This prevents duplicate ``end()`` calls and keeps lazy/streamed Webrick response production inside the owning request scope until body production finishes.
 
-Runwire 3 terminal observers remain authoritative for lifecycle completion:
+Runwire terminal observers remain authoritative for lifecycle completion:
 writer ``onTerminal()`` observers fire exactly once, including late
 registration after the response has already ended. ``RunwireRuntimeApplication``
 also forwards Runwire's ``healthy()`` and ``healthFailure()`` state so host
@@ -134,11 +134,11 @@ Request bodies and forms
 
 Runwire may dispatch an application after the HTTP request head is normalized while body bytes are still arriving. ``RunwireRequestBodyStream`` therefore keeps the body incremental and, only inside the managed Runwire application continuation, suspends the owning request Fiber until body data, body completion or request cancellation becomes visible. It does not spin, block the process or introduce a second input queue.
 
-Ordinary routing and request creation still do not consume the body. APIs that explicitly require the complete payload, such as Webrick raw/JSON/XML parsing, may consume the remaining bounded Runwire stream and wait for later chunks as needed. A caller that reads only a prefix leaves the remainder unread.
+Ordinary routing and non-multipart request creation still do not consume the body. APIs that explicitly require the complete payload, such as Webrick raw/JSON/XML parsing, may consume the remaining bounded Runwire stream and wait for later chunks as needed. A caller that reads only a prefix leaves the remainder unread.
 
-``application/x-www-form-urlencoded`` payloads are parsed lazily by Webrick's request layer when the selected runtime did not already provide parsed form data. If form ``_method`` routing is explicitly enabled, the Runwire adapter consumes that URL-encoded form only because routing itself requires it, then replays the same bytes/parsed values into the eventual Webrick ``Request`` so the body is not lost. The adapter bounds this otherwise pre-middleware parse to 8 MiB by default; configure ``RunwireRuntimeAdapter(maxRoutingFormBytes: ...)`` with a positive ceiling matched to the host's request admission limits. An oversized routing form is rejected with HTTP 413 before route matching, with no partial form passed to the handler. This limit does not replace Runwire's transport-level body-size, cancellation or deadline policy.
+``application/x-www-form-urlencoded`` payloads are parsed lazily by Webrick's request layer when the selected runtime did not already provide parsed form data. If form ``_method`` routing is explicitly enabled and no override header is present, the Runwire adapter consumes a supported form only because routing itself requires it, then replays the same bytes/parsed values into the eventual Webrick ``Request`` so the body is not lost. The adapter bounds this otherwise pre-middleware parse to 8 MiB by default; configure ``RunwireRuntimeAdapter(maxRoutingFormBytes: ...)`` with a positive ceiling matched to the host's request admission limits. An oversized routing form is rejected with HTTP 413 before route matching, with no partial form passed to the handler. This limit does not replace Runwire's transport-level body-size, cancellation or deadline policy.
 
-Native Runwire ``multipart/form-data`` has a narrower Webrick 6 boundary. Runwire 3 exposes the multipart payload as a bounded request stream; Webrick does **not** add a second multipart decoder, temporary-file manager or upload-storage policy in this runtime adapter. The raw multipart body remains available to the consuming framework/application decoder. Direct adapters such as SAPI, Swoole/OpenSwoole, Workerman or RoadRunner may continue to pass host-parsed uploaded-file structures when their native request API already provides them. A future Webrick-native multipart subsystem, if desired, should be designed and security-reviewed independently rather than hidden inside the Runwire transport adapter.
+Native Runwire ``multipart/form-data`` is normally decoded when a matched execution plan materializes a full request, after any pre-routing admission gate. If form ``_method`` routing is explicitly enabled without an override header, native multipart decoding instead occurs before matching, bounded by the smaller of ``maxRoutingFormBytes`` and ``maxMultipartBytes``. The decoded fields and uploads are reused without a second body read. Keep form override disabled when admission must precede all body decoding. The default ``maxMultipartBytes`` ceiling is 8 MiB; larger bodies produce HTTP 413. Configure a positive limit appropriate to the host, or ``RunwireRuntimeAdapter(maxMultipartBytes: null)`` to retain the previous raw-stream-only contract for application-owned decoding. The decoder preserves exact raw bytes, ordinary form fields, nested bracket arrays, binary and zero-length named uploads. It limits parts to 256, individual part headers to 8 KiB, field nesting to eight dimensions and numeric indices to 1,000,000. Ambiguous duplicate fields, malformed delimiters, unsupported transfer encodings and extended MIME syntax are rejected rather than partially decoded. Uploaded bytes are held in request-local streams; client filenames are metadata, never filesystem paths. Storage policy remains the application's responsibility. Set transport body limits independently. Other runtime adapters retain host-parsed uploads.
 
 Streaming, backpressure and cancellation
 ----------------------------------------
@@ -161,15 +161,17 @@ The Webrick 6 acceptance suite verifies the Runwire application factory against:
 - RoadRunner host driver;
 - Swoole host driver.
 
-HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 and HTTP/3 acceptance verifies request/stream isolation at the Runwire application boundary. Native QUIC remains a Runwire/runtime capability; Webrick does not require a QUIC extension and does not implement a QUIC stack.
+HTTP/1.1 request/response parity is covered through the complete application bridge. HTTP/2 acceptance verifies request/stream isolation at the Runwire application boundary.
 
 Direct Webrick runtimes remain valid
 ------------------------------------
 
+Direct Workerman integration has been removed. Migrate to a supported Runwire driver or standalone SAPI; Runwire does not provide a Workerman driver.
+
 Selecting Runwire is optional. Existing Webrick runtime adapters are not proxied through Runwire:
 
 - synchronous Apache/FPM/LiteSpeed-style applications may continue to use the compiled kernel plus ``DefaultEmitter``;
-- Webrick's direct Swoole/OpenSwoole, RoadRunner and Workerman adapters remain available;
+- Webrick's direct Swoole/OpenSwoole and RoadRunner adapters remain available;
 - a host that already owns request/response adaptation may continue to use the framework integration boundary directly.
 
 Choose one runtime/emission path at bootstrap and keep it stable for the worker lifecycle.
@@ -201,6 +203,6 @@ Release checklist
 - Let Webrick own HTTP response semantics and writer completion exactly once.
 - Use Runwire's request-cleanup lifecycle slot only for defensive carrier reset; request/scope ownership stays with Runwire + InterMix 11.
 - Keep native Runwire request bodies streaming; only explicit full-payload consumers should materialize them.
-- Treat native Runwire multipart decoding/upload storage as an application/framework concern in Webrick 6 rather than assuming host-populated upload arrays.
+- Match native multipart decoding limits to transport admission; opt out for application-owned streaming multipart decoding. Upload storage remains application-owned.
 - Do not retain native request/response handles, Webrick ``Request`` objects or scoped services in process-global/static state.
 - Benchmark the selected runtime with representative traffic; microbenchmarks describe bridge overhead, not sustainable end-to-end throughput.

@@ -14,16 +14,58 @@ final readonly class RuntimeDescriptorInvoker
     public function __construct(private RuntimeContainerInterface $runtime) {}
 
     /**
+     * Resolve declared services with their configured lifetime; fresh construction
+     * is reserved for classes that have no explicit container definition.
+     * @param class-string $class
+     * @throws \InvalidArgumentException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \UnexpectedValueException
+     */
+    public function instance(string $class, bool $allowUnboundFallback = false): object
+    {
+        if ($this->runtime->has($class)) {
+            $instance = $this->runtime->get($class);
+            if (!is_object($instance)) {
+                throw new UnexpectedValueException('Runtime resolver service must be an object.');
+            }
+
+            return $instance;
+        }
+
+        if (!$allowUnboundFallback) {
+            return $this->runtime->make($class);
+        }
+
+        try {
+            return $this->runtime->make($class);
+        } catch (\Throwable $error) {
+            $reflection = new \ReflectionClass($class);
+            $constructor = $reflection->getConstructor();
+            if ($reflection->isInstantiable() && ($constructor === null || array_all($constructor->getParameters(), static fn(\ReflectionParameter $parameter): bool => $parameter->isOptional()))) {
+                try {
+                    return $reflection->newInstance();
+                } catch (\ReflectionException $reflectionError) {
+                    throw new \InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $reflectionError);
+                }
+            }
+
+            throw new \InvalidArgumentException("Failed to instantiate middleware class '{$class}'.", 0, $error);
+        }
+    }
+
+    /**
      * @param array<array-key,mixed>|callable|string $descriptor
      * @param array<int|string,mixed> $arguments
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
      */
-    public function resolve(array|callable|string $descriptor, array $arguments = []): mixed
+    public function resolve(array|callable|string $descriptor, array $arguments = [], bool $middleware = false): mixed
     {
         if (is_array($descriptor)) {
-            return $this->resolveArray($descriptor, $arguments);
+            return $this->resolveArray($descriptor, $arguments, $middleware);
         }
         if (is_string($descriptor)) {
             return $this->resolveString($descriptor, $arguments);
@@ -36,8 +78,11 @@ final readonly class RuntimeDescriptorInvoker
      * @param array<array-key,mixed> $descriptor
      * @param array<int|string,mixed> $arguments
      * @throws \UnexpectedValueException
+     * @throws \Psr\Container\ContainerExceptionInterface
+     * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \InvalidArgumentException
      */
-    private function resolveArray(array $descriptor, array $arguments): mixed
+    private function resolveArray(array $descriptor, array $arguments, bool $middleware): mixed
     {
         if (
             count($descriptor) !== 2
@@ -52,7 +97,7 @@ final readonly class RuntimeDescriptorInvoker
             return $this->runtime->invoke(Closure::fromCallable($descriptor), $arguments);
         }
 
-        $instance = $this->runtime->make($descriptor[0]);
+        $instance = $this->instance($descriptor[0], allowUnboundFallback: $middleware && $descriptor[1] === '__invoke');
         $callable = [$instance, $descriptor[1]];
         if (!is_callable($callable)) {
             throw new UnexpectedValueException('Runtime resolver method is not callable.');

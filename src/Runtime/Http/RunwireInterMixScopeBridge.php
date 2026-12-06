@@ -31,6 +31,9 @@ final readonly class RunwireInterMixScopeBridge implements RuntimeScopeBridgeInt
         private ?ScopeContext $scopeContext = null,
     ) {}
 
+    /**
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     */
     public static function registerInputs(ContainerBuilder $builder): ContainerBuilder
     {
         return RunwireIntegration::registerInputs($builder);
@@ -38,6 +41,7 @@ final readonly class RunwireInterMixScopeBridge implements RuntimeScopeBridgeInt
 
     /**
      * @throws \LogicException
+     * @throws \Infocyph\Runwire\Exception\CancelledException
      */
     #[\Override]
     public function withinScope(

@@ -17,6 +17,54 @@ final class CompactMatcherIndexValidator
     private function __construct() {}
 
     /**
+     * @param array<array-key,mixed> $node
+     * @return array{segment:int,groups:array<array-key,int>}
+     * @throws \UnexpectedValueException
+     */
+    public static function validateDecisionBranch(array $node, int $segmentCount): array
+    {
+        $segment = $node['segment'] ?? null;
+        $groups = $node['groups'] ?? null;
+        if (!is_int($segment) || $segment < 0 || $segment >= $segmentCount || !is_array($groups) || count($groups) < 2 || array_key_exists('steps', $node)) {
+            throw new \UnexpectedValueException('Compact matcher decision branch is invalid.');
+        }
+
+        $validated = [];
+        foreach ($groups as $literal => $child) {
+            if (!is_int($child)) {
+                throw new \UnexpectedValueException('Compact matcher decision link is invalid.');
+            }
+            $validated[$literal] = $child;
+        }
+
+        return ['segment' => $segment, 'groups' => $validated];
+    }
+
+    /**
+     * @param list<array{segment:int,groups:array<array-key,int>}|array{steps:list<array{regex:string,routes:array<string,array{id:int,params:list<string>}>}>}> $nodes
+     * @throws \UnexpectedValueException
+     */
+    public static function validateDecisionTree(array $nodes): void
+    {
+        $depths = [0 => 0];
+        foreach ($nodes as $id => $node) {
+            if (!isset($depths[$id])) {
+                throw new \UnexpectedValueException('Compact matcher decision node is unreachable.');
+            }
+            $depth = $depths[$id];
+            if ($depth > CompiledMatcherIndexCompiler::MAX_DECISION_DEPTH) {
+                throw new \UnexpectedValueException('Compact matcher decision depth exceeds the limit.');
+            }
+            foreach ($node['groups'] ?? [] as $child) {
+                if ($child <= $id || !isset($nodes[$child]) || isset($depths[$child])) {
+                    throw new \UnexpectedValueException('Compact matcher decision tree link is invalid.');
+                }
+                $depths[$child] = $depth + 1;
+            }
+        }
+    }
+
+    /**
      * @phpstan-return MatcherGroup
      * @throws \UnexpectedValueException
      */
@@ -59,25 +107,10 @@ final class CompactMatcherIndexValidator
     }
 
     /**
-     * @throws \UnexpectedValueException
-     */
-    private static function routeIndex(mixed $route): int
-    {
-        $index = $route instanceof CompiledRoute
-            ? $route->getIndex()
-            : ExecutableRoutePayload::routeIndex($route);
-        if (!is_int($index) || $index < 0) {
-            throw new \UnexpectedValueException('Compact matcher route payload is invalid.');
-        }
-
-        return $index;
-    }
-
-    /**
      * @return list<string>
      * @throws \UnexpectedValueException
      */
-    private static function validateMethodList(mixed $raw): array
+    public static function validateMethodList(mixed $raw): array
     {
         if (!is_array($raw) || !array_is_list($raw) || $raw === []) {
             throw new \UnexpectedValueException('Compact matcher method list is invalid.');
@@ -92,6 +125,21 @@ final class CompactMatcherIndexValidator
         }
 
         return array_keys($seen);
+    }
+
+    /**
+     * @throws \UnexpectedValueException
+     */
+    private static function routeIndex(mixed $route): int
+    {
+        $index = $route instanceof CompiledRoute
+            ? $route->getIndex()
+            : ExecutableRoutePayload::routeIndex($route);
+        if (!is_int($index) || $index < 0) {
+            throw new \UnexpectedValueException('Compact matcher route payload is invalid.');
+        }
+
+        return $index;
     }
 
     /**

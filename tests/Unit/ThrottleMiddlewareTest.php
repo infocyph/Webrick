@@ -369,7 +369,7 @@ describe('ThrottleMiddleware', function () {
             $global($nextWindowClient, $next);
             $nextWindowKey = $store->lastKey;
 
-            expect($globalKey)->toStartWith('webrick.th.v3.')
+            expect($globalKey)->toStartWith('webrick.th.v4.')
                 ->and(strlen($globalKey))->toBeLessThanOrEqual(64)
                 ->and(array_unique([$globalKey, $loginKey, $otherClientKey, $nextWindowKey]))->toHaveCount(4);
         } finally {
@@ -377,6 +377,20 @@ describe('ThrottleMiddleware', function () {
                 throw new RuntimeException("Unable to remove atomic-counter fixture: {$path}");
             }
         }
+    });
+
+    it('isolates delimiter-containing scope and identity pairs', function () {
+        $first = new ThrottleMiddleware(max: 1, window: 60, pool: $this->cache, scope: 'a|b', allowApproximateFallback: true);
+        $second = new ThrottleMiddleware(max: 1, window: 60, pool: $this->cache, scope: 'a', allowApproximateFallback: true);
+        $request = new Request('GET', 'http://localhost/scope', ['REQUEST_TIME' => time()]);
+        $next = static fn(): Response => Response::json(['ok' => true]);
+        $firstRequest = $request->withAttribute('client_ip', 'c');
+        $secondRequest = $request->withAttribute('client_ip', 'b|c');
+
+        expect($first($firstRequest, $next)->getStatusCode())->toBe(200)
+            ->and($second($secondRequest, $next)->getStatusCode())->toBe(200)
+            ->and(fn() => $first($firstRequest, $next))->toThrow(HttpException::class)
+            ->and(fn() => $second($secondRequest, $next))->toThrow(HttpException::class);
     });
 
     it('reserves atomic capacity correctly across concurrent workers', function () {

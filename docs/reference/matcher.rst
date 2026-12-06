@@ -108,7 +108,7 @@ The production fast executor returns scalar route IDs and parameter maps. Rich `
 Dynamic route compilation
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a literal-segment discriminator when a dense family contains a segment that sharply and safely partitions candidates. This is why structured route sets can avoid scanning a large combined-regex family.
+Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a bounded variable-depth literal-segment discriminator when a dense family contains universally literal segments that safely partition candidates. Each route belongs to exactly one leaf; oversized leaves are split into bounded PCRE chunks. The compiler chooses depth by the remaining candidate count and worst-case partition quality. It stops when a split is not worthwhile, with an internal eight-decision safety ceiling, rather than a fixed two-level target. This is why structured route sets can avoid scanning a large combined-regex family.
 
 Callable constraints and arbitrary regexes keep their historical segment-local semantics inside narrow ordered fallback steps. One exotic route therefore does not force the whole ordinary bucket onto the fallback path.
 
@@ -242,3 +242,29 @@ Recommendation
 - From roughly **2,250 routes onward**, Fused is the generally safer warm-latency/artifact choice, while Generated remains available only when representative application measurements prove an exception. Do not auto-select by route count.
 - Around several thousand routes, especially **~5,000+**, evaluate **``ShardedMatcher``** when cold boot or loaded working set is a material constraint. Around **10,000+**, a Fused-versus-Sharded deployment benchmark is recommended.
 - Rebuild route-cache artifacts after Webrick upgrades or route-definition changes; matcher artifact schemas are versioned and stale artifacts fail closed.
+
+Future investigation: optional native acceleration
+--------------------------------------------------
+
+A future release may investigate an optional native PHP extension (C or Rust)
+for matcher execution if representative profiling shows PHP-side matcher
+overhead is a material bottleneck after the compact compiler and adaptive
+index improvements. This is a research direction, not a scheduled feature,
+dependency or current performance claim.
+
+The existing Fused, Sharded and Generated strategies must remain available
+without the extension, including on shared hosting. Any prototype must reuse
+the established route identity and named-parameter contract, preserve host
+isolation, precedence, arbitrary PHP callable constraints, cache trust and
+worker lifecycle, and fall back to the PHP implementation without changing
+routing behavior. Evaluate build and deployment portability, PHP ABI and
+platform support, native memory safety, extension-to-PHP call overhead,
+artifact compatibility and long-running worker stability. Adoption requires
+reproducible end-to-end profiling and correctness parity, not an isolated
+native microbenchmark. No mandatory native extension is planned.
+
+Generated PHP uses the same worst-case literal selection rule for dense, safely
+composable dynamic families, emitting nested literal switches with the same adaptive stopping rules.
+The generated-code representation remains independent of compact matcher IR;
+small families and mixed callable constraints retain ordered branches. Rebuild
+generated artifacts to receive these build-time optimizations.

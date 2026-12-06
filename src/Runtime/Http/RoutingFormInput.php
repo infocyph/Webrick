@@ -11,6 +11,31 @@ use Infocyph\Webrick\Support\HttpUtils;
 
 final readonly class RoutingFormInput
 {
+    /** @param array<string,mixed> $server */
+    public static function requiresForm(array $server): bool
+    {
+        $method = $server['REQUEST_METHOD'] ?? null;
+        if (!is_string($method) || HttpMethodEnum::normalize($method) !== HttpMethodEnum::POST->value) {
+            return false;
+        }
+        if (!Request::getMethodParamOverride()) {
+            return false;
+        }
+
+        foreach (['HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_HTTP_METHOD_OVERRIDE'] as $key) {
+            if (isset($server[$key]) && is_string($server[$key]) && $server[$key] !== '') {
+                return false;
+            }
+        }
+
+        $contentType = $server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? null;
+        if (!is_string($contentType) || !HttpUtils::isFormContentType($contentType)) {
+            return false;
+        }
+
+        return true;
+    }
+
     /**
      * Resolve form data only when routing can observe a `_method` field.
      *
@@ -20,19 +45,6 @@ final readonly class RoutingFormInput
      */
     public static function resolve(array $server, Closure $resolve): array
     {
-        $method = $server['REQUEST_METHOD'] ?? null;
-        if (!is_string($method) || HttpMethodEnum::normalize($method) !== HttpMethodEnum::POST->value) {
-            return [];
-        }
-        if (!Request::getMethodParamOverride()) {
-            return [];
-        }
-
-        $contentType = $server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? null;
-        if (!is_string($contentType) || !HttpUtils::isFormContentType($contentType)) {
-            return [];
-        }
-
-        return $resolve();
+        return self::requiresForm($server) ? $resolve() : [];
     }
 }
