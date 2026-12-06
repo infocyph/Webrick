@@ -11,6 +11,9 @@ on:
         default: "8c6cf8cd669623e9fe127c3752f247a6db7e2809"
         type: string
 
+# Certification uses current-run artifacts, never cross-run Actions caches.
+cache-mode: none
+
 permissions:
   contents: read
   actions: read

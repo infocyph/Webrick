@@ -42,6 +42,11 @@ native types only in an explicitly breaking release.
 Runtime release certification
 -----------------------------
 
+Certification workflows deny GitHub Actions cache reads and writes using
+``cache-mode: none``. Shared dependencies are transferred only through
+artifacts belonging to the current workflow run; baseline reference admission,
+identical dependency checks and measurement budgets remain unchanged.
+
 Normal PR QA runs Security & Standards (QA, PHPStan, Psalm, taint and
 security analysis, dependency and package checks), strict Sphinx and no-dev
 archive checks, and Runwire 4 functional integration on PHP 8.4, 8.5 and 8.6.

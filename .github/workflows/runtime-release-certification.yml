@@ -59,6 +59,9 @@ on:
         default: "32"
         type: string
 
+# Certification uses current-run artifacts, never cross-run Actions caches.
+cache-mode: none
+
 permissions:
   contents: read
 
