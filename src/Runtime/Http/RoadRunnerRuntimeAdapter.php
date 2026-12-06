@@ -117,7 +117,7 @@ final readonly class RoadRunnerRuntimeAdapter implements RuntimeAdapterInterface
     {
         $nativeRequest = $context->nativeRequest;
         $http2 = $nativeRequest instanceof ServerRequestInterface
-            && in_array($nativeRequest->getProtocolVersion(), ['2', '2.0', '3', '3.0'], true);
+            && ResponseWriterSupport::isMultiplexedProtocol('HTTP/' . $nativeRequest->getProtocolVersion());
         $headers = ResponseWriterSupport::headerMap($response, $http2);
         $size = ResponseWriterSupport::knownLength($response);
         if (!isset($headers['Content-Length']) && $size !== null) {

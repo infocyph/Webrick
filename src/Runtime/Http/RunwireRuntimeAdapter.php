@@ -215,7 +215,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
 
         $cancellation = $request->context->cancellation;
         self::assertNotCancelled($cancellation);
-        $headers = self::responseHeaders($response, $request->version !== ProtocolVersion::HTTP_1_1);
+        $headers = self::responseHeaders($response, $request->version === ProtocolVersion::HTTP_2);
         self::writeAndAwaitDrain(
             $writer->start($response->getStatusCode(), $headers),
             $writer,
@@ -453,9 +453,9 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
     /**
      * @throws \InvalidArgumentException
      */
-    private static function responseHeaders(Response $response, bool $http2Or3): Headers
+    private static function responseHeaders(Response $response, bool $http2): Headers
     {
-        $headers = ResponseWriterSupport::headerMap($response, $http2Or3);
+        $headers = ResponseWriterSupport::headerMap($response, $http2);
 
         return Headers::fromArray(ResponseWriterSupport::withKnownLength(
             $headers,

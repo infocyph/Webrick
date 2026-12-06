@@ -357,3 +357,29 @@ test('swoole routing preserves method override header lists without selecting am
     expect(fn() => $adapter->context($native, new \stdClass()))
         ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
 })->with([false, true], ['x-http-method-override', 'http-method-override']);
+
+
+test('roadrunner filters connection-specific headers for multiplexed host metadata', function (string $version, bool $multiplexed): void {
+    $native = $this->createMock(\Psr\Http\Message\ServerRequestInterface::class);
+    $native->method('getProtocolVersion')->willReturn($version);
+    /** @var array<string,list<string>> $written */
+    $written = [];
+    $adapter = new RoadRunnerRuntimeAdapter(
+        static function (int $status, string|\Generator $body, array $headers, bool $final) use (&$written): void {
+            unset($status, $body, $final);
+            $written = $headers;
+        },
+    );
+    $context = new RuntimeRequestContext(
+        new RoutingInput('GET', '/headers'),
+        static fn(): Request => Request::fake(uri: '/headers'),
+        $adapter->capabilities(),
+        $native,
+    );
+    $adapter->write(Response::create('ok', 200, ['Connection' => 'X-Hop', 'X-Hop' => 'one', 'X-End' => 'two']), $context);
+
+    expect(isset($written['Connection']))->toBe(!$multiplexed)
+        ->and(isset($written['X-Hop']))->toBe(!$multiplexed)
+        ->and($written['X-End'])->toBe(['two'])
+        ->and($written['Content-Length'])->toBe(['2']);
+})->with([['1.1', false], ['2', true], ['2.0', true], ['4', true]]);
