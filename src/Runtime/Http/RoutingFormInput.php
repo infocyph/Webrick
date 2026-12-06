@@ -35,8 +35,7 @@ final readonly class RoutingFormInput
         }
 
         foreach (['HTTP_X_HTTP_METHOD_OVERRIDE', 'HTTP_HTTP_METHOD_OVERRIDE'] as $key) {
-            $header = $server[$key] ?? null;
-            if (is_string($header) && $header !== '') {
+            if (isset($server[$key]) && is_string($server[$key]) && $server[$key] !== '') {
                 return false;
             }
         }
