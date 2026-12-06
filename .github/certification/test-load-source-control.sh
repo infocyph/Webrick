@@ -52,6 +52,28 @@ if CERT_AA_CONTROL=1 load_select_admission_modes "$scratch/baseline" "$scratch/c
 fi
 echo 'A/A control identity and fail-closed contract verified.'
 
+# The historical same-runtime reference has different sanitizer source evidence,
+# not different dependencies. No other manifest difference is admitted.
+cat > "$scratch/baseline/composer.json" <<'JSON'
+{"require":{"php":"^8.4"},"extra":{"phpforge":{"skipper_policy":{"default":"deny","rules":[{"directive":"@psalm-taint-escape","taint":"include","paths":["src/Router/Matching/matcher_functions.php"],"reason":"old","security":{"sanitizer":"src/Router/Matching/matcher_functions.php","sha256":"old","tests":["test.php"]}}]}}}}
+JSON
+jq '.extra.phpforge.skipper_policy.rules[0].reason = "new" |
+    .extra.phpforge.skipper_policy.rules[0].security.sha256 = "new"' \
+    "$scratch/baseline/composer.json" > "$scratch/candidate/composer.json"
+load_same_runtime_manifests "$scratch/baseline" "$scratch/candidate"
+for mutation in '.require.php = "^8.5"' '.extra.phpforge.skipper_policy.default = "allow"' \
+    '.extra.phpforge.skipper_policy.rules[0].security.tests = []' \
+    '.extra.phpforge.skipper_policy.rules[0].taint = "file"'; do
+    jq "$mutation" "$scratch/baseline/composer.json" > "$scratch/candidate/composer.json"
+    if load_same_runtime_manifests "$scratch/baseline" "$scratch/candidate"; then
+        echo "Accepted incompatible Composer manifest: $mutation" >&2; exit 1
+    fi
+done
+printf 'invalid json\n' > "$scratch/candidate/composer.json"
+if load_same_runtime_manifests "$scratch/baseline" "$scratch/candidate"; then
+    echo 'Accepted malformed Composer manifest.' >&2; exit 1
+fi
+
 # Keep optional source-identical diagnostic A/A separate from feature PR
 # release certification. Release A/B must use a reviewed reference and pin its resolved SHA.
 workflow_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../workflows" && pwd)"

@@ -292,8 +292,11 @@ jobs:
           set -euo pipefail
           source candidate/.github/certification/load-source-control.sh
           shared_lock=0
-          if [[ "$CERT_AA_CONTROL" == 1 ]] || [[ "$(load_reference_admission "$CERT_BASELINE_REF")" == middleware ]]; then
+          if [[ "$CERT_AA_CONTROL" == 1 ]]; then
             cmp candidate/composer.json baseline/composer.json
+            shared_lock=1
+          elif [[ "$(load_reference_admission "$CERT_BASELINE_REF")" == middleware ]]; then
+            load_same_runtime_manifests baseline candidate
             shared_lock=1
           fi
           for checkout in candidate baseline; do

@@ -8,6 +8,19 @@ load_reference_admission() {
         *) echo 'Unreviewed performance reference.' >&2; return 1 ;;
     esac
 }
+# Only the reviewed shard filename sanitizer's source-bound evidence may differ.
+# Dependency constraints, plugins, autoload and all other policy fields must match.
+load_same_runtime_manifests() {
+    jq -e -s '
+        def comparable:
+            (.extra.phpforge.skipper_policy.rules[] |
+                select(.directive == "@psalm-taint-escape" and .taint == "include"
+                    and .paths == ["src/Router/Matching/matcher_functions.php"]
+                    and .security.sanitizer == "src/Router/Matching/matcher_functions.php"))
+                |= del(.reason, .security.sha256);
+        length == 2 and (.[0] | comparable) == (.[1] | comparable)
+    ' "$1/composer.json" "$2/composer.json" >/dev/null
+}
 load_select_admission_modes() {
     local baseline_root="${1:?baseline checkout required}"
     local candidate_root="${2:?candidate checkout required}"
@@ -21,8 +34,8 @@ load_select_admission_modes() {
             if [[ "$BASELINE_ADMISSION" == middleware ]]; then
                 if [[ "$(git -C "$baseline_root" rev-parse --verify HEAD)" != "$reference" ]] ||
                    [[ "$(git -C "$candidate_root" rev-parse --verify HEAD)" == "$reference" ]] ||
-                   ! cmp -s "$baseline_root/composer.json" "$candidate_root/composer.json"; then
-                    echo 'Same-runtime A/B requires the reviewed reference SHA, distinct candidate and identical Composer constraints.' >&2
+                   ! load_same_runtime_manifests "$baseline_root" "$candidate_root"; then
+                    echo 'Same-runtime A/B requires the reviewed reference SHA, distinct candidate and comparable Composer manifests.' >&2
                     return 1
                 fi
             fi
