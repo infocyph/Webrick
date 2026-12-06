@@ -56,6 +56,7 @@ final class RunwireRequestBodyStream implements BodyStream
     public function getContents(): string
     {
         $this->assertOpen();
+        $this->cancellation->throwIfCancelled();
         $contents = '';
         while (!$this->body->eof()) {
             $chunk = $this->read(65_536);
@@ -85,6 +86,7 @@ final class RunwireRequestBodyStream implements BodyStream
         }
 
         $this->assertOpen();
+        $this->cancellation->throwIfCancelled();
         $knownSize = $this->getSize();
         if ($knownSize !== null && $knownSize > $maxBytes) {
             return null;

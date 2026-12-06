@@ -10,7 +10,9 @@ use RuntimeException;
 use stdClass;
 use UnexpectedValueException;
 
+use Infocyph\Runwire\Exception\CancelledException;
 use Infocyph\Runwire\Http\Enum\ProtocolVersion;
+use Infocyph\Runwire\Http\Internal\CallbackResponseWriter;
 use Infocyph\Runwire\Http\Headers;
 use Infocyph\Runwire\Http\HttpRequest;
 use Infocyph\Runwire\Http\RequestBodyInterface;
@@ -23,7 +25,9 @@ use Infocyph\Runwire\RuntimeCapabilities as RunwireCapabilities;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
 use Infocyph\Runwire\Runtime\Enum\CancellationReason;
 use Infocyph\Webrick\Response\Response;
+use Infocyph\Webrick\Runtime\Http\RunwireRequestBodyStream;
 use Infocyph\Webrick\Runtime\Http\RunwireRuntimeAdapter;
+use Infocyph\Webrick\Runtime\Http\RunwireTransportCancellation;
 use Infocyph\Webrick\Runtime\Http\ResponseWriterSupport;
 use Infocyph\Webrick\Runtime\Http\RuntimeRequestExecution;
 
@@ -627,3 +631,43 @@ test('runwire routing does not select the first of repeated method override valu
     expect(fn() => new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture()))
         ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
 })->with(['X-HTTP-Method-Override', 'HTTP-Method-Override']);
+
+
+test('cancelled body reads cannot succeed through EOF or known oversize shortcuts', function (string $payload): void {
+    $context = RunwireRequestContext::standalone();
+    $body = new RunwireAdapterBodyFixture($payload);
+    $stream = new RunwireRequestBodyStream($body, $context->cancellation);
+    $context->cancel(CancellationReason::TRANSPORT_CANCELLED);
+
+    expect(fn() => $stream->getContents())->toThrow(CancelledException::class)
+        ->and(fn() => $stream->getContentsUpTo(8))->toThrow(CancelledException::class)
+        ->and($body->readCalls)->toBe(0);
+})->with(['', '0123456789']);
+
+test('runwire accepted writes observe cancellation before advancing the response producer', function (): void {
+    $native = runwire_adapter_request();
+    $produced = 0;
+    $writer = new CallbackResponseWriter(
+        static function (int $status, Headers $headers): void {
+            unset($status, $headers);
+        },
+        static function (string $chunk) use ($native): void {
+            unset($chunk);
+            $native->context->cancel(CancellationReason::TRANSPORT_CANCELLED);
+        },
+        static function (): void {},
+        maxBodyBytes: 4096,
+    );
+    $adapter = new RunwireRuntimeAdapter();
+    $context = $adapter->context($native, $writer);
+    $response = Response::stream(static function () use (&$produced): iterable {
+        ++$produced;
+        yield 'a';
+        ++$produced;
+        yield 'b';
+    }, status: 200);
+
+    expect(fn() => $adapter->write($response, $context))->toThrow(RunwireTransportCancellation::class)
+        ->and($produced)->toBe(1)
+        ->and($writer->isEnded())->toBeFalse();
+});

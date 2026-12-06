@@ -508,7 +508,7 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
         self::assertAccepted($result, $operation);
         if ($result->pressured()) {
             RunwireResponseContinuation::awaitDrain($writer, $cancellation);
-            self::assertNotCancelled($cancellation);
         }
+        self::assertNotCancelled($cancellation);
     }
 }
