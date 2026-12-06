@@ -201,10 +201,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
      */
     private function compileHosts(): array
     {
-        $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-
-        return CompactMatcherIndexValidator::validateHosts($compact);
+        return new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
     }
 
     /**
@@ -220,8 +217,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         }
 
         $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-        $hosts = MatcherCachePayloadNormalizer::normalize($compact);
+        $hosts = MatcherCachePayloadNormalizer::normalize($compiled);
         $hosts = CompactMatcherIndexValidator::validateHosts($hosts);
         $middleware = matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements));
         $hash = $this->cacheHash($hosts, $this->alias, $middleware);

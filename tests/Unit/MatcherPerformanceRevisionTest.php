@@ -510,3 +510,23 @@ it('releases canonical build indexes after matcher finalization', function (): v
             ->and($matcher->matchCompiled('GET', '*', '/retained/42'))->toBe([$route->getIndex(), ['id' => '42']]);
     }
 });
+
+
+it('compiles compact route payloads and positional named arguments directly', function (): void {
+    $index = new CanonicalMatcherIndex();
+    $static = matcherRevisionRoute('GET', '/a/b');
+    $dynamic = matcherRevisionRoute('GET', '/a/b/{c}/d/{e}');
+    $index->add('*', $static);
+    $index->add('*', $dynamic);
+    $group = new CompiledMatcherIndexCompiler()->compile($index->hosts())['*'];
+    $step = $group['dynamic']['GET'][5]['a']['steps'][0];
+    if ($step['type'] !== 'pcre') {
+        throw new UnexpectedValueException('Expected direct positional PCRE.');
+    }
+    expect(array_keys($group))->toBe(['routes', 'static', 'static_allowed', 'dynamic', 'dynamic_allowed'])
+        ->and($group['routes'][$static->getIndex()])->toBe($static)
+        ->and($group['routes'][$dynamic->getIndex()])->toBe($dynamic)
+        ->and($group['static']['GET']['/a/b'])->toBe($static->getIndex())
+        ->and(array_keys($step))->toBe(['type', 'regex', 'routes'])
+        ->and($step['routes']['r0'])->toBe(['id' => $dynamic->getIndex(), 'params' => ['c', 'e']]);
+});

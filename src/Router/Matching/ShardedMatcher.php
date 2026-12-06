@@ -208,9 +208,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         } elseif ($this->cacheReadable && !$this->index->isEmpty()) {
             $this->preloadProductionGroups();
         } elseif (!$this->cacheReadable) {
-            $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-            $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-            $this->compiledHosts = CompactMatcherIndexValidator::validateHosts($compact);
+            $this->compiledHosts = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
         }
 
         $this->index = new CanonicalMatcherIndex();
@@ -564,8 +562,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $bucket,
         );
         $compiled = new CompiledMatcherIndexCompiler()->compile([$host => $group]);
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-        $compiledGroup = $compact[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
+        $compiledGroup = $compiled[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
         $this->writePayload($file, $compiledGroup, true);
     }
 

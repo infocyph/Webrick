@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35–B38 verified including tracker-only head 8b8d64f6. B39–B41 planned: further build/request-plane optimization for Fused, Sharded and Generated before timing qualification. Earlier alternate-host HTTP failures remain open; timing deferred; no release or merge authorized.
+Status: B39a direct compact production compilation submitted; B35–B38 and plan-only fdcc882 ordinary QA green. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -67,7 +67,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B37 | Full 13-section engineering review | Incremental review and regressions verified at 36f2e808; exhaustive manual rule/path audit not claimed |
 | B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
-| B39a | Direct compact IR compilation; compatibility and caller inventory | Planned; Fused/Sharded |
+| B39a | Direct compact IR compilation; compatibility and caller inventory | Production direct compiler submitted; hosted QA pending; legacy helper inventory still open |
 | B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Planned; Fused/Sharded |
 | B39c | Bounded multi-level adaptive literal discrimination | Planned; Fused/Sharded; Generated shared decision rules where suitable |
 | B39d | Method existence discovery without capture allocation | Planned; all three |
@@ -466,3 +466,5 @@ Maintainer requested further hot-path and compile-path work before timed qualifi
 When timing is explicitly resumed, compare all three matchers on identical supported PHP/runtime/dependency versions and route corpus (small, medium, large, skewed, overlapping, shared-prefix, mixed methods/constraints and multiple hosts). Separate registration/compile time, artifact bytes, cold boot, first hit, warm static/dynamic/miss/405/OPTIONS, p50/p95/p99, memory and persistent-worker lifecycle; include OPcache/runtime context and real handler dispatch. Preserve existing budgets and A/A diagnostic isolation; no claim of universal win or changed recommendation before evidence. No timed workflow triggered by this planning batch.
 
 Plan-only update: no PHP source change, benchmark, release, merge or Foundation work. Native accelerator future investigation documented in the durable matcher reference; the active tracker remains the execution record.
+
+- B39a REQUEST/STRUCT/PERF: emit the existing compact group schema directly from canonical indexes, registering payloads once by deterministic ID; compile only positional PCRE and retain ordered original names. Fused cacheless/build and Sharded cacheless/shard writer consume direct compiler output; one internal validation pass, independent normalization/publication/load validation retained. Add structural fixture for /a/b/{c}/d/{e}. Existing static, fallback and adaptive lanes and cache schema unchanged. Legacy compactor and namedPattern helper temporarily retained because default-branch search returned no useful caller inventory and broad branch enumeration exceeded connector limits; reconcile/remove in B41 only after targeted caller audit. The internal compile() output now directly returns compact groups, not prior rich transient representation. No Generated behavior change in this shared compiler batch. Hosted verification pending.
