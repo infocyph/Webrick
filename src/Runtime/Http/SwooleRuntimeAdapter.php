@@ -152,7 +152,7 @@ final readonly class SwooleRuntimeAdapter implements RuntimeAdapterInterface
     private function writeBody(object $native, Response $response): void
     {
         $file = $response->getFileBody();
-        if ($file !== null) {
+        if ($file !== null && $file->length() > 0) {
             if ($this->call($native, 'sendfile', $file->path(), $file->offset(), $file->length()) === false) {
                 throw new RuntimeException('Swoole sendfile() failed.');
             }
@@ -168,7 +168,7 @@ final readonly class SwooleRuntimeAdapter implements RuntimeAdapterInterface
         }
 
         foreach (ResponseWriterSupport::chunks($response) as $chunk) {
-            if ($this->call($native, 'write', $chunk) === false) {
+            if ($chunk !== '' && $this->call($native, 'write', $chunk) === false) {
                 throw new RuntimeException('Swoole response write failed.');
             }
         }

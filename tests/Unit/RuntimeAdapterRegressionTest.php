@@ -156,7 +156,8 @@ test('roadrunner keeps fixed responses and head suppression on the same writer c
         ->and($writes[1]['final'])->toBeTrue();
 });
 
-test('swoole streaming writes chunks in order and ends exactly once', function (): void {
+test('swoole streaming writes nonempty chunks in order and ends exactly once', function (bool $openSwoole): void {
+    $adapter = $openSwoole ? SwooleRuntimeAdapter::openSwoole() : SwooleRuntimeAdapter::swoole();
     $nativeRequest = new class {
         /** @var array<string,mixed> */
         public array $server = ['server_protocol' => 'HTTP/1.1'];
@@ -207,19 +208,19 @@ test('swoole streaming writes chunks in order and ends exactly once', function (
     $context = new RuntimeRequestContext(
         new RoutingInput('GET', '/stream'),
         static fn(): Request => Request::fake(uri: '/stream'),
-        SwooleRuntimeAdapter::swoole()->capabilities(),
+        $adapter->capabilities(),
         $nativeRequest,
         $nativeResponse,
     );
-    $response = Response::stream(static fn(): iterable => ['a', 'b', 'c'], status: 202);
+    $response = Response::stream(static fn(): iterable => ['', 'a', '', 'b', 'c', ''], status: 202);
 
-    SwooleRuntimeAdapter::swoole()->write($response, $context);
+    $adapter->write($response, $context);
 
     expect($nativeResponse->statusCode)->toBe(202)
         ->and($nativeResponse->chunks)->toBe(['a', 'b', 'c'])
         ->and($nativeResponse->endCalls)->toBe(1)
         ->and($nativeResponse->headers)->not->toHaveKey('Content-Length');
-});
+})->with([false, true]);
 
 test('runtime adapters reject missing native transport handles', function (): void {
     expect(fn(): RuntimeRequestContext => SwooleRuntimeAdapter::swoole()->context())
@@ -273,3 +274,61 @@ test('roadrunner preserves failed nested PSR uploads without opening their strea
         ->and($document->getClientMediaType())->toBe('application/octet-stream');
     expect(fn() => $document->getStream())->toThrow(RuntimeException::class);
 })->with([UPLOAD_ERR_NO_FILE, UPLOAD_ERR_PARTIAL, UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE, UPLOAD_ERR_CANT_WRITE, UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_EXTENSION]);
+
+
+test('swoole sends only nonempty file segments using native sendfile', function (bool $openSwoole, int $length): void {
+    $adapter = $openSwoole ? SwooleRuntimeAdapter::openSwoole() : SwooleRuntimeAdapter::swoole();
+    $nativeRequest = new class {
+        /** @var array<string,mixed> */
+        public array $server = ['server_protocol' => 'HTTP/1.1'];
+    };
+    $nativeResponse = new class {
+        /** @var list<array{string,int,int}> */
+        public array $files = [];
+
+        /** @var array<string,string|list<string>> */
+        public array $headers = [];
+
+        public int $endCalls = 0;
+
+        public function status(int $status): bool
+        {
+            return $status === 200;
+        }
+
+        /** @param string|list<string> $value */
+        public function header(string $name, string|array $value): bool
+        {
+            $this->headers[$name] = $value;
+
+            return true;
+        }
+
+        public function sendfile(string $path, int $offset, int $length): bool
+        {
+            $this->files[] = [$path, $offset, $length];
+
+            return true;
+        }
+
+        public function end(): bool
+        {
+            $this->endCalls++;
+
+            return true;
+        }
+    };
+    $context = new RuntimeRequestContext(
+        new RoutingInput('GET', '/file'),
+        static fn(): Request => Request::fake(uri: '/file'),
+        $adapter->capabilities(),
+        $nativeRequest,
+        $nativeResponse,
+    );
+    $response = new Response(200, new \\Infocyph\\Webrick\\Response\\Body\\FileBody(__FILE__, 1, $length));
+    $adapter->write($response, $context);
+
+    expect($nativeResponse->files)->toBe($length === 0 ? [] : [[__FILE__, 1, $length]])
+        ->and($nativeResponse->endCalls)->toBe($length === 0 ? 1 : 0)
+        ->and($nativeResponse->headers['Content-Length'])->toBe((string) $length);
+})->with([false, true], [0, 2]);
