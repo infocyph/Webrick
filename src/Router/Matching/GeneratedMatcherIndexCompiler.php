@@ -79,6 +79,26 @@ final class GeneratedMatcherIndexCompiler
     }
 
     /**
+     * @param non-empty-list<array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $routes
+     * @param list<array<string,mixed>> $first
+     * @param array<int,true> $literals
+     * @return array<string,array<string,int>>|null
+     */
+    private function compileDenseTable(array $routes, array $first, array $literals): ?array
+    {
+        $table = [];
+        foreach ($routes as $entry) {
+            $key = $this->denseLiteralKey($entry['segments'], $first, $literals);
+            if ($key === null || isset($table[$key])) {
+                return null;
+            }
+            $table[$key] = $entry['verbs'];
+        }
+
+        return $table;
+    }
+
+    /**
      * @param array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,mixed>}>>> $routes
      * @return array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>
      * @throws \UnexpectedValueException
@@ -147,6 +167,32 @@ final class GeneratedMatcherIndexCompiler
 
     /**
      * @param list<array<string,mixed>> $segments
+     * @param list<array<string,mixed>> $first
+     * @param array<int,true> $literals
+     */
+    private function denseLiteralKey(array $segments, array $first, array $literals): ?string
+    {
+        $parts = [];
+        foreach ($segments as $index => $segment) {
+            if (!isset($literals[$index])) {
+                if ($segment !== $first[$index]) {
+                    return null;
+                }
+
+                continue;
+            }
+            $value = $segment['val'] ?? null;
+            if (($segment['type'] ?? null) !== 'lit' || !is_string($value) || str_contains($value, '/')) {
+                return null;
+            }
+            $parts[] = $value;
+        }
+
+        return '/' . implode('/', $parts);
+    }
+
+    /**
+     * @param list<array<string,mixed>> $segments
      * @param array<int,true> $knownLiterals
      */
     private function renderCondition(array $segments, string $indent, array $knownLiterals): string
@@ -173,6 +219,62 @@ final class GeneratedMatcherIndexCompiler
         }
 
         return $checks === [] ? 'true' : implode(" &&\n" . $indent, $checks);
+    }
+
+    /**
+     * Large disjoint families with identical variable specifications need only
+     * one literal-tuple lookup and one shared constraint/method dispatch.
+     * Other families retain the ordered generated branches.
+     *
+     * @param non-empty-list<array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $routes
+     */
+    private function renderDenseFamily(array $routes, string $indent): ?string
+    {
+        $first = $routes[0]['segments'];
+        if (!CompiledMatcherPatternCompiler::isCompilable($first)) {
+            return null;
+        }
+
+        $literals = [];
+        $keyParts = [];
+        foreach ($first as $index => $segment) {
+            if (($segment['type'] ?? null) === 'lit') {
+                $literals[$index] = true;
+                $keyParts[] = "\$segments[{$index}]";
+            }
+        }
+        if ($literals === []) {
+            return null;
+        }
+
+        $table = $this->compileDenseTable($routes, $first, $literals);
+        if ($table === null) {
+            return null;
+        }
+
+        $key = "'/' . " . implode(" . '/' . ", $keyParts);
+        $condition = $this->renderCondition($first, $indent . '    ', $literals);
+        $params = $this->renderParams($first);
+        $outcome = '\\' . MatchOutcome::class;
+        $materialize = '\\' . __NAMESPACE__ . '\\matcher_materialize_cached_route';
+
+        return $indent . '$denseVerbs = (' . var_export($table, true) . ")[{$key}] ?? null;\n"
+            . $indent . "if (\$denseVerbs !== null && ({$condition})) {\n"
+            . $indent . "    \$denseMethod = \$verb === 'HEAD' && !isset(\$denseVerbs['HEAD']) ? 'GET' : \$verb;\n"
+            . $indent . "    \$denseIndex = \$denseVerbs[\$denseMethod] ?? null;\n"
+            . $indent . "    if (\$denseIndex !== null) {\n"
+            . $indent . "        if (\$compact) {\n"
+            . $indent . "            return [\$denseIndex, {$params}];\n"
+            . $indent . "        }\n"
+            . $indent . "        return {$outcome}::found((\$routes[\$denseIndex] ??= {$materialize}(\$routePayloads[\$denseIndex])), {$params}, \$denseMethod !== \$verb);\n"
+            . $indent . "    }\n"
+            . $indent . "    foreach (\$denseVerbs as \$denseAllowed => \$_denseRoute) {\n"
+            . $indent . "        \$allowed[\$denseAllowed] = true;\n"
+            . $indent . "    }\n"
+            . $indent . "    if (isset(\$denseVerbs['GET'])) {\n"
+            . $indent . "        \$allowed['HEAD'] = true;\n"
+            . $indent . "    }\n"
+            . $indent . "}\n";
     }
 
     /**
@@ -203,78 +305,6 @@ final class GeneratedMatcherIndexCompiler
         }
 
         return $code;
-    }
-
-    /**
-     * Large disjoint families with identical variable specifications need only
-     * one literal-tuple lookup and one shared constraint/method dispatch.
-     * Other families retain the ordered generated branches.
-     *
-     * @param non-empty-list<array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $routes
-     */
-    private function renderDenseFamily(array $routes, string $indent): ?string
-    {
-        $first = $routes[0]['segments'];
-        if (!CompiledMatcherPatternCompiler::isCompilable($first)) {
-            return null;
-        }
-
-        $literals = [];
-        $keyParts = [];
-        foreach ($first as $index => $segment) {
-            if (($segment['type'] ?? null) === 'lit') {
-                $literals[$index] = true;
-                $keyParts[] = "\$segments[{$index}]";
-            }
-        }
-        if ($literals === []) {
-            return null;
-        }
-
-        $table = [];
-        foreach ($routes as $entry) {
-            $parts = [];
-            foreach ($entry['segments'] as $index => $segment) {
-                if (isset($literals[$index])) {
-                    $value = $segment['val'] ?? null;
-                    if (($segment['type'] ?? null) !== 'lit' || !is_string($value) || str_contains($value, '/')) {
-                        return null;
-                    }
-                    $parts[] = $value;
-                } elseif ($segment !== $first[$index]) {
-                    return null;
-                }
-            }
-            $key = '/' . implode('/', $parts);
-            if (isset($table[$key])) {
-                return null;
-            }
-            $table[$key] = $entry['verbs'];
-        }
-
-        $key = "'/' . " . implode(" . '/' . ", $keyParts);
-        $condition = $this->renderCondition($first, $indent . '    ', $literals);
-        $params = $this->renderParams($first);
-        $outcome = '\\' . MatchOutcome::class;
-        $materialize = '\\' . __NAMESPACE__ . '\\matcher_materialize_cached_route';
-
-        return $indent . '$denseVerbs = (' . var_export($table, true) . ")[{$key}] ?? null;\n"
-            . $indent . "if (\$denseVerbs !== null && ({$condition})) {\n"
-            . $indent . "    \$denseMethod = \$verb === 'HEAD' && !isset(\$denseVerbs['HEAD']) ? 'GET' : \$verb;\n"
-            . $indent . "    \$denseIndex = \$denseVerbs[\$denseMethod] ?? null;\n"
-            . $indent . "    if (\$denseIndex !== null) {\n"
-            . $indent . "        if (\$compact) {\n"
-            . $indent . "            return [\$denseIndex, {$params}];\n"
-            . $indent . "        }\n"
-            . $indent . "        return {$outcome}::found((\$routes[\$denseIndex] ??= {$materialize}(\$routePayloads[\$denseIndex])), {$params}, \$denseMethod !== \$verb);\n"
-            . $indent . "    }\n"
-            . $indent . "    foreach (\$denseVerbs as \$denseAllowed => \$_denseRoute) {\n"
-            . $indent . "        \$allowed[\$denseAllowed] = true;\n"
-            . $indent . "    }\n"
-            . $indent . "    if (isset(\$denseVerbs['GET'])) {\n"
-            . $indent . "        \$allowed['HEAD'] = true;\n"
-            . $indent . "    }\n"
-            . $indent . "}\n";
     }
 
     /**
