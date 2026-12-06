@@ -15,7 +15,7 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
  * @phpstan-type PcreEntry array{id:int,params:list<string>}
  * @phpstan-type PcreStep array{type:'pcre',regex:string,routes:array<string,PcreEntry>}
  * @phpstan-type FastDispatchStep array{regex:string,routes:array<string,PcreEntry>}
- * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>,branches?:array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>}
+ * @phpstan-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
  * @phpstan-type AllowedLiteralEntry array{regex:string,methods:list<string>}
  * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
  * @phpstan-type FallbackStep array{type:'fallback',segments:list<array<string,mixed>>,id:int}
@@ -24,7 +24,7 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
  * @psalm-type PcreEntry array{id:int,params:list<string>}
  * @psalm-type PcreStep array{type:'pcre',regex:string,routes:array<string,PcreEntry>}
  * @psalm-type FastDispatchStep array{regex:string,routes:array<string,PcreEntry>}
- * @psalm-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>,branches?:array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>}
+ * @psalm-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
  * @psalm-type AllowedLiteralEntry array{regex:string,methods:list<string>}
  * @psalm-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
  * @psalm-type FallbackStep array{type:'fallback',segments:list<array<string,mixed>>,id:int}
@@ -427,15 +427,15 @@ final class CompiledMatcherDynamicEngine
      */
     private function findFastDispatch(array $dispatch, string $path, array &$segments): ?array
     {
-        $value = $segments[$dispatch['segment']] ?? null;
-        if (!is_string($value)) {
-            return null;
+        $nodes = $dispatch['nodes'];
+        $node = $nodes[0] ?? null;
+        while ($node !== null && isset($node['segment'])) {
+            $literal = $segments[$node['segment']] ?? null;
+            $next = $literal === null ? null : ($node['groups'][$literal] ?? null);
+            $node = $next === null ? null : ($nodes[$next] ?? null);
         }
-        $branch = $dispatch['branches'][$value] ?? $dispatch;
-        $literal = $segments[$branch['segment']] ?? null;
-        $steps = $literal === null ? null : ($branch['groups'][$literal] ?? null);
 
-        return $steps === null ? null : self::findFastDispatchSteps($steps, $path);
+        return $node === null ? null : self::findFastDispatchSteps($node['steps'], $path);
     }
 
     /**

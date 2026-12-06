@@ -484,11 +484,19 @@ it('selects a literal discriminator by worst-case group size rather than cardina
         throw new UnexpectedValueException('Balanced literal discriminator is missing.');
     }
     expect($compiled['*']['dynamic']['GET'][5]['skew']['steps'])->toBe([])
-        ->and($dispatch['segment'])->toBe(3)
-        ->and($dispatch['groups'])->toHaveCount(10);
-    foreach ($dispatch['groups'] as $steps) {
-        expect($steps)->toHaveCount(1);
-        foreach ($steps as $step) {
+        ->and($dispatch['nodes'][0])->toHaveKey('segment', 3);
+    $root = $dispatch['nodes'][0];
+    if (!isset($root['segment'])) {
+        throw new UnexpectedValueException('Expected root discriminator.');
+    }
+    expect($root['groups'])->toHaveCount(10);
+    foreach ($root['groups'] as $child) {
+        $leaf = $dispatch['nodes'][$child];
+        if (!isset($leaf['steps'])) {
+            throw new UnexpectedValueException('Expected terminal leaf.');
+        }
+        expect($leaf['steps'])->toHaveCount(1);
+        foreach ($leaf['steps'] as $step) {
             expect(count($step['routes']))->toBeLessThanOrEqual(7);
         }
     }
@@ -550,40 +558,52 @@ it('rejects empty ordinary buckets and ambiguous adaptive representations', func
 });
 
 
-it('partitions dense literal cross-products into bounded two-level leaves', function (): void {
+it('partitions dense literal cross-products into variable-depth leaves', function (): void {
     $index = new CanonicalMatcherIndex();
     $routes = [];
-    for ($i = 0; $i < 8; ++$i) {
-        for ($j = 0; $j < 8; ++$j) {
-            $route = matcherRevisionRoute('GET', '/cross/{id}/' . $i . '/' . $j . '/{name}');
-            $index->add('*', $route);
-            $routes[] = $route;
-        }
+    for ($i = 0; $i < 125; ++$i) {
+        $a = intdiv($i, 25);
+        $b = intdiv($i, 5) % 5;
+        $c = $i % 5;
+        $route = matcherRevisionRoute('GET', "/cross/{id}/{$a}/{$b}/{$c}/{name}");
+        $index->add('*', $route);
+        $routes[] = $route;
     }
-    $compiled = new CompiledMatcherIndexCompiler(8)->compile($index->hosts());
-    $dispatch = $compiled['*']['dynamic']['GET'][5]['cross']['fast_dispatch'] ?? null;
+    $compiled = new CompiledMatcherIndexCompiler(4)->compile($index->hosts());
+    $dispatch = $compiled['*']['dynamic']['GET'][6]['cross']['fast_dispatch'] ?? null;
     if ($dispatch === null) {
         throw new UnexpectedValueException('Expected bounded adaptive dispatch.');
     }
-    expect($dispatch['segment'])->toBe(2)
-        ->and($dispatch['groups'])->toBe([])
-        ->and($dispatch['branches'] ?? [])->toHaveCount(8);
+    $depths = [0 => 0];
     $ids = [];
-    foreach ($dispatch['branches'] ?? [] as $branch) {
-        expect($branch['segment'])->toBe(3)
-            ->and($branch['groups'])->toHaveCount(8);
-        foreach ($branch['groups'] as $steps) {
-            expect($steps)->toHaveCount(1);
-            foreach ($steps as $step) {
-                expect($step['routes'])->toHaveCount(1);
-                foreach ($step['routes'] as $entry) {
-                    $ids[] = $entry['id'];
-                }
+    foreach ($dispatch['nodes'] as $id => $node) {
+        if (isset($node['segment'])) {
+            foreach ($node['groups'] as $child) {
+                $depths[$child] = $depths[$id] + 1;
+            }
+
+            continue;
+        }
+        expect($node['steps'])->toHaveCount(1);
+        foreach ($node['steps'] as $step) {
+            expect($step['routes'])->toHaveCount(1);
+            foreach ($step['routes'] as $entry) {
+                $ids[] = $entry['id'];
             }
         }
     }
-    expect(array_unique($ids))->toHaveCount(64);
+    expect(max($depths))->toBe(3)
+        ->and(array_unique($ids))->toHaveCount(125)
+        ->and(count($dispatch['nodes']))->toBeLessThan(250);
     $engine = new \Infocyph\Webrick\Router\Matching\CompiledMatcherFastEngine();
-    expect($engine->matchSingle($compiled['*'], null, 'GET', '/cross/42/3/5/alice'))
-        ->toBe([$routes[29]->getIndex(), ['id' => '42', 'name' => 'alice']]);
+    expect($engine->matchSingle($compiled['*'], null, 'GET', '/cross/42/3/2/4/alice'))
+        ->toBe([$routes[89]->getIndex(), ['id' => '42', 'name' => 'alice']]);
+
+    $malformed = $compiled['*'];
+    $malformed['dynamic']['GET'][6]['cross']['fast_dispatch']['nodes'][0] = [
+        'segment' => 2,
+        'groups' => ['0' => 0, '1' => 1],
+    ];
+    expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($malformed))
+        ->toThrow(UnexpectedValueException::class, 'decision tree link');
 });

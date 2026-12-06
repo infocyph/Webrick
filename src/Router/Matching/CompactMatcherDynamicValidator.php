@@ -232,31 +232,6 @@ final class CompactMatcherDynamicValidator
     }
 
     /**
-     * @param array<array-key,mixed> $raw
-     * @param array<int,mixed> $routes
-     * @return array<array-key,array{segment:int,groups:array<array-key,list<FastDispatchStep>>}>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateFastBranches(array $raw, int $parent, array $routes, bool $validateRegex): array
-    {
-        $branches = [];
-        foreach ($raw as $literal => $branch) {
-            if (!is_array($branch) || array_key_exists('branches', $branch)) {
-                throw new \UnexpectedValueException('Compact matcher adaptive branch is invalid.');
-            }
-            $segment = $branch['segment'] ?? null;
-            $groups = $branch['groups'] ?? null;
-            if (!is_int($segment) || $segment < 0 || $segment === $parent || !is_array($groups) || count($groups) < 2) {
-                throw new \UnexpectedValueException('Compact matcher adaptive branch metadata is invalid.');
-            }
-            $branches[$literal] = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
-        }
-
-        return $branches;
-    }
-
-
-    /**
      * @param array<int,mixed> $routes
      * @phpstan-return FastDispatch
      * @throws \UnexpectedValueException
@@ -267,38 +242,18 @@ final class CompactMatcherDynamicValidator
             throw new \UnexpectedValueException('Compact matcher adaptive dispatch is invalid.');
         }
 
-        $segment = $raw['segment'] ?? null;
-        $groups = $raw['groups'] ?? null;
-        $branches = $raw['branches'] ?? [];
-        if (!is_int($segment) || $segment < 0 || !is_array($groups) || !is_array($branches)
-            || ($groups === [] && $branches === []) || array_intersect_key($groups, $branches) !== []) {
-            throw new \UnexpectedValueException('Compact matcher adaptive metadata is invalid.');
+        $nodes = [];
+        foreach (self::listValue($raw['nodes'] ?? null, 'Compact matcher decision nodes are invalid.', true) as $node) {
+            if (!is_array($node)) {
+                throw new \UnexpectedValueException('Compact matcher decision node is invalid.');
+            }
+            $nodes[] = isset($node['segment'])
+                ? CompactMatcherIndexValidator::validateDecisionBranch($node)
+                : ['steps' => self::validateFastSteps(self::listValue($node['steps'] ?? null, 'Compact matcher decision leaf is invalid.', true), $routes, $validateRegex)];
         }
+        CompactMatcherIndexValidator::validateDecisionTree($nodes);
 
-        $dispatch = ['segment' => $segment, 'groups' => self::validateFastGroups($groups, $routes, $validateRegex)];
-        if ($branches !== []) {
-            $dispatch['branches'] = self::validateFastBranches($branches, $segment, $routes, $validateRegex);
-        }
-
-        return $dispatch;
-    }
-
-
-    /**
-     * @param array<array-key,mixed> $raw
-     * @param array<int,mixed> $routes
-     * @return array<array-key,list<FastDispatchStep>>
-     * @throws \UnexpectedValueException
-     */
-    private static function validateFastGroups(array $raw, array $routes, bool $validateRegex): array
-    {
-        $groups = [];
-        foreach ($raw as $literal => $steps) {
-            $steps = self::listValue($steps, 'Compact matcher adaptive literal group is invalid.', true);
-            $groups[$literal] = self::validateFastSteps($steps, $routes, $validateRegex);
-        }
-
-        return $groups;
+        return ['nodes' => $nodes];
     }
 
     /**
@@ -348,7 +303,6 @@ final class CompactMatcherDynamicValidator
 
         return ['type' => 'lit', 'val' => $value];
     }
-
 
     /**
      * @param array<string,mixed> $segment

@@ -16,6 +16,55 @@ final class CompactMatcherIndexValidator
 {
     private function __construct() {}
 
+    /**
+     * @param array<array-key,mixed> $node
+     * @return array{segment:int,groups:array<array-key,int>}
+     * @throws \UnexpectedValueException
+     */
+    public static function validateDecisionBranch(array $node): array
+    {
+        $segment = $node['segment'] ?? null;
+        $groups = $node['groups'] ?? null;
+        if (!is_int($segment) || $segment < 0 || !is_array($groups) || count($groups) < 2 || array_key_exists('steps', $node)) {
+            throw new \UnexpectedValueException('Compact matcher decision branch is invalid.');
+        }
+
+        $validated = [];
+        foreach ($groups as $literal => $child) {
+            if (!is_int($child)) {
+                throw new \UnexpectedValueException('Compact matcher decision link is invalid.');
+            }
+            $validated[$literal] = $child;
+        }
+
+        return ['segment' => $segment, 'groups' => $validated];
+    }
+
+    /**
+     * @param list<array{segment:int,groups:array<array-key,int>}|array{steps:list<array{regex:string,routes:array<string,array{id:int,params:list<string>}>}>}> $nodes
+     * @throws \UnexpectedValueException
+     */
+    public static function validateDecisionTree(array $nodes): void
+    {
+        $depths = [0 => 0];
+        foreach ($nodes as $id => $node) {
+            if (!isset($depths[$id])) {
+                throw new \UnexpectedValueException('Compact matcher decision node is unreachable.');
+            }
+            if (!isset($node['segment'])) {
+                continue;
+            }
+            if ($depths[$id] >= CompiledMatcherIndexCompiler::MAX_DECISION_DEPTH) {
+                throw new \UnexpectedValueException('Compact matcher decision depth exceeds the limit.');
+            }
+            foreach ($node['groups'] as $child) {
+                if ($child <= $id || !isset($nodes[$child]) || isset($depths[$child])) {
+                    throw new \UnexpectedValueException('Compact matcher decision tree link is invalid.');
+                }
+                $depths[$child] = $depths[$id] + 1;
+            }
+        }
+    }
 
     /**
      * @phpstan-return MatcherGroup
@@ -80,7 +129,6 @@ final class CompactMatcherIndexValidator
         return array_keys($seen);
     }
 
-
     /**
      * @throws \UnexpectedValueException
      */
@@ -95,7 +143,6 @@ final class CompactMatcherIndexValidator
 
         return $index;
     }
-
 
     /**
      * @return array<int,mixed>

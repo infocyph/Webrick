@@ -164,7 +164,8 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
      */
     private function buildMatcherCode(): string
     {
-        [$payloads, $hosts] = $this->generationData();
+        $compiler = new GeneratedMatcherIndexCompiler();
+        [$payloads, $hosts] = $compiler->compile($this->index->hosts());
         $payloadCode = $this->exportArray($payloads, 2);
         $outcome = '\\' . MatchOutcome::class;
         $options = var_export(HttpMethodEnum::OPTIONS->value, true);
@@ -175,15 +176,15 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
                 continue;
             }
             $staticSwitch .= '        case ' . var_export($host, true) . ":\n";
-            $staticSwitch .= $this->renderStaticIndex($index['static'], '            ');
+            $staticSwitch .= $compiler->renderStaticIndex($index['static'], '            ');
             $staticSwitch .= "            break;\n";
         }
         $staticSwitch .= "    }\n";
         if (isset($hosts['*'])) {
-            $staticSwitch .= $this->renderStaticIndex($hosts['*']['static'], '    ');
+            $staticSwitch .= $compiler->renderStaticIndex($hosts['*']['static'], '    ');
         }
 
-        $dynamicSwitch = $this->renderDynamicHosts($hosts);
+        $dynamicSwitch = $compiler->renderDynamicHosts($hosts);
 
         return "static function (string \$verb, string \$host, string \$path, bool \$compact) {\n"
             . "    static \$routePayloads = {$payloadCode};\n"
@@ -280,15 +281,6 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @return array{0:array<int,mixed>,1:array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}>}
-     * @throws \UnexpectedValueException
-     */
-    private function generationData(): array
-    {
-        return new GeneratedMatcherIndexCompiler()->compile($this->index->hosts());
-    }
-
-    /**
      * @throws \RuntimeException
      */
     private function loadCacheBlob(): void
@@ -321,220 +313,5 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
             true,
         );
         $this->cacheLoaded = true;
-    }
-
-    /**
-     * @param list<array<string,mixed>> $segments
-     */
-    private function renderCondition(array $segments, string $indent): string
-    {
-        $checks = [];
-        foreach ($segments as $index => $segment) {
-            if (($segment['type'] ?? null) === 'lit') {
-                $checks[] = "(\$segments[{$index}] ?? null) === " . var_export($segment['val'], true);
-
-                continue;
-            }
-            if (isset($segment['regex'])) {
-                $checks[] = '\\preg_match(' . var_export($segment['regex'], true)
-                    . ", (string)(\$segments[{$index}] ?? '')) === 1";
-
-                continue;
-            }
-            /** @var callable-string $call */
-            $call = $segment['call'];
-            $checks[] = '(bool)(' . var_export($call, true) . ")((string)(\$segments[{$index}] ?? ''))";
-        }
-
-        return $checks === [] ? 'true' : implode(" &&\n" . $indent, $checks);
-    }
-
-    /**
-     * @param array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
-     */
-    private function renderDynamicEntries(array $entries, string $indent, int $depth = 0): string
-    {
-        $dispatch = $this->renderLiteralDispatch($entries, $indent, $depth);
-        if ($dispatch !== null) {
-            return $dispatch;
-        }
-
-        $code = '';
-        foreach ($entries as $entry) {
-            $condition = $this->renderCondition($entry['segments'], $indent . '        ');
-            $code .= $indent . "if ({$condition}) {\n";
-            $code .= $indent . '    $params = ' . $this->renderParams($entry['segments']) . ";\n";
-            $code .= $this->renderVerbDispatch($entry['verbs'], $indent . '    ', true);
-            $code .= $indent . "}\n";
-        }
-
-        return $code;
-    }
-
-    /**
-     * @param array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}> $entries
-     */
-    private function renderLiteralDispatch(array $entries, string $indent, int $depth): ?string
-    {
-        $threshold = $depth === 0 ? CompiledMatcherIndexCompiler::DEFAULT_CHUNK_SIZE : intdiv(CompiledMatcherIndexCompiler::DEFAULT_CHUNK_SIZE, 2);
-        if ($depth >= 2 || count($entries) <= $threshold
-            || array_any($entries, static fn(array $entry): bool => !CompiledMatcherPatternCompiler::isCompilable($entry['segments']))) {
-            return null;
-        }
-
-        $selection = CompiledMatcherIndexCompiler::bestLiteralSegment(array_values($entries));
-        if ($selection === null || $selection['distinct'] < ($depth === 0 ? 4 : 2)) {
-            return null;
-        }
-
-        $segment = $selection['segment'];
-        $groups = [];
-        foreach ($entries as $path => $entry) {
-            $literal = $entry['segments'][$segment]['val'] ?? null;
-            if (!is_string($literal)) {
-                return null;
-            }
-            $groups[$literal][$path] = $entry;
-        }
-
-        $code = $indent . "switch ('/' . (\$segments[{$segment}] ?? '')) {\n";
-        foreach ($groups as $literal => $group) {
-            $code .= $indent . '    case ' . var_export('/' . $literal, true) . ":\n";
-            $code .= $this->renderDynamicEntries($group, $indent . '        ', $depth + 1);
-            $code .= $indent . "        break;\n";
-        }
-
-        return $code . $indent . "}\n";
-    }
-
-    /**
-     * @param array<string,array{static:array<string,array<string,int>>,dynamic:array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>>}> $hosts
-     */
-    private function renderDynamicHosts(array $hosts): string
-    {
-        if (!array_any($hosts, static fn(array $index): bool => $index['dynamic'] !== [])) {
-            return '';
-        }
-
-        $dynamicSwitch = '';
-        $dynamicSwitch .= "    \$trimmed = \\trim(\$path, '/');\n";
-        $dynamicSwitch .= "    \$segments = \$trimmed === '' ? [] : \\explode('/', \$trimmed);\n";
-        $dynamicSwitch .= "    \$segCount = \\count(\$segments);\n";
-        $dynamicSwitch .= "    \$prefix = \$segments[0] ?? '';\n";
-        $dynamicSwitch .= "    switch (\$host) {\n";
-        foreach ($hosts as $host => $index) {
-            if ($host === '*' || $index['dynamic'] === []) {
-                continue;
-            }
-            $dynamicSwitch .= '        case ' . var_export($host, true) . ":\n";
-            $dynamicSwitch .= $this->renderDynamicIndex($index['dynamic'], '            ');
-            $dynamicSwitch .= "            break;\n";
-        }
-        $dynamicSwitch .= "    }\n";
-        if (isset($hosts['*'])) {
-            $dynamicSwitch .= $this->renderDynamicIndex($hosts['*']['dynamic'], '    ');
-        }
-
-        return $dynamicSwitch;
-    }
-
-    /**
-     * @param array<int,array<array-key,array<string,array{segments:list<array<string,mixed>>,verbs:array<string,int>}>>> $dynamic
-     */
-    private function renderDynamicIndex(array $dynamic, string $indent): string
-    {
-        if ($dynamic === []) {
-            return '';
-        }
-
-        $code = $indent . "switch (\$segCount) {\n";
-        foreach ($dynamic as $count => $prefixes) {
-            $code .= $indent . "    case {$count}:\n";
-            $literal = array_filter($prefixes, static fn(int|string $key): bool => $key !== '*', ARRAY_FILTER_USE_KEY);
-            if ($literal !== []) {
-                $code .= $indent . "        switch ('/' . \$prefix) {\n";
-                foreach ($literal as $prefix => $entries) {
-                    $code .= $indent . '            case ' . var_export('/' . $prefix, true) . ":\n";
-                    $code .= $this->renderDynamicEntries($entries, $indent . '                ');
-                    $code .= $indent . "                break;\n";
-                }
-                $code .= $indent . "        }\n";
-            }
-            if (isset($prefixes['*'])) {
-                $code .= $this->renderDynamicEntries($prefixes['*'], $indent . '        ');
-            }
-            $code .= $indent . "        break;\n";
-        }
-
-        return $code . $indent . "}\n";
-    }
-
-    /** @param list<array<string,mixed>> $segments */
-    private function renderParams(array $segments): string
-    {
-        $pairs = [];
-        foreach ($segments as $index => $segment) {
-            if (($segment['type'] ?? null) === 'var') {
-                $pairs[] = var_export($segment['name'], true) . " => (string)\$segments[{$index}]";
-            }
-        }
-
-        return '[' . implode(', ', $pairs) . ']';
-    }
-
-    /**
-     * @param array<string,array<string,int>> $static
-     */
-    private function renderStaticIndex(array $static, string $indent): string
-    {
-        if ($static === []) {
-            return '';
-        }
-
-        $code = $indent . "switch (\$path) {\n";
-        foreach ($static as $path => $verbs) {
-            $code .= $indent . '    case ' . var_export($path, true) . ":\n";
-            $code .= $this->renderVerbDispatch($verbs, $indent . '        ', false);
-            $code .= $indent . "        break;\n";
-        }
-
-        return $code . $indent . "}\n";
-    }
-
-    /**
-     * @param array<string,int> $verbs
-     */
-    private function renderVerbDispatch(array $verbs, string $indent, bool $hasParams): string
-    {
-        $materialize = '\\' . __NAMESPACE__ . '\\matcher_materialize_cached_route';
-        $outcome = '\\' . MatchOutcome::class;
-        $params = $hasParams ? '$params' : '[]';
-        $code = $indent . "switch (\$verb) {\n";
-        foreach ($verbs as $method => $index) {
-            $code .= $indent . '    case ' . var_export($method, true) . ":\n";
-            $code .= $indent . "        if (\$compact) {\n";
-            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', $params]' : (string) $index) . ";\n";
-            $code .= $indent . "        }\n";
-            $code .= $indent . '        return ' . $outcome . '::found(($routes[' . $index
-                . '] ??= ' . $materialize . '($routePayloads[' . $index . '])), ' . $params . ");\n";
-        }
-        if (!isset($verbs[HttpMethodEnum::HEAD->value]) && isset($verbs[HttpMethodEnum::GET->value])) {
-            $index = $verbs[HttpMethodEnum::GET->value];
-            $code .= $indent . '    case ' . var_export(HttpMethodEnum::HEAD->value, true) . ":\n";
-            $code .= $indent . "        if (\$compact) {\n";
-            $code .= $indent . '            return ' . ($hasParams ? '[' . $index . ', $params]' : (string) $index) . ";\n";
-            $code .= $indent . "        }\n";
-            $code .= $indent . '        return ' . $outcome . '::found(($routes[' . $index
-                . '] ??= ' . $materialize . '($routePayloads[' . $index . '])), ' . $params . ", true);\n";
-        }
-        $code .= $indent . "    default:\n";
-        foreach ($verbs as $method => $_index) {
-            $code .= $indent . '        $allowed[' . var_export($method, true) . "] = true;\n";
-        }
-        if (isset($verbs[HttpMethodEnum::GET->value])) {
-            $code .= $indent . '        $allowed[' . var_export(HttpMethodEnum::HEAD->value, true) . "] = true;\n";
-        }
-
-        return $code . $indent . "}\n";
     }
 }

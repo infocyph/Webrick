@@ -108,7 +108,7 @@ The production fast executor returns scalar route IDs and parameter maps. Rich `
 Dynamic route compilation
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a bounded two-level literal-segment discriminator when a dense family contains universally literal segments that safely partition candidates. Each route belongs to exactly one leaf; oversized leaves are split into bounded PCRE chunks. This is why structured route sets can avoid scanning a large combined-regex family.
+Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a bounded variable-depth literal-segment discriminator when a dense family contains universally literal segments that safely partition candidates. Each route belongs to exactly one leaf; oversized leaves are split into bounded PCRE chunks. The compiler chooses depth by the remaining candidate count and worst-case partition quality. It stops when a split is not worthwhile, with an internal eight-decision safety ceiling, rather than a fixed two-level target. This is why structured route sets can avoid scanning a large combined-regex family.
 
 Callable constraints and arbitrary regexes keep their historical segment-local semantics inside narrow ordered fallback steps. One exotic route therefore does not force the whole ordinary bucket onto the fallback path.
 
@@ -264,7 +264,7 @@ reproducible end-to-end profiling and correctness parity, not an isolated
 native microbenchmark. No mandatory native extension is planned.
 
 Generated PHP uses the same worst-case literal selection rule for dense, safely
-composable dynamic families, emitting at most two nested literal switches.
+composable dynamic families, emitting nested literal switches with the same adaptive stopping rules.
 The generated-code representation remains independent of compact matcher IR;
 small families and mixed callable constraints retain ordered branches. Rebuild
 generated artifacts to receive these build-time optimizations.

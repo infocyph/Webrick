@@ -578,7 +578,7 @@ test('sharded generation activation rejects the previous filename format before 
         if (!mkdir($directory, 0775)) {
             throw new RuntimeException('Unable to create stale generation fixture.');
         }
-        ShardedCacheGeneration::publish($cache, 18, $generation, []);
+        ShardedCacheGeneration::publish($cache, 19, $generation, []);
         $reader = ShardedMatcher::make()->enableCache($cache);
         expect(static fn(): bool => $reader->canBootFromCache())
             ->toThrow(RuntimeException::class, 'Stale');
@@ -667,27 +667,29 @@ test('dense adaptive routes preserve named arguments and method discovery in eve
             'matcher' => $mode,
             'cache' => $cache,
             'register' => static function (Registrar $registrar): void {
-                for ($i = 0; $i < 25; ++$i) {
-                    for ($j = 0; $j < 25; ++$j) {
-                        $registrar->get('/cross/{id}/' . $i . '/' . $j . '/{name}', [CachedClassHandlerFixture::class, 'handle']);
-                    }
+                for ($i = 0; $i < 625; ++$i) {
+                    $a = intdiv($i, 125);
+                    $b = intdiv($i, 25) % 5;
+                    $c = intdiv($i, 5) % 5;
+                    $d = $i % 5;
+                    $registrar->get("/cross/{id}/{$a}/{$b}/{$c}/{$d}/{name}", [CachedClassHandlerFixture::class, 'handle']);
                 }
-                $registrar->post('/cross/{id}/3/5/{name}', [CachedClassHandlerFixture::class, 'handle']);
+                $registrar->post('/cross/{id}/3/2/4/1/{name}', [CachedClassHandlerFixture::class, 'handle']);
             },
         ]);
         $matcher = makeTestMatcher($makeMatcher)->enableCache($cache);
         expect($matcher->canBootFromCache())->toBeTrue();
         $matcher->finalize();
         foreach (['GET', 'HEAD', 'POST'] as $method) {
-            [$route, $vars] = $matcher->match($method, 'localhost', '/cross/42/3/5/alice');
-            expect($route->getPath())->toBe('/cross/{id}/3/5/{name}')
+            [$route, $vars] = $matcher->match($method, 'localhost', '/cross/42/3/2/4/1/alice');
+            expect($route->getPath())->toBe('/cross/{id}/3/2/4/1/{name}')
                 ->and($vars)->toBe(['id' => '42', 'name' => 'alice']);
         }
-        expect(static fn() => $matcher->match('DELETE', 'localhost', '/cross/42/3/5/alice'))
+        expect(static fn() => $matcher->match('DELETE', 'localhost', '/cross/42/3/2/4/1/alice'))
             ->toThrow(MethodNotAllowedException::class);
-        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/03/5/alice'))
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/03/2/4/1/alice'))
             ->toThrow(RouteNotFoundException::class);
-        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/3/25/alice'))
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/3/2/5/1/alice'))
             ->toThrow(RouteNotFoundException::class);
     } finally {
         RouteCache::clear([
