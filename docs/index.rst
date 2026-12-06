@@ -14,6 +14,7 @@ What you get
 - Representation policies: negotiation, compression, conditional validators, response caching and Vary handling.
 - Security and admission: gateway hardening, request limits, CORS/security policies, signed URL verification, atomic throttling, optional encrypted cookies and route-specific host-owned risk decisions.
 - Operations: request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
+- Requests: typed route bindings, negotiated body parsing, uploaded files and bounded native Runwire multipart decoding with a raw-stream opt-out.
 - Responses: JSON, plaintext, redirects, streaming, ranged files/downloads and views.
 - Runtime boundaries: synchronous emitters, direct persistent-runtime adapters, and an optional Runwire 4.0.1+ application/runtime bridge for native/prefork or supported host drivers (HTTP/1.1 and HTTP/2 only).
 - DI lifecycle: the application owns InterMix; Webrick receives the host ``RuntimeContainerInterface`` in development and the host ``ProductionContainer`` in compiled production.

@@ -34,10 +34,10 @@ runtime from an environment string.
 - Request-local state and explicit InterMix scopes for persistent workers.
 - Signed/temporary URLs, range requests, conditional responses and cache policy handling.
 - Negotiation, compression, cache validators, PSR-6 response caching and Vary handling.
-- Gateway hardening, request limits, CORS/security policies, optional cookie encryption, atomic throttling and route-specific risk admission.
+- Gateway hardening, request limits, CORS/security policies, optional cookie encryption and atomic throttling.
+- Optional route-specific risk admission with host-supplied allow/challenge/deny/unavailable decisions, route opt-in and explicit shadow mode.
 - Request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
-- Optional route-specific risk admission with host-supplied
-  allow/challenge/deny/unavailable decisions, route opt-in and explicit shadow mode.
+- Bounded native multipart decoding for Runwire, with an explicit raw-stream opt-out.
 - Optional PSR-7 and CacheLayer interoperability without making either part of the hot core.
 
 ## Requirements

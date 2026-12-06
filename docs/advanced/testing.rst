@@ -153,7 +153,8 @@ published with the results and identified in the workflow summary. This measures
 against corrected main; it does not certify unpatched main. Once main contains a
 recognized correction, no patch is applied. Any other adapter revision requires
 review and renewed pins. Dependency equivalence and every existing correctness,
-worker-lifecycle and performance gate remain mandatory.
+worker-lifecycle and performance assertion remain mandatory within an explicitly
+launched certification run. The run itself is optional under current CI policy.
 
 The reviewed post-migration reference is the green B12d commit
 ``8c6cf8cd669623e9fe127c3752f247a6db7e2809``. It has identical runtime,
