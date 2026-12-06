@@ -476,14 +476,13 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     {
         [$generation, $this->activeCacheDir] = ShardedCacheGeneration::create($this->cacheDir);
         $groups = $this->partitionIndex();
+        $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
+        $compiler = new CompiledMatcherIndexCompiler();
         foreach ($groups as $host => $buckets) {
             foreach ($buckets as $bucket => $group) {
-                $this->writeGroup($host, (string) $bucket, $group);
+                $this->writeGroup($host, (string) $bucket, $group, $compiler);
             }
         }
-
-        $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
-        $this->writeGroup('*', self::SHARD_ROOT, $groups['*'][self::SHARD_ROOT]);
         $this->writePayload(
             $this->cacheStorageDir() . DIRECTORY_SEPARATOR . self::F_ALIASES,
             $this->alias,
@@ -554,14 +553,14 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
      * @throws \InvalidArgumentException
      * @throws \LogicException
      */
-    private function writeGroup(string $host, string $bucket, array $group): void
+    private function writeGroup(string $host, string $bucket, array $group, CompiledMatcherIndexCompiler $compiler): void
     {
         $file = sharded_matcher_shard_file_path(
             $this->cacheStorageDir(),
             $host,
             $bucket,
         );
-        $compiled = new CompiledMatcherIndexCompiler()->compile([$host => $group]);
+        $compiled = $compiler->compile([$host => $group]);
         $compiledGroup = $compiled[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
         $this->writePayload($file, $compiledGroup, true);
     }

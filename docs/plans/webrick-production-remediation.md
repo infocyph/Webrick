@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39c.5 analyzer corrections and B39d.1/2 method discovery submitted; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B39c.5 and B39d.1/2 submitted; B39e.1 single shard publication and compiler reuse submitted. Hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -78,7 +78,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39c.5 | Resolve variable-depth analysis diagnostics | Submitted; hosted verification pending |
 | B39d.1 | Generated method discovery without parameter allocation | Implemented; hosted verification pending |
 | B39d.2 | Compact method existence discovery | Implemented; hosted verification pending |
-| B39e | Sharded generation directory, single publication and known-only lookup | Planned; Sharded |
+| B39e.1 | Sharded single publication and compiler reuse | Implemented; hosted verification pending |
+| B39e.2 | Trusted shard directory and known-only lookup | Planned; Sharded |
 | B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
 | B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
@@ -495,3 +496,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B39d.1 REQUEST/MEM: Generated previously assigned a named parameter array before its verb switch, even when the request method was not registered and only Allow discovery was needed. Emit the parameter expression exclusively in successful compact/rich returns, including implicit HEAD; no extra runtime branch, no change to route condition evaluation or Allow ordering. Add generated cache source regression and HEAD/DELETE behavioral check. Trade-off: parameter expressions repeat in mutually exclusive generated return branches; assess generated code footprint in B40c. Cache format unchanged; rebuild to receive optimized code. Compact existence-only lane remains B39d.2. Hosted verification pending.
 
 - B39d.2 REQUEST/MEM/STRUCT: unify adaptive and ordinary PCRE leaf execution, share method predicate evaluation, and pass capture intent through the existing method/bucket traversal. Cross-method fallback discovery verifies regex status and route MARK but skips named map construction; segment-local callable/regex/opcode checks retain order and skip parameter assignment on existence-only requests. Successful routes preserve named parameters. Native preg_match still collects positional captures/mark (needed for route-mark integrity); no claim of eliminating all allocations. Add mixed-lane regression, retain existing Allow/HEAD/OPTIONS/precedence coverage. No cache schema change. B39c.5 Runwire/PR passed, ordinary CI superseded; hosted verification pending.
+
+- B39e.1 BUILD/STRUCT: ensure wildcard root exists before iterating partitioned host/bucket groups. Previously the wildcard root could be compiled and atomically written twice. Publish each partition once and reuse one stateless CompiledMatcherIndexCompiler for the whole generation instead of one per shard. Existing immutable generation activation, validated atomic writes, digest/alias metadata and root existence semantics remain unchanged. No schema change. Known-only directory lookup is B39e.2, requiring separate migration/security review. Hosted verification pending.
