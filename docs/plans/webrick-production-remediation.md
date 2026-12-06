@@ -61,7 +61,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B36a | Worst-case literal discriminator | Functional QA passed cumulatively at 726e587; analyzer corrections in B36b.1 |
 | B36b | Routing index shard prefix parity | Pest, archive and Runwire passed at 726e587; quality correction pending |
 | B36b.1 | Resolve compiler complexity/type and ShardedMatcher formatting | Submitted; hosted verification pending |
-| B36c | Dispatcher and middleware hot paths | Planned |
+| B36c | Dispatcher and middleware hot paths | Direct callable trampoline removed; hosted verification pending |
 | B36d | Request and response allocation reduction | Planned |
 | B36e | Persistent-worker memory and cache lifecycle | Planned; original security constraints mandatory |
 | B37 | Full 13-section engineering review | Planned |
@@ -362,3 +362,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - Tracker reconciliation: B35a–d cumulative ordinary [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648774222), [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648773859) and [PR checks](https://github.com/infocyph/Webrick/actions/runs/47648769966) all succeeded. B35e quality failure retained in history; B35f Runwire 47649574556 passed, ordinary run canceled by superseding B36a. B36a Runwire 47649720748 and PR checks 47649719027 succeeded; Security & Standards 47649721048 in progress at review. Update execution table to distinguish implementation from actual verification and list all remaining engineering batches. No release certification inferred.
 
 - B36b.1 QA/STRUCT: [47649892065](https://github.com/infocyph/Webrick/actions/runs/47649892065) representative Pest passed, strict archive and clean install passed; PHPStan reported cognitive complexity 81/15, Psalm reported potentially empty max(array), Pint rejected extra blank lines left by obsolete constant removal. Track largest group incrementally with scalar max, compare lexicographic [largest,-distinct] score, remove unnecessary early-break branch and correct spacing. Exact routing selection remains equivalent, no assertion/threshold weakened. [Runwire](https://github.com/infocyph/Webrick/actions/runs/47649891919) and PR checks succeeded. Hosted revalidation pending.
+
+- B36c REQUEST/STRUCT: direct callable middleware was wrapped in a second forwarding closure before the reusable pipeline response-validation wrapper. Prepare the callable as Closure at compile time and use it directly; preserve descriptor classification, runtime-backed service resolution, request scope and response validation. Add repeated-dispatch native middleware/route argument regression. Existing tagged lifecycle tests retained. No new classes or cache schema change; timing deferred. Hosted verification pending.

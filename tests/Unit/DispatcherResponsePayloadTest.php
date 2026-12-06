@@ -126,3 +126,24 @@ test('route argument binding preserves non-string injection and absent arguments
     expect(RouteArgumentBinder::bind($arguments, ['id', 'request', 'count', 'missing']))
         ->toBe(['id' => 42, 'request' => $request, 'count' => 7, 'label' => '0009']);
 });
+
+
+test('compiled middleware retains request-local arguments across repeated dispatch', function (): void {
+    $kernel = RouterKernel::bootWithRegistrar(
+        log: new NullLogger,
+        matcher: FusedMatcher::make(),
+        register: static function (Registrar $registrar): void {
+            $registrar->get('/direct/{id}', static fn(string $id): Response => Response::plaintext($id), [
+                'middleware' => [static function (Request $request, Closure $next): Response {
+                    return $next($request)->withHeader('X-Request-Path', $request->getUri()->getPath());
+                }],
+            ]);
+        },
+        invoker: ContainerBuilder::create('webrick.tests.dispatcher-native-middleware')->input(Request::class)->build(),
+    );
+    foreach (['first', 'second'] as $id) {
+        $response = $kernel->handle(mockRequest('GET', '/direct/' . $id));
+        expect($response->getStringBody())->toBe($id)
+            ->and($response->getHeaderLine('X-Request-Path'))->toBe('/direct/' . $id);
+    }
+});

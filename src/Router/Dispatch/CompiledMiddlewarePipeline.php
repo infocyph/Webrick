@@ -89,12 +89,7 @@ final readonly class CompiledMiddlewarePipeline
         }
 
         if (is_callable($descriptor) && (!is_string($descriptor) || function_exists($descriptor))) {
-            $callable = $descriptor;
-
-            return [
-                static fn(Request $request, Closure $next): mixed => $callable($request, $next),
-                false,
-            ];
+            return [Closure::fromCallable($descriptor), false];
         }
 
         if (!is_string($descriptor) && !is_array($descriptor)) {
