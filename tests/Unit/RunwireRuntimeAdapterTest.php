@@ -525,6 +525,54 @@ test('runwire multipart materialization preserves binary nested uploads and exac
         ->and($context->request())->toBe($request);
 });
 
+test('host request translation distinguishes preserved multipart bytes from unavailable raw input', function (): void {
+    $server = [
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/upload',
+        'SERVER_PROTOCOL' => 'HTTP/1.1',
+        'HTTP_HOST' => 'example.test',
+        'HTTP_ORIGIN' => 'https://example.test',
+        'HTTP_COOKIE' => 'sid=fixture; theme=dark',
+        'HTTP_X_CSRF_TOKEN' => 'synthetic-proof',
+        'CONTENT_TYPE' => 'multipart/form-data; boundary=b',
+    ];
+    $raw = "--b\r\nContent-Disposition: form-data; name=\"reference\"\r\n\r\nlab-transfer\r\n"
+        . "--b\r\nContent-Disposition: form-data; name=\"document\"; filename=\"empty.bin\"\r\n"
+        . "Content-Type: application/octet-stream\r\n\r\n\r\n--b--\r\n";
+    $factory = new \Infocyph\Runwire\Runtime\Host\HostRequestFactory();
+    $adapter = new RunwireRuntimeAdapter();
+    $native = $factory->fromServer($server, $raw, 8192);
+    $request = $adapter->context($native, new RunwireAdapterWriterFixture())->request();
+    $document = $request->file('document');
+    if (!$document instanceof \Infocyph\Webrick\Request\Core\UploadedFile) {
+        throw new UnexpectedValueException('Host multipart file missing.');
+    }
+
+    expect($request->getParsedBody())->toBe(['reference' => 'lab-transfer'])
+        ->and($document->getSize())->toBe(0)
+        ->and($document->getError())->toBe(UPLOAD_ERR_OK)
+        ->and((string) $request->getBody())->toBe($raw)
+        ->and($request->cookie('sid'))->toBe('fixture')
+        ->and($request->getHeaderLine('Origin'))->toBe('https://example.test')
+        ->and($request->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof');
+
+    unset($server['HTTP_X_CSRF_TOKEN'], $server['CONTENT_TYPE']);
+    $missingToken = $factory->fromServer($server, '', 8192);
+    $request = $adapter->context($missingToken, new RunwireAdapterWriterFixture())->request();
+    expect($request->getHeaderLine('X-CSRF-Token'))->toBe('')
+        ->and($request->cookie('sid'))->toBe('fixture');
+
+    $server['CONTENT_TYPE'] = 'multipart/form-data; boundary=b';
+    $missingBody = $factory->fromServer($server, '', 8192);
+    $context = $adapter->context($missingBody, new RunwireAdapterWriterFixture());
+    try {
+        $context->request();
+        throw new UnexpectedValueException('Absent multipart body was accepted.');
+    } catch (\Infocyph\Webrick\Exceptions\HttpException $failure) {
+        expect($failure->getStatusCode())->toBe(400);
+    }
+});
+
 test('runwire rejects malformed multipart and oversize bodies without partial request exposure', function (string $contentType, string $body, int $limit, int $status): void {
     $native = new HttpRequest(
         method: 'POST',
