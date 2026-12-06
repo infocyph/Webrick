@@ -34,11 +34,12 @@ final class CompiledMatcherPatternCompiler
 
     /**
      * @param list<SegmentSpec> $segments
+     * @param array<string,string> $fragments Compile-bucket-local normalized segment patterns.
      * @return array{0:string,1:list<string>}
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
-    public static function positionalPattern(array $segments): array
+    public static function positionalPattern(array $segments, array &$fragments = []): array
     {
         if ($segments === []) {
             return ['/*', []];
@@ -67,7 +68,8 @@ final class CompiledMatcherPatternCompiler
                 throw new LogicException('Non-PCRE matcher segment cannot enter the positional fast lane.');
             }
 
-            $parts[] = '(' . self::nonCapturing(self::segmentInner($regex)) . ')';
+            $inner = $fragments[$regex] ??= self::nonCapturing(self::segmentInner($regex));
+            $parts[] = '(' . $inner . ')';
             $params[] = $name;
         }
 
@@ -76,10 +78,11 @@ final class CompiledMatcherPatternCompiler
 
     /**
      * @param list<SegmentSpec> $segments
+     * @param array<string,string> $fragments Compile-bucket-local normalized segment patterns.
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
-    public static function predicate(array $segments): string
+    public static function predicate(array $segments, array &$fragments = []): string
     {
         if ($segments === []) {
             return '~\\A/*\\z~D';
@@ -101,7 +104,9 @@ final class CompiledMatcherPatternCompiler
                 throw new LogicException('Non-PCRE matcher segment cannot enter allowed-method fast dispatch.');
             }
 
-            $parts[] = '(?:' . self::nonCapturing(self::segmentInner($segment['regex'])) . ')';
+            $regex = $segment['regex'];
+            $inner = $fragments[$regex] ??= self::nonCapturing(self::segmentInner($regex));
+            $parts[] = '(?:' . $inner . ')';
         }
 
         $regex = '~\\A/*' . implode('/', $parts) . '/*\\z~D';

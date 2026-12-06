@@ -739,3 +739,20 @@ it('reuses canonical positional patterns across methods without changing method 
         ->and($postStep['routes']['r0'])->toBe(['id' => $post->getIndex(), 'params' => ['first', 'second']])
         ->and($group['dynamic_allowed'][3]['reuse']['methods'] ?? [])->toBe(['GET', 'HEAD', 'POST']);
 });
+
+
+it('shares normalized constraint fragments between positional and predicate patterns', function (): void {
+    $segments = [
+        ['type' => 'lit', 'val' => 'repeat'],
+        ['type' => 'var', 'name' => 'first', 'regex' => '#\A[a-z]+\z#D'],
+        ['type' => 'var', 'name' => 'second', 'regex' => '#\A[a-z]+\z#D'],
+    ];
+    $fragments = [];
+    $positional = \Infocyph\Webrick\Router\Matching\CompiledMatcherPatternCompiler::positionalPattern($segments, $fragments);
+    $predicate = \Infocyph\Webrick\Router\Matching\CompiledMatcherPatternCompiler::predicate($segments, $fragments);
+    expect($fragments)->toBe(['#\A[a-z]+\z#D' => '[a-z]+'])
+        ->and($positional)->toBe(['/*repeat/([a-z]+)/([a-z]+)/*', ['first', 'second']])
+        ->and($predicate)->toBe('~\A/*repeat/(?:[a-z]+)/(?:[a-z]+)/*\z~D')
+        ->and(preg_match($predicate, '/repeat/foo/bar'))->toBe(1)
+        ->and(preg_match($predicate, '/repeat/foo/42'))->toBe(0);
+});

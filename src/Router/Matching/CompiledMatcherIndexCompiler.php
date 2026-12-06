@@ -233,11 +233,12 @@ final readonly class CompiledMatcherIndexCompiler
 
     /**
      * @param array<string,CanonicalDynamicEntry> $entries
+     * @param array<string,string> $fragments
      * @return array<string,PreparedDynamicEntry>
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
-    private static function prepareDynamicEntries(array $entries): array
+    private static function prepareDynamicEntries(array $entries, array &$fragments): array
     {
         $prepared = [];
         foreach ($entries as $path => $entry) {
@@ -245,7 +246,7 @@ final readonly class CompiledMatcherIndexCompiler
             $prepared[$path] = [
                 ...$entry,
                 'pattern' => CompiledMatcherPatternCompiler::isCompilable($segments)
-                    ? CompiledMatcherPatternCompiler::positionalPattern($segments)
+                    ? CompiledMatcherPatternCompiler::positionalPattern($segments, $fragments)
                     : null,
             ];
         }
@@ -277,11 +278,12 @@ final readonly class CompiledMatcherIndexCompiler
      * without losing overlapping-route Allow semantics.
      *
      * @param array<string,PreparedDynamicEntry> $entries
+     * @param array<string,string> $fragments
      * @return AllowedBucket
      * @throws \LogicException
      * @throws \UnexpectedValueException
      */
-    private function compileAllowedBucket(array $entries): array
+    private function compileAllowedBucket(array $entries, array &$fragments): array
     {
         $routeCount = count($entries);
         $routes = array_values($entries);
@@ -293,7 +295,7 @@ final readonly class CompiledMatcherIndexCompiler
 
             return [
                 'type' => 'single',
-                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments']),
+                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments'], $fragments),
                 'methods' => self::allowedMethods($entry['verbs']),
             ];
         }
@@ -317,7 +319,7 @@ final readonly class CompiledMatcherIndexCompiler
             $literal = self::literalSegment($entry['segments'], $selection['segment'])
                 ?? throw new \UnexpectedValueException('Compiled matcher literal segment is invalid.');
             $groups[$literal] = [
-                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments']),
+                'regex' => CompiledMatcherPatternCompiler::predicate($entry['segments'], $fragments),
                 'methods' => self::allowedMethods($entry['verbs']),
             ];
         }
@@ -376,8 +378,9 @@ final readonly class CompiledMatcherIndexCompiler
 
         foreach ($dynamic as $count => $prefixes) {
             foreach ($prefixes as $prefix => $entries) {
-                $prepared = self::prepareDynamicEntries($entries);
-                $allowed[$count][$prefix] = $this->compileAllowedBucket($prepared);
+                $fragments = [];
+                $prepared = self::prepareDynamicEntries($entries, $fragments);
+                $allowed[$count][$prefix] = $this->compileAllowedBucket($prepared, $fragments);
 
                 $ordered = $this->orderDynamicRoutes($prepared, $payloads);
 

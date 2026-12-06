@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B40b.1a analyzer fixes submitted; B40b.2 compile-local pattern reuse submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B40b.1a analyzer fixes and B40b.2/3 pattern reuse submitted; hosted verification pending. Sharded format 21, Fused 19. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -86,7 +86,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Functional QA passed at fee79281 |
 | B40b.1a | Resolve remaining analyzer diagnostics | Submitted; hosted verification pending |
 | B40b.2 | Compile-local pattern preparation and reuse | Implemented; hosted verification pending |
-| B40b.3 | Predicate transformation and validation-boundary review | Planned |
+| B40b.3 | Predicate transformation reuse and validation-boundary review | Implemented; hosted verification pending |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
 | B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
 | B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
@@ -517,3 +517,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40b.1a QA/STRUCT: [Security & Standards 47660474405](https://github.com/infocyph/Webrick/actions/runs/47660474405) all six QA, archive and clean install passed; three analysis jobs failed on the same three PHPStan findings (representative 146116752796), Psalm passed. Simplify nullable static lookup with coalescing, preserving host/wildcard order; separate directory integrity envelope from directory shape validation within the existing generation class; remove statically impossible property_exists assertion while retaining 3,000-request bounded memo/directory regression. Runwire 47660474163 and PR 47660473718 passed. No analyzer exclusions. Exact-head QA pending.
 
 - B40b.2 BUILD/PERF: prepare PCRE safety classification and positional pattern/name metadata once per canonical dynamic shape per bucket. Reuse across method lanes and adaptive/ordinary chunks; allowed-method eligibility reuses the safety result. No persistent cache or schema change, and existing predicate compilation/validation remains independent. Temporary enriched entries are bounded by current bucket and released with compilation. Added cross-method regex, route-ID, name and Allow metadata parity test. Further shared noncapturing transformation and duplicate validation review B40b.3; do not skip external validation. Hosted verification pending.
+
+- B40b.3 BUILD: reuse normalized regex fragments by exact registered segment regex within the current compile bucket, across positional and noncapturing Allow predicates; preserve emitted regex bytes and separate preg_match compilation checks. Default helper calls retain fresh local fragment maps. Bound lifetime to compilation only, no global/request memo. Regression verifies one fragment, exact positional/predicate output, names and hit/miss parity. Reviewed validation boundaries: direct IR compiler validates once; persisted normalization can change route payloads, atomic write readback checks the emitted artifact, and load validates externally stored data, so retain those independent checks. No weakening or new schema. Hosted verification pending.
