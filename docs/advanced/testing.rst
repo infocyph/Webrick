@@ -97,8 +97,9 @@ Its routes and forced decisions are certification tools, excluded from
 the distributed package. Its seeded clearance and delayed provider are workload
 fixtures, not production issuance or live CAPTCHA verification.
 
-The default hosted gate runs four crossed, warmed trials at concurrency 1, 5,
-20 and 50, with 512 required rows and 64 comparisons per runtime mode.
+The default hosted gate runs eight crossed, warmed trials at concurrency 1, 5,
+20 and 50, with 1,024 required rows and 64 comparisons per runtime mode.
+A/A uses the same eight-pair design.
 Samples normally run for 10 seconds. Runwire tests of bcrypt at concurrency 20 and 50 use at least
 30 seconds to collect more completed requests for the p99 comparison. The
 nine ordinary routes retain hard budgets of 2% successful-throughput regression,
@@ -109,9 +110,13 @@ safety ceilings (1,600 ms for cheap admission/other stress; 8,000 ms for
 bcrypt/provider simulation).
 The SAPI lane sends HTTP through Nginx to a two-worker PHP-FPM pool with OPcache.
 The Runwire lane uses its optional native HTTP worker. Each concurrency has its
-own runner and Redis fixture, and each workload is measured as an adjacent
-baseline and candidate pair. The hosted collector assigns distinct CPUs to
-the server, load generator, and observer with Redis, and records their affinity.
+own runner and Redis fixture. Each trial crosses the order and port assignment
+of the complete workload suites, with only one server active at a time. The
+hosted collector separates physical server and load cores and records affinity.
+Where only two SMT physical cores are available, c1/c5 single-client loads use
+one logical sibling and observers/Redis the other; higher-concurrency loads
+retain the full load core. Shared physical execution resources remain a
+measurement limitation, not proof of repeatability.
 All four concurrency artifacts
 must have matching commit, runtime and dependency provenance before aggregation.
 Dependency preparation captures the PHP CLI and FPM executables, extension modules and INI
@@ -121,10 +126,10 @@ cannot change only one shard's PHP patch. Mixed patch-version evidence remains
 a hard failure.
 The full-matrix analyzer rejects missing or duplicate rows and enforces
 the default-route performance budgets plus independent protected-route
-correctness, memory and safety limits. This preserves the 64 minutes of total load per mode while reducing
-the load critical path to 16 minutes plus setup. The separate 30-minute soak runs
-in parallel and remains the floor for complete certification; runner queues and
-setup add elapsed time.
+correctness, memory and safety limits. Eight pairs increase the amount of
+measured evidence; each concurrency runs in its own hosted job. The separate
+30-minute soak runs in parallel. Runner queues, setup and tail workloads add
+elapsed time.
 Load threads divide the requested connection count exactly: 1, 1, 4 and 2 threads
 respectively. Bcrypt/login and delayed-provider workloads use one client event
 loop with the full connection count. This avoids low-rate client-thread latency
