@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Infocyph\Webrick\Interfaces\BodyStream;
+use Infocyph\Webrick\Request\Core\StringBody;
 use Infocyph\Webrick\Support\StreamUtil;
 
 test('unknown stream length is counted in bounded chunks and restores the cursor', function (): void {
@@ -69,3 +70,31 @@ test('stream length does not spin when a read produces no bytes', function (): v
 
     expect(StreamUtil::byteLength($stream))->toBe(0);
 });
+
+
+test('string body preserves the cursor and size on empty operations beyond EOF', function (): void {
+    $body = new StringBody('abc');
+    $body->seek(8);
+    expect($body->getContents())->toBe('')
+        ->and($body->tell())->toBe(8)
+        ->and($body->write(''))->toBe(0)
+        ->and($body->tell())->toBe(8)
+        ->and($body->getSize())->toBe(3)
+        ->and((string) $body)->toBe('abc');
+
+    expect($body->write('z'))->toBe(1)
+        ->and($body->tell())->toBe(9)
+        ->and((string) $body)->toBe("abc\0\0\0\0\0z");
+    $body->seek(1);
+    expect($body->getContents())->toBe("bc\0\0\0\0\0z")
+        ->and($body->tell())->toBe(9);
+});
+
+test('empty string body writes neither truncate nor extend existing contents', function (int $position): void {
+    $body = new StringBody('abc');
+    $body->seek($position);
+    expect($body->write(''))->toBe(0)
+        ->and($body->tell())->toBe($position)
+        ->and($body->getSize())->toBe(3)
+        ->and((string) $body)->toBe('abc');
+})->with([0, 1, 3, PHP_INT_MAX]);

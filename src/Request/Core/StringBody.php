@@ -51,7 +51,7 @@ final class StringBody implements BodyStream
     {
         $this->assertOpen();
         $contents = substr($this->value, $this->position);
-        $this->position = strlen($this->value);
+        $this->position += strlen($contents);
 
         return $contents;
     }
@@ -148,18 +148,23 @@ final class StringBody implements BodyStream
     public function write(string $string): int
     {
         $this->assertOpen();
+        $bytes = strlen($string);
+        if ($bytes === 0) {
+            return 0;
+        }
+
         $length = strlen($this->value);
         if ($this->position > $length) {
             $this->value .= str_repeat("\0", $this->position - $length);
         }
 
         $before = substr($this->value, 0, $this->position);
-        $afterOffset = $this->position + strlen($string);
+        $afterOffset = $this->position + $bytes;
         $after = $afterOffset < strlen($this->value) ? substr($this->value, $afterOffset) : '';
         $this->value = $before . $string . $after;
-        $this->position += strlen($string);
+        $this->position += $bytes;
 
-        return strlen($string);
+        return $bytes;
     }
 
     /**
