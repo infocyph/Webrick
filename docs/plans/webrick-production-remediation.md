@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39–B41 ordinary source-level engineering acceptance complete at 1942c4f (16/16 applicable jobs, zero unresolved review threads). This reconciliation is tracker-only. Timed qualification, historical alternate-host HTTP issues and published-package verification remain open; no release or merge authorized.
+Status: B39–B41 ordinary source acceptance complete; tracker-only 13deed4 also green. Maintainer resumed functional/timed qualification, Generated crossover and adaptive threshold evaluation; only optional native extension remains deferred. B42–B46 qualification opened; no merge/tag/release authorized.
 
 ## Scope and references
 
@@ -566,3 +566,22 @@ B41b requires exact-head ordinary green, current review-thread reconciliation, e
 ### B41b — Source-level ordinary acceptance (2026-12-06)
 
 Exact source HEAD `1942c4f95e7669f75120d33b575459c978ed5d7d`: [Security & Standards 47664284967](https://github.com/infocyph/Webrick/actions/runs/47664284967) 12/12 applicable (three analysis, six stable/lowest QA, clean install, planner, strict docs/no-dev archive); [Runwire 47664284700](https://github.com/infocyph/Webrick/actions/runs/47664284700) 3/3; [PR checks 47664283195](https://github.com/infocyph/Webrick/actions/runs/47664283195) 1/1. All ordinary workflows completed successfully; zero unresolved review threads; mergeable per PR API. Benchmark/release/security-report jobs skipped by existing policy, not counted as passes. Fused format 19, Sharded format 21; Generated unchanged, rebuild for optimized code. Reviewed README, matcher reference, route-cache reference and warmup notes. [External feedback reconciliation 6553b0b](https://github.com/infocyph/infbyte-app-experiment/commit/6553b0b6e86dc2a377397af00806570635f87a9f) records verified ada1bac baseline and pending 1942c4f at the time of writing; this entry supersedes that pending ordinary CI status. B39–B41 source implementation and changed-path engineering acceptance complete; optional Generated hybrid crossover/native extension deferred, no claim of measured speed or exhaustive whole-repo manual audit. Historical 78/96 HTTP remains unresolved; published-package verification and Foundation handoff unchanged. This reconciliation edits only the plan, does not alter PHP source, trigger timed qualification, merge, tag or publish. Verify its own ordinary workflow status separately.
+
+
+## B42–B46 — Resumed qualification (2026-12-06)
+
+Maintainer explicitly resumes remaining work except the optional C/Rust accelerator. Verified ordinary candidate `13deed4a857c0e2505050342e07bf6087afd6a62`: [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47664741178), [Runwire](https://github.com/infocyph/Webrick/actions/runs/47664740731), [PR](https://github.com/infocyph/Webrick/actions/runs/47664740503) all green, zero unresolved review threads. Preserve existing budgets and fixture assertions; do not reinterpret historical failures as passes.
+
+| Batch | Scope | Status |
+| --- | --- | --- |
+| B42a | Restore deliberate qualification launch paths (A/A and full release) without automatic ordinary PR timing | Submitted |
+| B42b | Add independent same-run all-three matcher measurements: pre-B39 reference and current candidate, identical Composer lock, crossed ordering, memory/compile/boot/artifact/warm metrics | Planned |
+| B43a | Exact-candidate frozen HTTP and routing matrix, unchanged 96/99 tuples (smoke subset covered) | Planned |
+| B43b | Isolate retained HTTP failures by Webrick/Runwire/fixture ownership; fix demonstrated Webrick defects only; preserve external findings | Planned |
+| B44a | Identical-source A/A control, investigate previous SAPI aggregate failure without weakening budgets | Planned |
+| B44b | Full HTTP A/B, Runwire H1/H2 and extended worker soak using existing certification | Planned |
+| B44c | All-three matcher qualification; measure topology/depth and Generated crossover before tuning; no fourth matcher or mandatory extension | Planned |
+| B45 | Resolve demonstrated regressions, repeat relevant qualification on exact source; ordinary QA and security review | Planned |
+| B46 | Cleanup release-only files after evidence is retained, reconcile PR/feedback and freeze release candidate; published-package verification only after maintainer release | Planned |
+
+B42a: allow only dedicated push refs qualification/webrick-aa and qualification/webrick-release in the existing timing wrappers, alongside manual dispatch. Ordinary PR/push does not trigger timing. The GitHub connector lacks a workflow-dispatch action; exact-head dedicated refs are the existing safe trigger pattern. Full release preflight continues to require successful ordinary PR qualification at the exact commit; use the existing reviewed same-runtime baseline on push. A/A remains an independent diagnostic, not a license to relax A/B thresholds. Current HTTP harness is Fused-based; all-three matcher benchmarks are a distinct requirement, not inferred from HTTP results. No native accelerator implementation. Foundation readiness remains outside scope.

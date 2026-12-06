@@ -1,8 +1,10 @@
 name: Webrick — Full Runtime Release Acceptance
 
-# Deferred timed qualification: explicit manual dispatch only.
+# Explicit qualification ref or manual dispatch only.
 # A/A diagnostics remain separate and never gate A/B measurement.
 on:
+  push:
+    branches: [qualification/webrick-release]
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -68,4 +70,4 @@ jobs:
     with:
       aa_control: false
       benchmark_cpu_isolation: true
-      baseline_ref: ${{ inputs.baseline_ref }}
+      baseline_ref: ${{ inputs.baseline_ref || '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}
