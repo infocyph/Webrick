@@ -260,6 +260,20 @@ final readonly class ReleaseArtifactLoader
     }
 
     /**
+     * @param array<array-key,mixed> $metadata
+     * @throws \UnexpectedValueException
+     */
+    private function requiredString(array $metadata, string $field, string $label): string
+    {
+        $value = $metadata[$field] ?? null;
+        if (!is_string($value)) {
+            throw new UnexpectedValueException("Coordinated release {$label} {$field} is invalid.");
+        }
+
+        return $value;
+    }
+
+    /**
      * @return list<string>
      * @throws \UnexpectedValueException
      */
@@ -332,19 +346,5 @@ final readonly class ReleaseArtifactLoader
             'fingerprint' => $fingerprint,
             'routes' => $routes,
         ];
-    }
-
-    /**
-     * @param array<array-key,mixed> $metadata
-     * @throws \UnexpectedValueException
-     */
-    private function requiredString(array $metadata, string $field, string $label): string
-    {
-        $value = $metadata[$field] ?? null;
-        if (!is_string($value)) {
-            throw new UnexpectedValueException("Coordinated release {$label} {$field} is invalid.");
-        }
-
-        return $value;
     }
 }
