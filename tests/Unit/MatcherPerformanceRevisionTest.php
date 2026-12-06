@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Infocyph\Webrick\Router\Constraint\Registry as ConstraintRegistry;
 use Infocyph\Webrick\Router\Matching\CanonicalMatcherIndex;
+use Infocyph\Webrick\Router\Matching\CompactMatcherIndexValidator;
 use Infocyph\Webrick\Router\Matching\CompiledMatcherConstraintOpcode;
 use Infocyph\Webrick\Router\Matching\CompiledMatcherIndexCompiler;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
@@ -482,7 +483,8 @@ it('selects a literal discriminator by worst-case group size rather than cardina
     if ($dispatch === null) {
         throw new UnexpectedValueException('Balanced literal discriminator is missing.');
     }
-    expect($dispatch['segment'])->toBe(3)
+    expect($compiled['*']['dynamic']['GET'][5]['skew']['steps'])->toBe([])
+        ->and($dispatch['segment'])->toBe(3)
         ->and($dispatch['groups'])->toHaveCount(10);
     foreach ($dispatch['groups'] as $steps) {
         expect($steps)->toHaveCount(1);
@@ -529,4 +531,20 @@ it('compiles compact route payloads and positional named arguments directly', fu
         ->and($group['static']['GET']['/a/b'])->toBe($static->getIndex())
         ->and(array_keys($step))->toBe(['type', 'regex', 'routes'])
         ->and($step['routes']['r0'])->toBe(['id' => $dynamic->getIndex(), 'params' => ['c', 'e']]);
+});
+
+
+it('rejects empty ordinary buckets and ambiguous adaptive representations', function (): void {
+    $index = new CanonicalMatcherIndex();
+    $index->add('*', matcherRevisionRoute('GET', '/exclusive/{id}'));
+    $group = new CompiledMatcherIndexCompiler()->compile($index->hosts())['*'];
+    $empty = $group;
+    $empty['dynamic']['GET'][2]['exclusive']['steps'] = [];
+    expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($empty))
+        ->toThrow(UnexpectedValueException::class);
+
+    $ambiguous = $group;
+    $ambiguous['dynamic']['GET'][2]['exclusive']['fast_dispatch'] = ['segment' => 0, 'groups' => []];
+    expect(static fn(): array => CompactMatcherIndexValidator::validateGroup($ambiguous))
+        ->toThrow(UnexpectedValueException::class, 'cannot contain ordinary steps');
 });

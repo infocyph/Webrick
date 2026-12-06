@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39a direct compact production compilation submitted; B35–B38 and plan-only fdcc882 ordinary QA green. Timing deferred; no release or merge authorized.
+Status: B39a direct compact compiler and B39b exclusive adaptive representation submitted; hosted QA pending. Fused format 17/Sharded format 18 rebuild required. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -68,7 +68,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B38 | Final functional QA and documentation | All 16 applicable jobs green at 36f2e808, zero unresolved threads; final evidence reconciliation is documentation-only; alternate-host HTTP investigation remains open; timing deferred |
 
 | B39a | Direct compact IR compilation; compatibility and caller inventory | Production direct compiler submitted; hosted QA pending; legacy helper inventory still open |
-| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Planned; Fused/Sharded |
+| B39b | Exclusive adaptive dispatch representation and compiler pattern reuse | Exclusive representation submitted; format migration documented; pattern reuse review remains; hosted QA pending |
 | B39c | Bounded multi-level adaptive literal discrimination | Planned; Fused/Sharded; Generated shared decision rules where suitable |
 | B39d | Method existence discovery without capture allocation | Planned; all three |
 | B39e | Sharded generation directory, single publication and known-only lookup | Planned; Sharded |
@@ -468,3 +468,5 @@ When timing is explicitly resumed, compare all three matchers on identical suppo
 Plan-only update: no PHP source change, benchmark, release, merge or Foundation work. Native accelerator future investigation documented in the durable matcher reference; the active tracker remains the execution record.
 
 - B39a REQUEST/STRUCT/PERF: emit the existing compact group schema directly from canonical indexes, registering payloads once by deterministic ID; compile only positional PCRE and retain ordered original names. Fused cacheless/build and Sharded cacheless/shard writer consume direct compiler output; one internal validation pass, independent normalization/publication/load validation retained. Add structural fixture for /a/b/{c}/d/{e}. Existing static, fallback and adaptive lanes and cache schema unchanged. Legacy compactor and namedPattern helper temporarily retained because default-branch search returned no useful caller inventory and broad branch enumeration exceeded connector limits; reconcile/remove in B41 only after targeted caller audit. The internal compile() output now directly returns compact groups, not prior rich transient representation. No Generated behavior change in this shared compiler batch. Hosted verification pending.
+
+- B39b PERF/STRUCT/COMPAT: choose adaptive dispatch before ordinary compilation; emit empty ordinary steps only for an adaptive bucket, enforce exclusivity at the compact validator, require nonempty ordinary steps otherwise. Existing adaptive selection limits each literal group to half the chunk target; compile a single PCRE per group rather than calling a redundant balancing helper. Route payloads are registered independently in B39a, so removing unused steps does not discard route metadata. Prior loaders reject empty ordinary steps, therefore bump Fused 16→17 and Sharded 17→18; preserve Generated format and shard identity scheme, update README/cache reference/warmup docs and previous-generation rejection fixture. Test skewed fixture has no ordinary steps and validate malformed/ambiguous buckets fail closed. Legacy compactor still under caller audit; direct path no longer uses it. Pattern transformation reuse and multi-level partitioning remain next; no timing claim. Hosted QA pending.

@@ -122,10 +122,12 @@ Generate matcher cache into the release/staging location, validate it, then acti
 
 For ``sharded`` mode, the cache path is a directory and the returned artifact is its ``__manifest.php``. Fused/generated modes return the generated cache file path.
 
-Sharded format 17 changes the shard filename identity scheme. Build a fresh
-generation before switching traffic to the upgraded runtime; do not reuse
-format 16 generations or rename their individual shard files. Old workers
-must finish against their own release before obsolete generations are removed.
+Fused format 17 and Sharded format 18 require fresh cache artifacts because
+adaptive buckets no longer retain unused ordinary PCRE steps. Sharded retains
+the collision-resistant filename scheme introduced in format 17. Build a
+fresh artifact before switching traffic; do not reuse older generations or
+rename their individual shard files. Old workers must finish against their own
+release before obsolete generations are removed. Generated's format is unchanged.
 
 Compiled artifact trust boundary
 --------------------------------

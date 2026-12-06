@@ -260,25 +260,7 @@ final readonly class CompiledMatcherIndexCompiler
         return ['type' => 'literal', 'segment' => $selection['segment'], 'groups' => $groups];
     }
 
-    /**
-     * @param non-empty-list<array{segments:list<SegmentSpec>,id:int}> $routes
-     * @return non-empty-list<FastDispatchStep>
-     * @throws \LogicException
-     * @throws \UnexpectedValueException
-     */
-    private function compileBalancedFastDispatchSteps(array $routes): array
-    {
-        $count = count($routes);
-        $parts = max(1, (int) round($count / $this->chunkSize));
-        $size = self::balancedChunkSize($count, $parts);
-        $steps = [];
-
-        foreach (array_chunk($routes, $size) as $chunk) {
-            $steps[] = $this->compileFastDispatchStep($chunk);
-        }
-
-        // Non-empty routes and a positive chunk size produce at least one step.
-        /** @var non-empty-list<FastDispatchStep> $steps */
+    /** @var non-empty-list<FastDispatchStep> $steps */
         return $steps;
     }
 
@@ -312,13 +294,11 @@ final readonly class CompiledMatcherIndexCompiler
      */
     private function compileBucket(array $routes): array
     {
-        $bucket = ['steps' => $this->compileSteps($routes)];
         $dispatch = $this->compileFastLiteralDispatch($routes);
-        if ($dispatch !== null) {
-            $bucket['fast_dispatch'] = $dispatch;
-        }
 
-        return $bucket;
+        return $dispatch === null
+            ? ['steps' => $this->compileSteps($routes)]
+            : ['steps' => [], 'fast_dispatch' => $dispatch];
     }
 
     /**
@@ -421,7 +401,7 @@ final readonly class CompiledMatcherIndexCompiler
         foreach ($groups as $key => $group) {
             // Each group was formed by appending at least one canonical entry.
             /** @var non-empty-list<array{segments:list<SegmentSpec>,id:int}> $group */
-            $compiled[$key] = $this->compileBalancedFastDispatchSteps($group);
+            $compiled[$key] = [$this->compileFastDispatchStep($group)];
         }
 
         return ['segment' => $selection['segment'], 'groups' => $compiled];

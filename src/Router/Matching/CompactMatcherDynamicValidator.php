@@ -174,20 +174,22 @@ final class CompactMatcherDynamicValidator
             throw new \UnexpectedValueException('Compact matcher dynamic bucket is invalid.');
         }
 
-        $stepsRaw = $raw['steps'] ?? null;
-        $stepsRaw = self::listValue($stepsRaw, 'Compact matcher dynamic steps are invalid.', true);
+        if (array_key_exists('fast_dispatch', $raw)) {
+            if (($raw['steps'] ?? null) !== []) {
+                throw new \UnexpectedValueException('Compact matcher adaptive bucket cannot contain ordinary steps.');
+            }
+
+            return ['steps' => [], 'fast_dispatch' => self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex)];
+        }
+
+        $stepsRaw = self::listValue($raw['steps'] ?? null, 'Compact matcher dynamic steps are invalid.', true);
 
         $steps = [];
         foreach ($stepsRaw as $step) {
             $steps[] = self::validateStep($step, $routes, $validateRegex);
         }
 
-        $bucket = ['steps' => $steps];
-        if (array_key_exists('fast_dispatch', $raw)) {
-            $bucket['fast_dispatch'] = self::validateFastDispatch($raw['fast_dispatch'], $routes, $validateRegex);
-        }
-
-        return $bucket;
+        return ['steps' => $steps];
     }
 
     /**

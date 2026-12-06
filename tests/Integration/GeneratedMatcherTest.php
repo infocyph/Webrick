@@ -578,7 +578,7 @@ test('sharded generation activation rejects the previous filename format before 
         if (!mkdir($directory, 0775)) {
             throw new RuntimeException('Unable to create stale generation fixture.');
         }
-        ShardedCacheGeneration::publish($cache, 16, $generation, []);
+        ShardedCacheGeneration::publish($cache, 17, $generation, []);
         $reader = ShardedMatcher::make()->enableCache($cache);
         expect(static fn(): bool => $reader->canBootFromCache())
             ->toThrow(RuntimeException::class, 'Stale');
