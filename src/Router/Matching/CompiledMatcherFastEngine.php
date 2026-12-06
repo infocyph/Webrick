@@ -185,20 +185,14 @@ final readonly class CompiledMatcherFastEngine
     }
 
     /** @param MatcherGroup $group */
-    private static function matchStaticMethod(array $group, string $method, string $path): ?int
-    {
-        return $group['static'][$method][$path] ?? null;
-    }
-
-    /** @param MatcherGroup $group */
     private static function matchStaticRequested(array $group, string $method, string $path): ?int
     {
-        $hit = self::matchStaticMethod($group, $method, $path);
+        $hit = $group['static'][$method][$path] ?? null;
         if ($hit !== null || $method !== HttpMethodEnum::HEAD->value) {
             return $hit;
         }
 
-        return self::matchStaticMethod($group, HttpMethodEnum::GET->value, $path);
+        return $group['static'][HttpMethodEnum::GET->value][$path] ?? null;
     }
 
     /** @param array<string,bool> $allowed */

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35b functional QA, analyzers and Runwire passed; strict archive blocked by residual harness syntax error. B35c repairs the harness and records mandatory security review boundaries. Timing deferred; no release or merge authorized.
+Status: B35d matcher hot-path refinement; B35b ordinary PHP QA and Runwire verified. B35c security boundaries/harness and B35d rich-result optimization awaiting exact-head hosted verification. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -338,3 +338,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 
 - Preserve the original security patch [6fa12c0](https://github.com/infocyph/Webrick/commit/6fa12c087c717e6573fce8615d1d653aae3e2cf4): request-controlled unknown host/first-segment combinations must not grow persistent matcher state; only actual shards may populate positive candidate memo; missing shard memo capped at 1024. Retain the existing 3000-input regression in MatcherPerformanceRevisionTest. Audit host-specific isolation, wildcard fallback, filename collision/path validation, B07c host normalization and bounded cache lifecycle during B35e/B36/B37. Do not conflate the original memory exhaustion defect with a proven cross-host dispatch bug. No relaxation for throughput.
 - B35b de47bc18: [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648055354) analysis 3/3, QA 6/6 and clean install passed, timing skipped by policy; [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648055064) passed. Strict archive job 146077621157 stopped at bash -n line 90 because the prior correction still contained malformed quoting and duplicated suffix. Reconstruct tail from exact line boundaries; retain one copy of each distinct assertion and explicit manual-only timing policy. Hosted verification required.
+
+- B35d REQUEST/STRUCT/PERF: return existing 404/405/OPTIONS control outcomes before allocating rich-result group lists. Resolve route payload from host and wildcard lists without spreading/copying the lists; preserve host-first lookup and existing route payload validation/materialization. Inline private static lookup wrapper into its only caller, retaining explicit HEAD fallback. Extend multi-domain tests with wildcard dynamic fallback and unknown-domain OPTIONS rejection for fused/sharded/generated. No new cache entries, format change, public API change, or timing claim. Hosted verification pending.
