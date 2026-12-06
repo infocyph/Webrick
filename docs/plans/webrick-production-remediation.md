@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35a engineering-first remediation. Timed PHPForge benchmarks, HTTP A/B, A/A and extended soak deferred by maintainer; functional/security QA remains active. B34e malformed harness corrected in this batch. No release or merge authorized.
+Status: B35b functional QA, analyzers and Runwire passed; strict archive blocked by residual harness syntax error. B35c repairs the harness and records mandatory security review boundaries. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -332,3 +332,9 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B35a FLOW-01/02, PERF, CONFIG-04: maintainer deferred timing measurement and prioritized hot paths, routing algorithms and engineering. At 72773857 ordinary Runwire, QA, analyzers and PHPForge benchmarks passed; strict archive job 146064797852 failed on malformed shell quoting and duplicate assertions in test-load-source-control.sh. Restore one copy of each assertion, add explicit Bash syntax check and assert new policy and Runwire workflow identity. Rename outdated runwire-3.1-integration.yml to runwire-integration.yml, align workflow name with Composer ^4.0.1, update timed preflight lookup; preserve all functional cases. Disable PHPForge timing in ordinary CI and remove automatic push triggers for timed A/B and A/A; keep manual diagnostic definitions and original thresholds, functional playground refs, security, archive, analyzer and PHP matrices. Existing running timing jobs not canceled by this commit; no new timing run requested. Foundation outside scope. Hosted verification pending.
 
 - B35b REQUEST/STRUCT/PERF/MEM: compiled dynamic dispatch previously initialized lazy path segments separately per host/shard group and discarded them before allowed-method resolution. Thread a single request-local nullable segment list through requested-method and fallback/allowed-method phases; preserve static hits, PCRE-only lazy behavior, HEAD fallback and host/registration precedence. No cache-format change, new class, persistent state or timing claim. Add fused/sharded regression for HEAD fallback, method miss and subsequent distinct path. Hosted QA pending.
+
+
+### B35c security and engineering review boundaries
+
+- Preserve the original security patch [6fa12c0](https://github.com/infocyph/Webrick/commit/6fa12c087c717e6573fce8615d1d653aae3e2cf4): request-controlled unknown host/first-segment combinations must not grow persistent matcher state; only actual shards may populate positive candidate memo; missing shard memo capped at 1024. Retain the existing 3000-input regression in MatcherPerformanceRevisionTest. Audit host-specific isolation, wildcard fallback, filename collision/path validation, B07c host normalization and bounded cache lifecycle during B35e/B36/B37. Do not conflate the original memory exhaustion defect with a proven cross-host dispatch bug. No relaxation for throughput.
+- B35b de47bc18: [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47648055354) analysis 3/3, QA 6/6 and clean install passed, timing skipped by policy; [Runwire](https://github.com/infocyph/Webrick/actions/runs/47648055064) passed. Strict archive job 146077621157 stopped at bash -n line 90 because the prior correction still contained malformed quoting and duplicated suffix. Reconstruct tail from exact line boundaries; retain one copy of each distinct assertion and explicit manual-only timing policy. Hosted verification required.
