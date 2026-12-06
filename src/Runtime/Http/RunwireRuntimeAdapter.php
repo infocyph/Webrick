@@ -250,10 +250,11 @@ final readonly class RunwireRuntimeAdapter implements RuntimeAdapterInterface
     private static function appendRoutingHeaders(array &$server, Headers $headers): void
     {
         foreach (['content-type', 'x-http-method-override', 'http-method-override'] as $name) {
-            $value = $headers->first($name);
-            if ($value === null) {
+            $values = $headers->all($name);
+            if ($values === []) {
                 continue;
             }
+            $value = $name === 'content-type' ? $values[0] : implode(',', $values);
             $key = match ($name) {
                 'content-type' => 'CONTENT_TYPE',
                 'x-http-method-override' => 'HTTP_X_HTTP_METHOD_OVERRIDE',

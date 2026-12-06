@@ -613,3 +613,17 @@ test('runwire reuses routing server metadata for IPv6 and preserves repeated hea
         ->and($request->cookie('b'))->toBe('2')
         ->and((string) $request->getBody())->toBe('data');
 });
+
+
+test('runwire routing does not select the first of repeated method override values', function (string $header): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/override',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', $header => ['PATCH', 'DELETE']]),
+        body: new RunwireAdapterBodyFixture(''),
+        context: RunwireRequestContext::standalone(),
+    );
+    expect(fn() => new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture()))
+        ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
+})->with(['X-HTTP-Method-Override', 'HTTP-Method-Override']);

@@ -38,9 +38,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 
 | B21a | RoadRunner failed upload metadata | Verified at 8846590, runs 47617986111 / 47617985870 |
 | B21b | Workerman empty producer chunks | Superseded; dc232d3 failed three analysis jobs; QA 6/6 and Runwire 3/3 passed |
-| B21c | Remove direct Workerman support and restore tracker | Implementation submitted; hosted verification pending |
+| B21c | Remove direct Workerman support and restore tracker | Verified 15/15 at 3c48d1d; zero unresolved review threads |
 | B22 | Swoole/OpenSwoole streaming and file delivery | Source fix and adapter regressions submitted; hosted verification pending |
-| B23 | Native multipart, upload and header parity | Pending |
+| B23 | Native multipart, upload and header parity | B23a method override parity submitted; native multipart classification remains open |
 | B24 | Cancellation, partial writes and cleanup | Pending |
 | B25 | Residual HTTP/3 support removal | Pending |
 | B26 | Structural simplification and inventory audit | Pending |
@@ -238,3 +238,6 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 
 - B21c verification snapshot: 3c48d1d Runwire 47619499012 passed 3/3; 47619499268 strict Sphinx/no-dev archive, clean install, PHP 8.5/8.6 analysis passed; remaining jobs in progress at observation. All five Workerman review threads outdated, not yet resolved. B22 cumulative CI required if superseded.
 - B22: COMPAT-02/REQUEST-03/SEC-01/MEM-09/OPS-01: OpenSwoole [sendfile contract](https://openswoole.com/docs/modules/swoole-http-response-sendfile) uses zero length as default whole-file length, while FileBody permits zero-byte segments. Only delegate positive-length native sends; zero-byte segment falls through to bounded body iterator and normal completion. Skip empty producer yields before native write (nonempty data order and exactly-once end preserved). Keep positive sendfile and failure behavior. Adapter double regressions cover both Swoole/OpenSwoole selection and zero/positive segments plus interspersed empty chunks. Native live host verification not claimed; no gate, dependency or other runtime changes. Hosted cumulative CI pending.
+
+- B21c final evidence: 3c48d1d Security & Standards 47619499268 and Runwire 47619499012 completed all 15 applicable jobs successfully; all five obsolete Workerman threads reconciled (zero unresolved observed). B22 exact-head Runwire 47619726267 passed 3/3; 47619726660 strict Sphinx/no-dev archive and clean install passed, analysis/QA still running at observation.
+- B23a: REQUEST-03/TYPE-01/SEC-01/COMPAT-02: method override is a single HTTP method token, not a list. Runwire routing preflight previously selected the first repeated override header while full Request joins the values; direct Swoole copied only string values, losing array-valued overrides. Join override lists using the same comma grammar as Request, preserving existing token validation/rejection; leave Content-Type, proxy trust and wire method contracts unchanged. Add both override header spellings and both direct Swoole-family driver selections, covering one-value lists and ambiguous repeats. No gate changes; hosted cumulative verification pending. Remaining native multipart and cancellation findings not classified as closed.

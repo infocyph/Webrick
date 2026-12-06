@@ -332,3 +332,28 @@ test('swoole sends only nonempty file segments using native sendfile', function 
         ->and($nativeResponse->endCalls)->toBe($length === 0 ? 1 : 0)
         ->and($nativeResponse->headers['Content-Length'])->toBe((string) $length);
 })->with([false, true], [0, 2]);
+
+
+test('swoole routing preserves method override header lists without selecting ambiguous values', function (bool $openSwoole, string $header): void {
+    $adapter = $openSwoole ? SwooleRuntimeAdapter::openSwoole() : SwooleRuntimeAdapter::swoole();
+    $native = new class {
+        /** @var array<string,mixed> */
+        public array $server = ['request_method' => 'POST', 'request_uri' => '/override'];
+
+        /** @var array<string,mixed> */
+        public array $header = [];
+
+        public function rawContent(): string
+        {
+            return '';
+        }
+    };
+    $native->header[$header] = ['PATCH'];
+    $context = $adapter->context($native, new \\stdClass());
+    expect($context->routing->method)->toBe('PATCH')
+        ->and($context->request()->getEffectiveMethod())->toBe('PATCH');
+
+    $native->header[$header] = ['PATCH', 'DELETE'];
+    expect(fn() => $adapter->context($native, new \\stdClass()))
+        ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
+})->with([false, true], ['x-http-method-override', 'http-method-override']);
