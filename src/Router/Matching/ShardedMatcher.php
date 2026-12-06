@@ -37,12 +37,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     private const string SHARD_ROOT = '__root';
 
-    /** @var list<string> */
-    private const array WIN_RESERVED = [
-        'CON', 'PRN', 'AUX', 'NUL',
-        'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9',
-        'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9',
-    ];
+
 
     private ?string $activeCacheDir = null;
 
@@ -358,7 +353,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $this->cacheStorageDir(),
             $host,
             $bucket,
-            self::WIN_RESERVED,
         );
         if (isset($this->loadedGroups[$file])) {
             return $this->loadedGroups[$file];
@@ -569,7 +563,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $this->cacheStorageDir(),
             $host,
             $bucket,
-            self::WIN_RESERVED,
         );
         $compiled = new CompiledMatcherIndexCompiler()->compile([$host => $group]);
         $compact = CompiledMatcherIrCompactor::compactHosts($compiled);

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B35e sharded cache identity hardening submitted; prior B35b PHP QA green, B35c/d/e exact-head hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B35f removes obsolete filename helper parameter after B35e QA/analysis failure; B35e Pest, archive and Runwire passed. Timing deferred; exact-head hosted verification pending.
 
 ## Scope and references
 
@@ -342,3 +342,5 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B35d REQUEST/STRUCT/PERF: return existing 404/405/OPTIONS control outcomes before allocating rich-result group lists. Resolve route payload from host and wildcard lists without spreading/copying the lists; preserve host-first lookup and existing route payload validation/materialization. Inline private static lookup wrapper into its only caller, retaining explicit HEAD fallback. Extend multi-domain tests with wildcard dynamic fallback and unknown-domain OPTIONS rejection for fused/sharded/generated. No new cache entries, format change, public API change, or timing claim. Hosted verification pending.
 
 - B35e SEC/REQUEST/CONFIG/MEM: review the original bounded memo patch and cache-backed host isolation. Replace ambiguous sanitized shard filenames with a fixed SHA-256 identity over a length-delimited host/bucket tuple; narrow include-taint escape to fixed filename output (reviewed existing policy hash before refresh). Bump only sharded cache format 16 → 17 and reject stale pointer-target metadata before serving; retain explicit generation trust, atomic publication, bounded negative memo and actual-shard-only positive memo. Keep legacy sanitization helper/signature for compatibility. Add filename identity and cache-backed domain/reserved-name regressions; document required rebuild. No timing claim, Foundation work, or gate relaxation. Hosted verification pending.
+
+- B35f STRUCT/QA: B35e run 47649173954 passed Pest in representative PHP 8.6 stable QA and strict Sphinx/archive; PHPStan passed, Psalm and PHPCS rejected unused legacy reserved-name parameter. Remove the parameter and unused constant from internal filename path construction and update its callers/tests; retain legacy sanitization utility independently. Refresh existing taint policy content hash without broadening escape. No security test removed, no skip added. Runwire 47649173947 passed. Hosted revalidation pending.

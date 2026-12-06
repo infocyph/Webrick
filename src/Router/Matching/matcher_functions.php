@@ -199,10 +199,7 @@ function matcher_normalize_compiled_route_map(mixed $verbs): array
     );
 }
 
-/**
- * @param list<string> $winReserved
- */
-function sharded_matcher_shard_file_path(string $cacheDir, string $hostKey, string $bucket, array $winReserved): string
+function sharded_matcher_shard_file_path(string $cacheDir, string $hostKey, string $bucket): string
 {
     return $cacheDir . DIRECTORY_SEPARATOR . sharded_matcher_shard_filename($hostKey, $bucket);
 }

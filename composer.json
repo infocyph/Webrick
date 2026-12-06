@@ -138,7 +138,7 @@
                         "reason": "Length-delimited host/bucket SHA-256 filenames contain only a fixed prefix, hexadecimal digest and extension; the deployment owns the cache directory. Review on identity grammar or Psalm model changes.",
                         "security": {
                             "sanitizer": "src/Router/Matching/matcher_functions.php",
-                            "sha256": "208d4c133cd25cf83bcf70ec824cf352988ec9644efde290d06da488eefc7da6",
+                            "sha256": "cb3fd4555f601f513a5f0a958689917a97fab9b1653c06e36605248c0b961dc7",
                             "tests": [
                                 "tests/Unit/ShardedMatcherFilenameSecurityTest.php"
                             ]
