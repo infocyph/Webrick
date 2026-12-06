@@ -542,10 +542,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $host,
             $bucket,
         );
-        // Generation paths are new; a repeated filename must never overwrite a shard.
-        if (file_exists($file) || is_link($file)) {
-            throw new \RuntimeException('Duplicate sharded route-cache filename; generation not published.');
-        }
+        ShardedCacheGeneration::assertShardPathAvailable($file);
         $compiled = $compiler->compile([$host => $group]);
         $compiledGroup = $compiled[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
         $this->writePayload($file, $compiledGroup, true);

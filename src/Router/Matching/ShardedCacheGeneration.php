@@ -17,6 +17,15 @@ final class ShardedCacheGeneration
 
     private const string POINTER = '__current';
 
+    /** @throws \RuntimeException */
+    public static function assertShardPathAvailable(string $file): void
+    {
+        // Generation paths are new; a repeated filename must never overwrite a shard.
+        if (\file_exists($file) || \is_link($file)) {
+            throw new \RuntimeException('Duplicate sharded route-cache filename; generation not published.');
+        }
+    }
+
     /**
      * @return array{0:string,1:string}
      * @throws \RuntimeException

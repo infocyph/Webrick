@@ -862,7 +862,7 @@ it('rejects repeated shard filenames before overwriting a published group', func
         $before = file_get_contents($file);
         expect($before)->toBeString();
         $write = new ReflectionMethod($builder, 'writeGroup');
-        expect(static fn() => $write->invoke($builder, '*', 'collision', ['static' => [], 'dynamic' => []], new CompiledMatcherIndexCompiler()))
+        expect(static fn(): mixed => $write->invoke($builder, '*', 'collision', ['static' => [], 'dynamic' => []], new CompiledMatcherIndexCompiler()))
             ->toThrow(RuntimeException::class, 'Duplicate sharded route-cache filename')
             ->and(file_get_contents($file))->toBe($before);
     } finally {
