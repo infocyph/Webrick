@@ -98,3 +98,19 @@ test('empty string body writes neither truncate nor extend existing contents', f
         ->and($body->getSize())->toBe(3)
         ->and((string) $body)->toBe('abc');
 })->with([0, 1, 3, PHP_INT_MAX]);
+
+test('string body rejects unrepresentable seeks and writes without allocating or mutating', function (): void {
+    $body = new StringBody('abc');
+    $body->seek(PHP_INT_MAX);
+    expect(fn() => $body->seek(1, SEEK_CUR))->toThrow(RuntimeException::class)
+        ->and(fn() => $body->seek(PHP_INT_MAX, SEEK_END))->toThrow(RuntimeException::class)
+        ->and(fn() => $body->write('x'))->toThrow(RuntimeException::class)
+        ->and($body->tell())->toBe(PHP_INT_MAX)
+        ->and($body->getSize())->toBe(3)
+        ->and((string) $body)->toBe('abc');
+
+    $body->seek(-PHP_INT_MAX, SEEK_CUR);
+    expect($body->tell())->toBe(0)
+        ->and(fn() => $body->seek(PHP_INT_MIN, SEEK_CUR))->toThrow(RuntimeException::class)
+        ->and($body->tell())->toBe(0);
+});

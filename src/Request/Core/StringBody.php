@@ -121,16 +121,16 @@ final class StringBody implements BodyStream
     public function seek(int $offset, int $whence = SEEK_SET): void
     {
         $this->assertOpen();
-        $target = match ($whence) {
-            SEEK_SET => $offset,
-            SEEK_CUR => $this->position + $offset,
-            SEEK_END => strlen($this->value) + $offset,
+        $base = match ($whence) {
+            SEEK_SET => 0,
+            SEEK_CUR => $this->position,
+            SEEK_END => strlen($this->value),
             default => throw new RuntimeException('Invalid seek mode'),
         };
-        if ($target < 0) {
+        if ($offset < -$base || $offset > PHP_INT_MAX - $base) {
             throw new RuntimeException('Stream seek failed');
         }
-        $this->position = $target;
+        $this->position = $base + $offset;
     }
 
     /**
@@ -153,6 +153,9 @@ final class StringBody implements BodyStream
             return 0;
         }
 
+        if ($bytes > PHP_INT_MAX - $this->position) {
+            throw new RuntimeException('Stream write exceeds the maximum representable size');
+        }
         $length = strlen($this->value);
         if ($this->position > $length) {
             $this->value .= str_repeat("\0", $this->position - $length);
