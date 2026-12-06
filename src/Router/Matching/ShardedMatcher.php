@@ -191,6 +191,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
         if ($this->canBootFromCache()) {
             $this->cacheReadable = true;
+            $this->index = new CanonicalMatcherIndex();
             $this->finalized = true;
 
             return;
@@ -202,7 +203,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
         $this->cacheReadable = $this->cacheEnabled && $this->resolveActiveCacheDir() !== null;
         if ($this->cacheReadable && $this->cacheWriteEnabled) {
-            $this->index = new CanonicalMatcherIndex();
             $this->alias = [];
             $this->middlewareRequirements = [];
         } elseif ($this->cacheReadable && !$this->index->isEmpty()) {
@@ -213,6 +213,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $this->compiledHosts = CompactMatcherIndexValidator::validateHosts($compact);
         }
 
+        $this->index = new CanonicalMatcherIndex();
         $this->finalized = true;
     }
 

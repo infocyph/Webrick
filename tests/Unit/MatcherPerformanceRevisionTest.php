@@ -7,6 +7,7 @@ use Infocyph\Webrick\Router\Matching\CanonicalMatcherIndex;
 use Infocyph\Webrick\Router\Matching\CompiledMatcherConstraintOpcode;
 use Infocyph\Webrick\Router\Matching\CompiledMatcherIndexCompiler;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
+use Infocyph\Webrick\Router\Matching\GeneratedMatcher;
 use Infocyph\Webrick\Router\Matching\MatcherInterface;
 use Infocyph\Webrick\Router\Matching\MatchOutcome;
 use Infocyph\Webrick\Router\Matching\MatchOutcomeType;
@@ -331,6 +332,10 @@ it('boots sharded cache directly into ordered compiled matcher shards', function
 
         expect($reader->matchCompiled('GET', '*', '/users/hasan'))
             ->toBe([$regex->getIndex(), ['name' => 'hasan']])
+            ->and($reader->matchCompiled('GET', '*', '//users/hasan//'))
+            ->toBe([$regex->getIndex(), ['name' => 'hasan']])
+            ->and($reader->matchCompiled('GET', '*', '///orders/42//'))
+            ->toBe([$callable->getIndex(), ['id' => '42']])
             ->and($reader->matchCompiled('GET', '*', '/orders/42'))
             ->toBe([$callable->getIndex(), ['id' => '42']]);
     } finally {
@@ -484,5 +489,24 @@ it('selects a literal discriminator by worst-case group size rather than cardina
         foreach ($steps as $step) {
             expect(count($step['routes']))->toBeLessThanOrEqual(7);
         }
+    }
+});
+
+
+it('releases canonical build indexes after matcher finalization', function (): void {
+    foreach ([FusedMatcher::make(), ShardedMatcher::make(), GeneratedMatcher::make()] as $matcher) {
+        $route = matcherRevisionRoute('GET', '/retained/{id}');
+        $matcher->add($route);
+        $property = new ReflectionProperty($matcher, 'index');
+        $before = $property->getValue($matcher);
+        if (!$before instanceof CanonicalMatcherIndex) {
+            throw new UnexpectedValueException('Matcher must own a canonical build index.');
+        }
+        expect($before->isEmpty())->toBeFalse();
+        $reference = WeakReference::create($before);
+        unset($before);
+        $matcher->finalize();
+        expect($reference->get())->toBeNull()
+            ->and($matcher->matchCompiled('GET', '*', '/retained/42'))->toBe([$route->getIndex(), ['id' => '42']]);
     }
 });

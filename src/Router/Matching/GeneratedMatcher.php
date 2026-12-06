@@ -71,6 +71,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
         }
         if ($this->canBootFromCache()) {
             $this->loadCacheBlob();
+            $this->index = new CanonicalMatcherIndex();
             $this->finalized = true;
 
             return;
@@ -86,6 +87,7 @@ final class GeneratedMatcher extends AbstractMatcher implements MatcherInterface
             $this->compiledFn = $this->compileClosureFromCode($this->buildMatcherCode());
         }
 
+        $this->index = new CanonicalMatcherIndex();
         $this->finalized = true;
     }
 

@@ -88,6 +88,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         if ($this->canBootFromCache()) {
             $this->loadCacheBlob();
             $this->selectFastDefaultGroup();
+            $this->index = new CanonicalMatcherIndex();
             $this->finalized = true;
 
             return;
@@ -101,6 +102,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         }
         $this->compiledHosts ??= $this->compileHosts();
         $this->selectFastDefaultGroup();
+        $this->index = new CanonicalMatcherIndex();
         $this->finalized = true;
     }
 
