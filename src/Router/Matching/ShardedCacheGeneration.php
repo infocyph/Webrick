@@ -9,6 +9,8 @@ namespace Infocyph\Webrick\Router\Matching;
  */
 final class ShardedCacheGeneration
 {
+    public const string DIRECTORY = '__directory.php';
+
     private const string MANIFEST = '__manifest.php';
 
     private const string METADATA = '__metadata.php';
@@ -81,6 +83,45 @@ final class ShardedCacheGeneration
             },
         );
         self::publishPointer($cacheDir, $generation);
+    }
+
+    /**
+     * @return array<array-key,array<array-key,true>>
+     * @throws \RuntimeException
+     */
+    public static function readDirectory(string $active, int $version): array
+    {
+        $file = $active . \DIRECTORY_SEPARATOR . self::DIRECTORY;
+        if (!\is_file($file)) {
+            throw new \RuntimeException('Sharded route-cache directory is missing. Rebuild the route cache.');
+        }
+        $blob = require $file;
+        if (!\is_array($blob) || ($blob['_version'] ?? null) !== $version || !\is_array($blob['_data'] ?? null)) {
+            throw new \RuntimeException('Invalid sharded route-cache directory. Rebuild the route cache.');
+        }
+        $data = $blob['_data'];
+        $hash = $blob['_hash'] ?? null;
+        if (!\is_string($hash) || !\hash_equals($hash, \hash('xxh128', \serialize($data)))) {
+            throw new \RuntimeException('Sharded route-cache directory hash mismatch.');
+        }
+
+        $directory = [];
+        foreach ($data as $host => $buckets) {
+            if (!\is_array($buckets) || $buckets === []) {
+                throw new \RuntimeException('Invalid sharded route-cache host directory.');
+            }
+            foreach ($buckets as $bucket => $present) {
+                if ($present !== true) {
+                    throw new \RuntimeException('Invalid sharded route-cache directory entry.');
+                }
+                $directory[$host][$bucket] = true;
+            }
+        }
+        if (!isset($directory['*']['__root'])) {
+            throw new \RuntimeException('Sharded route-cache directory is missing its wildcard root.');
+        }
+
+        return $directory;
     }
 
     /**

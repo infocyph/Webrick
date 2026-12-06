@@ -350,7 +350,7 @@ it('keeps sharded cache memo bounded for unknown first segments and hosts', func
 
     $memoSize = static function (ShardedMatcher $matcher): array {
         $sizes = [];
-        foreach (['loadedCandidateGroups', 'loadedGroups', 'missingGroups'] as $name) {
+        foreach (['loadedCandidateGroups', 'loadedGroups', 'shardDirectory'] as $name) {
             $value = property_exists($matcher, $name) ? new ReflectionProperty($matcher, $name)->getValue($matcher) : [];
             $sizes[$name] = is_array($value) ? count($value) + array_sum(array_map(
                 static fn(mixed $entry): int => is_array($entry) && $name === 'loadedCandidateGroups' ? count($entry) : 0,
@@ -391,7 +391,8 @@ it('keeps sharded cache memo bounded for unknown first segments and hosts', func
         $after = $memoSize($reader);
         expect($after['loadedCandidateGroups'])->toBe($known['loadedCandidateGroups'])
             ->and($after['loadedGroups'])->toBe($known['loadedGroups'])
-            ->and($after['missingGroups'])->toBeLessThanOrEqual(1024)
+            ->and($after['shardDirectory'])->toBe($known['shardDirectory'])
+            ->and(property_exists($reader, 'missingGroups'))->toBeFalse()
             ->and($reader->matchCompiled('GET', '*', '/api/ping'))->toBe($ping)
             ->and($reader->matchCompiled('GET', '*', '/users/hasan'))->toBe([$user->getIndex(), ['name' => 'hasan']]);
     } finally {
@@ -627,3 +628,36 @@ it('discovers allowed methods across mixed pcre and fallback lanes without chang
         ->and($matcher->matchCompiled('GET', '*', '/exist/42/alice'))->toBe([$get->getIndex(), ['id' => '42', 'name' => 'alice']])
         ->and($matcher->matchCompiled('POST', '*', '/exist/42/alice'))->toBe([$post->getIndex(), ['id' => '42', 'name' => 'alice']]);
 })->with('compiled pcre ir matchers');
+
+
+it('rejects corrupt sharded directories and missing listed shards', function (): void {
+    $root = sys_get_temp_dir() . '/webrick-sharded-directory-' . bin2hex(random_bytes(6));
+    mkdir($root, 0775, true);
+
+    try {
+        $builder = ShardedMatcher::make()->enableCache($root)->enableCacheWrite();
+        $builder->add(matcherRevisionRoute('GET', '/directory/{id}'));
+        $builder->finalize();
+        $active = new ReflectionProperty($builder, 'activeCacheDir')->getValue($builder);
+        if (!is_string($active)) {
+            throw new UnexpectedValueException('Expected published generation.');
+        }
+        $directory = $active . DIRECTORY_SEPARATOR . \Infocyph\Webrick\Router\Matching\ShardedCacheGeneration::DIRECTORY;
+        $source = file_get_contents($directory);
+        if (!is_string($source)) {
+            throw new UnexpectedValueException('Expected directory artifact.');
+        }
+        unlink($directory);
+        $reader = ShardedMatcher::make()->enableCache($root);
+        expect(static fn(): bool => $reader->canBootFromCache())->toThrow(RuntimeException::class, 'directory is missing');
+        file_put_contents($directory, $source);
+        $reader = ShardedMatcher::make()->enableCache($root);
+        $reader->finalize();
+        $file = \Infocyph\Webrick\Router\Matching\sharded_matcher_shard_file_path($active, '*', 'directory');
+        unlink($file);
+        expect(static fn() => $reader->matchCompiled('GET', '*', '/directory/42'))
+            ->toThrow(RuntimeException::class, 'missing');
+    } finally {
+        matcherRevisionRemoveTree($root);
+    }
+});

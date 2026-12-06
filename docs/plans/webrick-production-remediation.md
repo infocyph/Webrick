@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: 75332853 passed six QA, archive, clean install, Runwire and PR checks; remaining B39d.2 analysis diagnostics corrected in B39d.3. B39e.1 implemented; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: B39d.3 analysis corrections submitted; B39e.2 trusted shard directory implemented (Sharded format 21, Fused 19 unchanged); hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -80,7 +80,7 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39d.2 | Compact method existence discovery | Functional QA passed at 75332853; analysis corrections B39d.3 |
 | B39d.3 | Correct method discovery type narrowing and complexity | Submitted; hosted verification pending |
 | B39e.1 | Sharded single publication and compiler reuse | Implemented; hosted verification pending |
-| B39e.2 | Trusted shard directory and known-only lookup | Planned; Sharded |
+| B39e.2 | Trusted shard directory and known-only lookup | Implemented; hosted verification pending |
 | B40a | Routing preflight, empty lanes and request-local path-shape reuse | Planned; all three |
 | B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
@@ -501,3 +501,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B39e.1 BUILD/STRUCT: ensure wildcard root exists before iterating partitioned host/bucket groups. Previously the wildcard root could be compiled and atomically written twice. Publish each partition once and reuse one stateless CompiledMatcherIndexCompiler for the whole generation instead of one per shard. Existing immutable generation activation, validated atomic writes, digest/alias metadata and root existence semantics remain unchanged. No schema change. Known-only directory lookup is B39e.2, requiring separate migration/security review. Hosted verification pending.
 
 - B39d.3 TYPE/STRUCT: [Security & Standards 47659218394](https://github.com/infocyph/Webrick/actions/runs/47659218394) six QA, strict archive, clean install and prepare passed; three analysis jobs failed. Representative 146112775275: PHPStan 3, Psalm 3, all in CompiledMatcherDynamicEngine. Literal equality succeeds immediately; mismatched literal falls through the existing invalid-variable rejection, reducing nested control flow. Explicit single-vs-literal branch narrows the allowed predicate entry; no suppression. B39c.5 earlier diagnostics no longer reported. Runwire 47659218209 and PR 47659216249 passed. Hosted verification pending.
+
+- B39e.2 SEC/REQUEST/BUILD: publish generation-local __directory.php containing registered host/bucket pairs before activation; validate format, unconditional directory hash, entry types and wildcard root on boot. Unknown pairs return before filename hashing or filesystem probing; remove request-derived negative memo entirely and retain bounded positive candidate memo. Known missing files fail closed. Shard payloads remain lazy. Preserve hash-derived filenames, existing payload integrity checks and atomic activation. New Sharded format 21 requires rebuild; Fused/Generated unchanged. Retain 3,000-input flood regression with immutable directory and no negative memo; add missing directory and missing listed shard regression. Directory metadata adds bounded build-time/boot work proportional to shard count; no timed performance claim. Hosted verification pending. Remaining corrupt/hash/version/activation and independent exact-head acceptance to be checked before closure.
