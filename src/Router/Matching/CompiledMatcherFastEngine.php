@@ -87,17 +87,10 @@ final readonly class CompiledMatcherFastEngine
         string $method,
         string $path,
     ): int|array|MatchOutcome {
-        if ($hostGroup !== null) {
-            $hit = self::matchStaticRequested($hostGroup, $method, $path);
-            if ($hit !== null) {
-                return $hit;
-            }
-        }
-        if ($wildcardGroup !== null) {
-            $hit = self::matchStaticRequested($wildcardGroup, $method, $path);
-            if ($hit !== null) {
-                return $hit;
-            }
+        $hit = self::matchStaticRequested($hostGroup, $method, $path)
+            ?? self::matchStaticRequested($wildcardGroup, $method, $path);
+        if ($hit !== null) {
+            return $hit;
         }
 
         if ($hostGroup === null && $wildcardGroup === null) {
@@ -192,8 +185,8 @@ final readonly class CompiledMatcherFastEngine
         return null;
     }
 
-    /** @param MatcherGroup $group */
-    private static function matchStaticRequested(array $group, string $method, string $path): ?int
+    /** @param MatcherGroup|null $group */
+    private static function matchStaticRequested(?array $group, string $method, string $path): ?int
     {
         $hit = $group['static'][$method][$path] ?? null;
         if ($hit !== null || $method !== HttpMethodEnum::HEAD->value) {

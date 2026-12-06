@@ -105,23 +105,7 @@ final class ShardedCacheGeneration
             throw new \RuntimeException('Sharded route-cache directory hash mismatch.');
         }
 
-        $directory = [];
-        foreach ($data as $host => $buckets) {
-            if (!\is_array($buckets) || $buckets === []) {
-                throw new \RuntimeException('Invalid sharded route-cache host directory.');
-            }
-            foreach ($buckets as $bucket => $present) {
-                if ($present !== true) {
-                    throw new \RuntimeException('Invalid sharded route-cache directory entry.');
-                }
-                $directory[$host][$bucket] = true;
-            }
-        }
-        if (!isset($directory['*']['__root'])) {
-            throw new \RuntimeException('Sharded route-cache directory is missing its wildcard root.');
-        }
-
-        return $directory;
+        return self::validateDirectory($data);
     }
 
     /**
@@ -224,6 +208,32 @@ final class ShardedCacheGeneration
         }
 
         return self::activeDirectory($cacheDir, $generation);
+    }
+
+    /**
+     * @param array<array-key,mixed> $data
+     * @return array<array-key,array<array-key,true>>
+     * @throws \RuntimeException
+     */
+    private static function validateDirectory(array $data): array
+    {
+        $directory = [];
+        foreach ($data as $host => $buckets) {
+            if (!\is_array($buckets) || $buckets === []) {
+                throw new \RuntimeException('Invalid sharded route-cache host directory.');
+            }
+            foreach ($buckets as $bucket => $present) {
+                if ($present !== true) {
+                    throw new \RuntimeException('Invalid sharded route-cache directory entry.');
+                }
+                $directory[$host][$bucket] = true;
+            }
+        }
+        if (!isset($directory['*']['__root'])) {
+            throw new \RuntimeException('Sharded route-cache directory is missing its wildcard root.');
+        }
+
+        return $directory;
     }
 
     /**

@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39d.3/B39e.2 and B40a.1/2 submitted; B40b.1 handler reflection reuse submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
+Status: fee79281 passed all six QA, archive, clean install, Runwire and PR checks. B40b.1a addresses the remaining three PHPStan diagnostics; exact-head verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -75,15 +75,16 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39c.2 | Reuse safe literal decisions in Generated | Implementation and all-cache-mode cross-product regression submitted; hosted verification pending |
 | B39c.3 | Consolidate validator logic and correct complexity/ordering | Pest/Runwire passed; complexity and Pint failures remain at 9891db62; superseded by B39c.4 |
 | B39c.4 | Variable-depth adaptive decision indexes across all three matchers | All six QA, archive, clean install, Runwire and PR passed at ce36199; analysis failed |
-| B39c.5 | Resolve variable-depth analysis diagnostics | Submitted; hosted verification pending |
+| B39c.5 | Resolve variable-depth analysis diagnostics | Verified cumulatively: no remaining diagnostics at fee79281 |
 | B39d.1 | Generated method discovery without parameter allocation | Implemented; hosted verification pending |
 | B39d.2 | Compact method existence discovery | Functional QA passed at 75332853; analysis corrections B39d.3 |
-| B39d.3 | Correct method discovery type narrowing and complexity | Submitted; hosted verification pending |
+| B39d.3 | Correct method discovery type narrowing and complexity | Verified cumulatively: no remaining diagnostics at fee79281 |
 | B39e.1 | Sharded single publication and compiler reuse | Implemented; hosted verification pending |
-| B39e.2 | Trusted shard directory and known-only lookup | Implemented; hosted verification pending |
+| B39e.2 | Trusted shard directory and known-only lookup | Functional QA passed at fee79281; complexity/test diagnostic corrected in B40b.1a; expanded corruption review pending |
 | B40a.1 | Direct host normalization and empty-group rejection | Implemented; hosted verification pending |
 | B40a.2 | Generated host-excluded lazy path segmentation | Implemented; hosted verification pending; further compact path-shape sharing reviewed in B40d |
-| B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Implemented; hosted verification pending |
+| B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Functional QA passed at fee79281 |
+| B40b.1a | Resolve remaining analyzer diagnostics | Submitted; hosted verification pending |
 | B40b.2 | Pattern reuse and remaining internal validation review | Planned |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
 | B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
@@ -511,3 +512,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40a.2 REQUEST/BUILD: Generated emits path segmentation within eligible domain cases when no dynamic wildcard exists; with wildcard dynamic routes, emit one shared path shape before the host switch, preserving fallthrough. Static success still bypasses dynamic code. Structural test checks placement and exactly one explode per single-host fixture/wildcard case. Trade-off: domain-only generated code duplicates four shape statements per eligible host at build time, avoiding a new request-time host lookup. No cache format change. B40d retains review of compact path-shape sharing only if justified. Hosted verification pending.
 
 - B40b.1 BUILD/MEM: HandlerCompiler obtains ReflectionParameter list once per route, reuses it for execution-kind, request capability and direct-route checks, collects ordered route arguments and integer conversion metadata together instead of fetching parameters repeatedly and intersecting arrays. Existing RouteArgumentBinder public API remains unchanged for other consumers. Regression covers reversed named argument order, int conversion metadata, request dependency and non-route default parameter; execution kind and scope contract preserved for all matchers. No persisted schema change. B40b.2 remains pattern reuse/validation review. Hosted verification pending.
+
+- B40b.1a QA/STRUCT: [Security & Standards 47660474405](https://github.com/infocyph/Webrick/actions/runs/47660474405) all six QA, archive and clean install passed; three analysis jobs failed on the same three PHPStan findings (representative 146116752796), Psalm passed. Simplify nullable static lookup with coalescing, preserving host/wildcard order; separate directory integrity envelope from directory shape validation within the existing generation class; remove statically impossible property_exists assertion while retaining 3,000-request bounded memo/directory regression. Runwire 47660474163 and PR 47660473718 passed. No analyzer exclusions. Exact-head QA pending.

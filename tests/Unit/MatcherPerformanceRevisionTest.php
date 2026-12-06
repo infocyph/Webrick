@@ -392,7 +392,6 @@ it('keeps sharded cache memo bounded for unknown first segments and hosts', func
         expect($after['loadedCandidateGroups'])->toBe($known['loadedCandidateGroups'])
             ->and($after['loadedGroups'])->toBe($known['loadedGroups'])
             ->and($after['shardDirectory'])->toBe($known['shardDirectory'])
-            ->and(property_exists($reader, 'missingGroups'))->toBeFalse()
             ->and($reader->matchCompiled('GET', '*', '/api/ping'))->toBe($ping)
             ->and($reader->matchCompiled('GET', '*', '/users/hasan'))->toBe([$user->getIndex(), ['name' => 'hasan']]);
     } finally {
