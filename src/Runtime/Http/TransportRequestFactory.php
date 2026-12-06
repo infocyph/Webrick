@@ -136,6 +136,7 @@ final readonly class TransportRequestFactory
             }
         }
         parse_str($raw, $parsed);
+        /** @var array<array-key,string|array<array-key,mixed>> $parsed Native form parsing produces strings or nested arrays. */
 
         return ['raw' => $raw, 'fields' => self::stringMap($parsed), 'files' => null, 'rejection' => null];
     }
@@ -160,8 +161,8 @@ final readonly class TransportRequestFactory
     }
 
     /**
-     * @param array<array-key,mixed> $value
-     * @return array<string,mixed>
+     * @param array<array-key,string|array<array-key,mixed>> $value
+     * @return array<string,string|array<array-key,mixed>>
      */
     private static function stringMap(array $value): array
     {

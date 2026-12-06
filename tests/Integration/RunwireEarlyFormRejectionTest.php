@@ -31,7 +31,7 @@ final class RunwireEarlyFormRejectionTest extends TestCase
 
         try {
             foreach ([CancellationReason::TRANSPORT_CANCELLED, CancellationReason::DEADLINE_EXCEEDED] as $reason) {
-                $body = new BufferedRequestBody('_method=PUT');
+                $body = new BufferedRequestBody('_method=PUT&labels[]=one&labels[]=two&0=discarded');
                 $request = new HttpRequest(
                     'POST',
                     '/forms',
@@ -141,6 +141,8 @@ final class RunwireEarlyFormRejectionTest extends TestCase
             self::assertSame('POST', $accepted->request()->getMethod());
             self::assertSame('PUT', $accepted->request()->getEffectiveMethod());
             self::assertSame('PUT', $accepted->request()->post('_method'));
+            self::assertSame(['one', 'two'], $accepted->request()->post('labels'));
+            self::assertNull($accepted->request()->post('0'));
         } finally {
             $configuration->setValue(null, $previous);
         }
