@@ -695,3 +695,29 @@ it('emits generated path segmentation only in eligible host lanes', function ():
     expect($source)->toStartWith('    $trimmed = ')
         ->and(substr_count($source, '\explode('))->toBe(1);
 });
+
+
+it('compiles ordered named and integer handler arguments without changing execution kinds', function (): void {
+    $compiler = new \Infocyph\Webrick\Router\Build\HandlerCompiler();
+    $direct = CompiledRoute::fromRoute(new Route(
+        'GET',
+        '/handler/{name}/{id}',
+        static fn(int $id, string $name): string => $name . $id,
+    ));
+    $plan = $compiler->compile($direct);
+    expect($plan->routeArguments)->toBe(['id', 'name'])
+        ->and($plan->integerRouteArguments)->toBe(['id'])
+        ->and($plan->terminalKind)->toBe(\Infocyph\Webrick\Router\Build\ExecutionKind::DIRECT_ROUTE_ARGS);
+
+    $mixed = CompiledRoute::fromRoute(new Route(
+        'GET',
+        '/handler/{id}',
+        static fn(\Infocyph\Webrick\Request\Request $request, int $id, int $page = 1): string => $request->getMethod() . $id . $page,
+    ));
+    $plan = $compiler->compile($mixed);
+    expect($plan->routeArguments)->toBe(['id'])
+        ->and($plan->integerRouteArguments)->toBe(['id'])
+        ->and($plan->requiresRequest())->toBeTrue()
+        ->and($plan->requiresScope())->toBeTrue()
+        ->and($plan->terminalKind)->toBe(\Infocyph\Webrick\Router\Build\ExecutionKind::COMPILED_INVOKE);
+});

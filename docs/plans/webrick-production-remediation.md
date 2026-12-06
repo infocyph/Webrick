@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B39d.3/B39e.2 and B40a.1/2 submitted; hosted verification pending. Sharded format 21, Fused 19; timing deferred; no release or merge authorized.
+Status: B39d.3/B39e.2 and B40a.1/2 submitted; B40b.1 handler reflection reuse submitted. Sharded format 21, Fused 19; hosted verification pending. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -83,7 +83,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B39e.2 | Trusted shard directory and known-only lookup | Implemented; hosted verification pending |
 | B40a.1 | Direct host normalization and empty-group rejection | Implemented; hosted verification pending |
 | B40a.2 | Generated host-excluded lazy path segmentation | Implemented; hosted verification pending; further compact path-shape sharing reviewed in B40d |
-| B40b | Handler reflection, shared compiler metadata and redundant internal validation | Planned; all three |
+| B40b.1 | Reuse reflected handler parameters and collect integer binding metadata | Implemented; hosted verification pending |
+| B40b.2 | Pattern reuse and remaining internal validation review | Planned |
 | B40c | Generated code size, lazy segmentation and hybrid dispatch | Planned; Generated |
 | B40d | Compiled kernel execution specialization, argument binding and metadata | Planned; all three |
 | B41a | Structural cleanup, compatibility and security regression audit | Planned; all three |
@@ -508,3 +509,5 @@ Plan-only update: no PHP source change, benchmark, release, merge or Foundation 
 - B40a.1 REQUEST: RoutingInput now uses Uri::normalizeHost directly instead of allocating and initializing a complete Uri, eliminates redundant lowercase after that helper, reuses one getUri() result. Host validation, trailing-dot handling, IPv6, path normalization and invalid-host rejection retained. Compact matcher returns NOT_FOUND before path-shape work when neither host nor wildcard groups exist. Added host/path/invalid-host regression. Remaining path-shape sharing and Generated lazy segmentation review stay in B40a.2; avoid speculative work on successful paths. Hosted verification pending.
 
 - B40a.2 REQUEST/BUILD: Generated emits path segmentation within eligible domain cases when no dynamic wildcard exists; with wildcard dynamic routes, emit one shared path shape before the host switch, preserving fallthrough. Static success still bypasses dynamic code. Structural test checks placement and exactly one explode per single-host fixture/wildcard case. Trade-off: domain-only generated code duplicates four shape statements per eligible host at build time, avoiding a new request-time host lookup. No cache format change. B40d retains review of compact path-shape sharing only if justified. Hosted verification pending.
+
+- B40b.1 BUILD/MEM: HandlerCompiler obtains ReflectionParameter list once per route, reuses it for execution-kind, request capability and direct-route checks, collects ordered route arguments and integer conversion metadata together instead of fetching parameters repeatedly and intersecting arrays. Existing RouteArgumentBinder public API remains unchanged for other consumers. Regression covers reversed named argument order, int conversion metadata, request dependency and non-route default parameter; execution kind and scope contract preserved for all matchers. No persisted schema change. B40b.2 remains pattern reuse/validation review. Hosted verification pending.

@@ -7,7 +7,6 @@ namespace Infocyph\Webrick\Router\Build;
 use Closure;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Router\Dispatch\MiddlewareAliases;
-use Infocyph\Webrick\Router\Dispatch\RouteArgumentBinder;
 use Infocyph\Webrick\Router\Dispatch\RuntimeMiddlewareDescriptor;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
 use InvalidArgumentException;
@@ -27,9 +26,9 @@ final class HandlerCompiler
     {
         $handler = $this->normalizeHandler($route->getHandler());
         $middleware = $this->compileMiddlewareList($route->getMiddlewares());
-        $reflection = $this->reflect($handler);
-        $routeArguments = $this->routeArgumentNames($reflection, $route->getVariables());
-        $terminalKind = $this->terminalKind($handler, $reflection, $routeArguments);
+        $parameters = $this->reflect($handler)->getParameters();
+        [$routeArguments, $integerArguments] = $this->routeArgumentNames($parameters, $route->getVariables());
+        $terminalKind = $this->terminalKind($handler, $parameters, $routeArguments);
         $kind = $middleware === [] ? $terminalKind : ExecutionKind::MIDDLEWARE_PIPELINE;
 
         return new ExecutionPlan(
@@ -41,16 +40,13 @@ final class HandlerCompiler
             routeArguments: $routeArguments,
             capabilities: $this->capabilities(
                 $route,
-                $reflection,
+                $parameters,
                 $kind,
                 $terminalKind,
                 $this->middlewareRequiresScope($middleware),
                 $routeArguments,
             ),
-            integerRouteArguments: array_values(array_intersect(
-                RouteArgumentBinder::integerParameters($reflection),
-                $routeArguments,
-            )),
+            integerRouteArguments: $integerArguments,
         );
     }
 
@@ -76,13 +72,14 @@ final class HandlerCompiler
     }
 
     /**
+     * @param list<ReflectionParameter> $parameters
      * @param list<string> $routeArguments
      */
-    private function allParametersAreDirectRouteArguments(ReflectionFunctionAbstract $reflection, array $routeArguments): bool
+    private function allParametersAreDirectRouteArguments(array $parameters, array $routeArguments): bool
     {
         $set = array_fill_keys($routeArguments, true);
 
-        return array_all($reflection->getParameters(), static function (ReflectionParameter $parameter) use ($set): bool {
+        return array_all($parameters, static function (ReflectionParameter $parameter) use ($set): bool {
             if (!isset($set[$parameter->getName()])) {
                 return false;
             }
@@ -93,18 +90,19 @@ final class HandlerCompiler
     }
 
     /**
+     * @param list<ReflectionParameter> $parameters
      * @param list<string> $routeArguments
      */
     private function capabilities(
         CompiledRoute $route,
-        ReflectionFunctionAbstract $reflection,
+        array $parameters,
         ExecutionKind $kind,
         ExecutionKind $terminalKind,
         bool $middlewareRequiresScope,
         array $routeArguments,
     ): int {
         $mask = 0;
-        if ($this->reflectionNeedsRequest($reflection) || $kind === ExecutionKind::MIDDLEWARE_PIPELINE) {
+        if ($this->reflectionNeedsRequest($parameters) || $kind === ExecutionKind::MIDDLEWARE_PIPELINE) {
             $mask |= RouteCapability::REQUEST;
         }
         if ($terminalKind === ExecutionKind::COMPILED_INVOKE || $middlewareRequiresScope) {
@@ -270,56 +268,60 @@ final class HandlerCompiler
         throw new InvalidArgumentException('Unable to inspect route handler during compilation.');
     }
 
-    private function reflectionNeedsRequest(ReflectionFunctionAbstract $reflection): bool
+    /** @param list<ReflectionParameter> $parameters */
+    private function reflectionNeedsRequest(array $parameters): bool
     {
         return array_any(
-            $reflection->getParameters(),
+            $parameters,
             fn(ReflectionParameter $parameter): bool => $this->parameterIsRequest($parameter),
         );
     }
 
     /**
+     * @param list<ReflectionParameter> $parameters
      * @param list<string> $routeVariables
-     * @return list<string>
+     * @return array{0:list<string>,1:list<string>}
      */
-    private function routeArgumentNames(ReflectionFunctionAbstract $reflection, array $routeVariables): array
+    private function routeArgumentNames(array $parameters, array $routeVariables): array
     {
-        if ($routeVariables === []) {
-            return [];
-        }
-
         $available = array_fill_keys($routeVariables, true);
         $arguments = [];
-        foreach ($reflection->getParameters() as $parameter) {
+        $integers = [];
+        foreach ($parameters as $parameter) {
             $name = $parameter->getName();
-            if (isset($available[$name])) {
-                $arguments[] = $name;
+            if (!isset($available[$name])) {
+                continue;
+            }
+            $arguments[] = $name;
+            $type = $parameter->getType();
+            if ($type instanceof ReflectionNamedType && $type->getName() === 'int') {
+                $integers[] = $name;
             }
         }
 
-        return $arguments;
+        return [$arguments, $integers];
     }
 
     /**
+     * @param list<ReflectionParameter> $parameters
      * @param list<string> $routeArguments
      */
     private function terminalKind(
         mixed $handler,
-        ReflectionFunctionAbstract $reflection,
+        array $parameters,
         array $routeArguments,
     ): ExecutionKind {
         if (!is_callable($handler)) {
             return ExecutionKind::COMPILED_INVOKE;
         }
 
-        $parameters = $reflection->getParameters();
         if ($parameters === []) {
             return ExecutionKind::DIRECT_ZERO_ARG;
         }
         if (count($parameters) === 1 && $this->parameterIsRequest($parameters[0])) {
             return ExecutionKind::DIRECT_REQUEST;
         }
-        if ($routeArguments !== [] && $this->allParametersAreDirectRouteArguments($reflection, $routeArguments)) {
+        if ($routeArguments !== [] && $this->allParametersAreDirectRouteArguments($parameters, $routeArguments)) {
             return ExecutionKind::DIRECT_ROUTE_ARGS;
         }
 
