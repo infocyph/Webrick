@@ -43,9 +43,9 @@ final class MultipartForm
         }
 
         $uploads = [];
-        foreach ($files as $name => $value) {
-            if ($value instanceof UploadedFile || is_array($value)) {
-                $uploads[$name] = $value;
+        foreach (array_keys($files) as $name) {
+            if ($files[$name] instanceof UploadedFile || is_array($files[$name])) {
+                $uploads[$name] = $files[$name];
             }
         }
 
