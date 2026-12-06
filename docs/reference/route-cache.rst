@@ -29,6 +29,8 @@ Modes
      - **cold-boot / bounded-working-set specialization**
      - Evaluate once several-thousand-route cache boot or loaded state becomes material; particularly useful when workers touch only part of a large table.
 
+The measurements below are historical synthetic routing results, not certification of the current candidate. Timed requalification is deferred; retain topology-specific measurements as guidance only.
+
 Prefer an explicit ``matcher`` value in deployment tooling. Start from ``fused`` when the route topology has not been measured, but do not dismiss Generated for low-thousands simple route tables: the completed crossover study widened its evidence-based envelope substantially.
 
 A practical starting guide is:
@@ -121,6 +123,14 @@ Cache contents
 Depending on matcher mode, cache artifacts contain the matcher structures required to reconstruct routing state, including route descriptors, alias metadata, middleware alias requirements, constraints and generated/compiled matching data.
 
 Fused persists the precompiled method-first/static-map and combined-PCRE matcher IR. Sharded persists the same matcher IR partitioned into immutable shards and loads only the required groups. Generated persists its separate generated-code strategy.
+
+Sharded cache format 17 uses fixed hexadecimal SHA-256 identities derived from
+length-delimited host and bucket values, rather than sanitized concatenated
+names. This separates host-specific and wildcard shards from each other and
+from generation metadata. The generation version is checked before boot;
+rebuild older sharded caches before activating the upgraded workers. Unknown
+request-derived host and bucket values do not populate unbounded persistent
+memo tables. The negative shard memo remains capped at 1,024 entries.
 
 They do not contain application service instances, current request state, resolved middleware objects, native runtime handles, or an InterMix runtime.
 

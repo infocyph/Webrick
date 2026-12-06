@@ -1,6 +1,6 @@
 # Webrick production remediation
 
-Status: B36b ordinary Pest and Runwire passed, analyzer and formatting issues identified; B36b.1 quality correction submitted. Timing deferred; no release or merge authorized.
+Status: B36c–e implementation submitted, Runwire/PR checks green cumulatively at 06b4825; ordinary QA in progress. B37 security regression and review reconciliation submitted, B38 final verification open. Timing deferred; no release or merge authorized.
 
 ## Scope and references
 
@@ -30,9 +30,9 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B13 | Full 13-section engineering review and structural improvements | B13a–c verified; B33i/j full production graph and small-type ownership review completed; exhaustive manual rule/path certification not claimed |
 | B14 | Matcher, request and dispatcher hot-path optimization | B14a–d implemented; historical B18 rerun passed at b2a52bf; current-head timing deferred |
 | B15 | Memory, caching, concurrency and lifecycle | B15a–c implemented; historical persistent soak passed at b2a52bf; current-head soak deferred |
-| B16 | Workflow modernization and certification maintenance | B34a restores historic benchmark and qualification trigger policy; exact-head CI pending |
+| B16 | Workflow modernization and certification maintenance | B35a supersedes B34; normal QA retained, timed workflows manual-only, verified at 4e71971 |
 | B17 | Playground routing tuples and HTTP integration | Focused 23/23 and routing 99/99 passed at a07c6b0; B34d retains 96 Webrick HTTP tuples, excludes 62 Foundation-owned readiness tuples; 18 retained host failures remain open |
-| B18 | Runtime and performance release certification | Historical 14/14 at b2a52bf; restored exact-head A/B performance and 30-minute soak pending |
+| B18 | Runtime and performance release certification | Historical 14/14 at b2a52bf; current-head A/B and extended soak deferred by maintainer |
 | B19 | README, documentation and distribution verification | Strict Sphinx and archive verified at 26ac368; final README/intro and optional measurement wording submitted |
 | B20 | Cleanup and release readiness review | Historical reduced CI passed at 8af1e76; cleanup superseded by B21 onward; tracker restored |
 | B21a | RoadRunner failed upload metadata | Verified at 8846590, runs 47617986111 / 47617985870 |
@@ -64,8 +64,8 @@ Initial reviewed baseline: `0477ffdf748cde711b59a4e8fd54514dc6461ab7`. Security-
 | B36c | Dispatcher and middleware hot paths | Direct callable trampoline removed; hosted verification pending |
 | B36d | Request and response allocation reduction | Runtime attributes batched; hosted verification pending |
 | B36e | Persistent-worker memory and cache lifecycle | Release build-only canonical indexes after finalize; hosted verification pending |
-| B37 | Full 13-section engineering review | Planned |
-| B38 | Final functional QA and documentation | Planned; timing deferred |
+| B37 | Full 13-section engineering review | Incremental review across all families; cache-generation regression and deployment docs submitted; exhaustive manual audit not claimed |
+| B38 | Final functional QA and documentation | Documentation submitted; exact-head ordinary QA and outstanding review thread remain open; timing deferred |
 
 Batch boundaries are provisional: adjust to measured root causes, maintain dependency order, and record exact revision, CI jobs and outcomes. Implementation authorized on this branch; release and merge remain separate maintainer decisions. Prioritize platform declarations before the broader dependency migration to keep changes isolated.
 
@@ -368,3 +368,24 @@ All applicable engineering rules evidenced; Webrick-owned production feedback re
 - B36d REQUEST/MEM: materializing an execution-aware RuntimeRequestContext previously cloned the immutable Request for capabilities, then cloned it again for execution metadata. Assemble both attributes locally and publish in one existing withAttributes operation; keep lazy one-time materialization, cancellation object identity and original request immutability. Extend execution metadata regression to verify original request unaffected and unrelated attributes preserved. No change to transport or scope contract; hosted verification pending.
 
 - B36e MEM/STRUCT: Fused, Generated and Sharded retain the canonical registration index after successful finalization although all subsequent dispatch uses compiled representations and add() rejects further registration. Replace with an empty index only after successful compile/load; preserve aliases, middleware metadata, payloads, immutable cache generations and request memo limits. Add WeakReference regression for all three matchers and verify compiled hits after release. B36b test had accidentally extended the fused cache fixture rather than sharded; also extend the actual sharded fixture with multi-slash regex and opcode dispatch. No cache-format change or timing claim. Hosted verification pending.
+
+
+### B37 engineering review reconciliation (incremental, 2026-12-06)
+
+| Family | Current review disposition |
+| --- | --- |
+| CORE | Scope preserved: Webrick only; no merge/release; compatibility-sensitive shard cache rebuild disclosed. |
+| FLOW | GitHub-hosted QA retained; one commit per batch; all recent failures recorded; exact-head ordinary verification pending. |
+| PERF | B35b/d and B36a–e reduce operations, candidate cardinality and retained state; measurements deferred, no speed or RSS claim. |
+| COMPAT | PHP 8.4–8.6, Runwire ^4.0.1, H1/H2 and existing matcher APIs retained; internal filename helper changed; sharded cache format 17 requires rebuild. |
+| TYPE | B35f/B36b.1 address real analyzer findings without suppression; await exact-head gates. |
+| STRUCT | Existing B33 inventory covers 210 src files, 30 classified single-operation candidates; current tree still 210 src files, 112 test files, no additional production classes introduced in B35–36. B35d/B36c remove invocation layers. |
+| REQUEST | Dynamic segment reuse, static lookup, worst-case literal selection, cached prefix parity, middleware and attribute batching; regression coverage added. |
+| MEM | Original bounded memo invariant retained; canonical indexes released after successful boot; existing lifecycle tests retained. |
+| SEC | Original 6fa12c0 patch retained, length-delimited SHA-256 shard IDs and stale generation rejection; add previous-format activation regression. Taint policy checksum updated; no review thread dismissed. |
+| DATA | Existing Redis/cache adapter/atomic publication contracts remain unchanged except shard identity format; prior verified evidence retained. Historical alternate-host failures not closed. |
+| OBS | Existing request-local telemetry and SDK archive verification retained; no observability behavior changed. |
+| CONFIG | Six workflow definitions retained, obsolete Runwire filename removed, timing disabled automatically, cache upgrade documented. |
+| OPS | Runwire and PR checks passed at 06b4825; latest ordinary run 47650737611 active at review; persistent soak deferred. |
+
+B37 adds a previous-format generation activation regression using the actual publish/resolve lifecycle, including pointer behavior on hosted Linux, and documents the cache migration and historical timing status. The original 3000-lookup regression and domain tests remain mandatory. This is an incremental review of current changes against all thirteen families, combined with earlier B13/B26/B33 inventory and findings; it is not a new exhaustive manual inspection of every rule and production file. One unresolved historical Psalm review thread (13241, max(array)) was identified, now outdated after B36b.1; await analyzer evidence before resolving. Remaining external-host functional failures and current-head ordinary QA must not be silently certified. No Foundation work, merge or release.

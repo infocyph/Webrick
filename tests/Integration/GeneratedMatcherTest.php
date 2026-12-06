@@ -13,6 +13,7 @@ use Infocyph\Webrick\Router\Dispatch\MiddlewareAliases;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
 use Infocyph\Webrick\Router\Matching\GeneratedMatcher;
 use Infocyph\Webrick\Router\Matching\MatcherInterface;
+use Infocyph\Webrick\Router\Matching\ShardedCacheGeneration;
 use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
 use Infocyph\Webrick\Router\Route\Route;
@@ -568,6 +569,27 @@ test('stale cache formats fail clearly in every matcher mode', function (
         ]);
     }
 })->with('cached matcher modes');
+
+test('sharded generation activation rejects the previous filename format before dispatch', function (): void {
+    $cache = cachedMatcherPath('webrick-stale-generation', 'sharded');
+
+    try {
+        [$generation, $directory] = ShardedCacheGeneration::create($cache);
+        if (!mkdir($directory, 0775)) {
+            throw new RuntimeException('Unable to create stale generation fixture.');
+        }
+        ShardedCacheGeneration::publish($cache, 16, $generation, []);
+        $reader = ShardedMatcher::make()->enableCache($cache);
+        expect(static fn(): bool => $reader->canBootFromCache())
+            ->toThrow(RuntimeException::class, 'Stale');
+    } finally {
+        RouteCache::clear([
+            'matcher' => 'sharded',
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+});
 
 test('named middleware resolver families replace stale application bindings', function (): void {
     MiddlewareAliases::reset();
