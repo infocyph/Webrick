@@ -1,5 +1,5 @@
-Upgrading from Webrick 6.0 or 6.1
-==================================
+Upgrading from Webrick 6.0.4 or 6.1
+====================================
 
 This guide records migration requirements from Webrick 6.0.4 and 6.1 to the
 current library source, including the later production remediation changes.
@@ -140,7 +140,7 @@ Direct Workerman support has been removed; use a supported Runwire driver
 or SAPI. Runwire HTTP/3 is outside the integration contract; HTTP/1.1 and
 HTTP/2 remain supported. No native matcher extension is required.
 
-Hash migration: Response caching uses
+Response caching uses
 SHA3-256 and the ``webrick.hr.v7.`` namespace; old disposable entries are not
 reused. Webrick masked CSRF proofs use HMAC-SHA3-256 exclusively. Previously
 issued SHA-256 masked proofs are rejected; clients must refresh their forms or
