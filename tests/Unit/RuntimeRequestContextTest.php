@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Infocyph\Webrick\Request\Core\ServerRequest;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Router\Runtime\RoutingInput;
 use Infocyph\Webrick\Runtime\Http\RuntimeCapabilities;
@@ -105,9 +106,10 @@ test('runtime execution metadata stays request local and observes authoritative 
         cancelled: static fn(): bool => $state->cancelled,
         cancellationReason: static fn(): ?string => $state->reason,
     );
+    $original = Request::fake(uri: '/execution')->withAttribute('existing', 'preserved');
     $context = new RuntimeRequestContext(
         new RoutingInput('GET', '/execution'),
-        static fn(): Request => Request::fake(uri: '/execution'),
+        static fn(): Request => $original,
         new RuntimeCapabilities(
             'test-runtime',
             persistent: true,
@@ -127,7 +129,11 @@ test('runtime execution metadata stays request local and observes authoritative 
         ->and($execution->cancellationReason())->toBeNull();
 
     $request = $context->request();
-    expect($request->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBe($execution)
+    expect($request)->not->toBe($original)
+        ->and($request->getAttribute('existing'))->toBe('preserved')
+        ->and($original->getAttribute(RuntimeCapabilities::ATTRIBUTE))->toBeNull()
+        ->and($original->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBeNull()
+        ->and($request->getAttribute(RuntimeRequestExecution::ATTRIBUTE))->toBe($execution)
         ->and($request->getAttribute(RuntimeCapabilities::ATTRIBUTE))->toBe($context->capabilities)
         ->and($context->capabilities->nativeRequestStreaming)->toBeTrue()
         ->and($context->capabilities->cancellationVisibility)->toBeTrue()
@@ -171,3 +177,38 @@ test('completed runtime contexts do not retain materialized requests globally', 
 
     expect($reference->get())->toBeNull();
 });
+
+
+test('routing preflight and materialized request honor method override header precedence', function (string $primary, string $alias, string $expected): void {
+    $configuration = new ReflectionProperty(ServerRequest::class, 'methodParamOverride');
+    $previous = Request::getMethodParamOverride();
+    $configuration->setValue(null, true);
+
+    try {
+        $form = ['_method' => 'DELETE'];
+        $headers = [
+            'Content-Type' => 'application/x-www-form-urlencoded',
+            'X-HTTP-Method-Override' => $primary,
+            'HTTP-Method-Override' => $alias,
+        ];
+        $server = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/override',
+            'CONTENT_TYPE' => $headers['Content-Type'],
+            'HTTP_X_HTTP_METHOD_OVERRIDE' => $primary,
+            'HTTP_HTTP_METHOD_OVERRIDE' => $alias,
+        ];
+        $request = Request::fake(post: $form, headers: $headers, method: 'POST', uri: '/override');
+        expect(RoutingInput::fromServer($server, false, $form)->method)->toBe($expected)
+            ->and(RoutingInput::fromRequest($request, false)->method)->toBe($expected);
+    } finally {
+        $configuration->setValue(null, $previous);
+    }
+})->with([
+    ['PATCH', 'PUT', 'PATCH'],
+    ['', 'PUT', 'PUT'],
+    ['', '', 'DELETE'],
+    ['UNKNOWN', 'PUT', 'POST'],
+    ['', 'UNKNOWN', 'POST'],
+    ['0', 'PUT', 'POST'],
+]);

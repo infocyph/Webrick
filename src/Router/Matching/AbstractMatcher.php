@@ -38,7 +38,7 @@ abstract class AbstractMatcher
         }
 
         try {
-            $host = Uri::fromComponents(host: rtrim($raw, '.'))->getHost();
+            $host = Uri::normalizeHost(rtrim($raw, '.'));
         } catch (\InvalidArgumentException $exception) {
             throw new \InvalidArgumentException("Illegal host name: {$raw}", 0, $exception);
         }
@@ -68,6 +68,7 @@ abstract class AbstractMatcher
     /**
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     protected function exportValue(mixed $value, int $depth): string
     {

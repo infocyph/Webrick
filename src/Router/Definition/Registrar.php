@@ -253,8 +253,10 @@ final readonly class Registrar
 
         $namePrefix = $this->scope->getNamePrefix();
         if ($namePrefix !== '') {
-            $baseName = $route->getName() ?? '';
-            $route = $route->withName($namePrefix . $baseName);
+            $baseName = $route->getName();
+            if ($baseName !== null && $baseName !== '') {
+                $route = $route->withName($namePrefix . $baseName);
+            }
             if ($aliases !== []) {
                 $aliases = array_map(static fn(string $alias): string => $namePrefix . $alias, $aliases);
             }

@@ -20,7 +20,7 @@ use Infocyph\Webrick\Router\Route\CompiledRoute;
  * @phpstan-type VerbMap array<string,RouteValue>
  * @phpstan-type SegmentSpec array{type:'lit',val:string}|array{type:'var',name:string,regex:string}|array{type:'var',name:string,call:callable-string}
  * @phpstan-type DynamicEntry array{segments:list<SegmentSpec>,verbs:VerbMap}
- * @phpstan-type DynamicBuckets array<int,array<string,array<string,DynamicEntry>>>
+ * @phpstan-type DynamicBuckets array<int,array<array-key,array<string,DynamicEntry>>>
  * @phpstan-type CanonicalGroup array{static:array<string,VerbMap>,dynamic:DynamicBuckets}
  * @phpstan-import-type MatcherGroup from CompiledMatcherFastEngine as CompiledGroup
  */
@@ -28,21 +28,11 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 {
     use MatcherFactoryTrait;
 
-    private const int INDEX_CACHE_VERSION = 16;
-
-    /** Upper bound for remembered missing shard files; request input chooses their names. */
-    private const int MISSING_GROUPS_LIMIT = 1024;
+    private const int INDEX_CACHE_VERSION = 22;
 
     private const string SHARD_DYNAMIC = '__dynamic';
 
     private const string SHARD_ROOT = '__root';
-
-    /** @var list<string> */
-    private const array WIN_RESERVED = [
-        'CON', 'PRN', 'AUX', 'NUL',
-        'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9',
-        'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9',
-    ];
 
     private ?string $activeCacheDir = null;
 
@@ -54,8 +44,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     private string $cacheDir = '';
 
     private bool $cacheEnabled = false;
-
-    private bool $cachePreloaded = false;
 
     private bool $cacheReadable = false;
 
@@ -85,18 +73,13 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     /** @var array<string,true> */
     private array $middlewareRequirements = [];
 
-    /**
-     * Shard files known to be missing, keyed by a hash of the path and capped at
-     * MISSING_GROUPS_LIMIT, so unknown hosts and first segments cannot grow it without limit.
-     *
-     * @var array<string,true>
-     */
-    private array $missingGroups = [];
+    /** @var array<array-key,array<array-key,true>> */
+    private array $shardDirectory = [];
 
     private function __construct()
     {
-        $this->engine = new CompiledMatcherEngine();
         $this->fastEngine = new CompiledMatcherFastEngine();
+        $this->engine = new CompiledMatcherEngine($this->fastEngine);
         $this->index = new CanonicalMatcherIndex();
     }
 
@@ -168,9 +151,9 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         $this->cacheDir = rtrim($cacheLocation, '/\\');
         $this->activeCacheDir = null;
         $this->cacheReadable = false;
-        $this->cachePreloaded = false;
         $this->loadedCandidateGroups = [];
-        $this->missingGroups = [];
+        $this->loadedGroups = [];
+        $this->shardDirectory = [];
 
         return $this;
     }
@@ -198,6 +181,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
         if ($this->canBootFromCache()) {
             $this->cacheReadable = true;
+            $this->index = new CanonicalMatcherIndex();
             $this->finalized = true;
 
             return;
@@ -209,17 +193,15 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
         $this->cacheReadable = $this->cacheEnabled && $this->resolveActiveCacheDir() !== null;
         if ($this->cacheReadable && $this->cacheWriteEnabled) {
-            $this->index = new CanonicalMatcherIndex();
             $this->alias = [];
             $this->middlewareRequirements = [];
         } elseif ($this->cacheReadable && !$this->index->isEmpty()) {
             $this->preloadProductionGroups();
         } elseif (!$this->cacheReadable) {
-            $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-            $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-            $this->compiledHosts = CompactMatcherIndexValidator::validateHosts($compact);
+            $this->compiledHosts = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
         }
 
+        $this->index = new CanonicalMatcherIndex();
         $this->finalized = true;
     }
 
@@ -280,7 +262,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     {
         return !$this->cacheReadable
             ? matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements))
-            : ShardedCacheGeneration::middlewareRequirements($this->cacheDir, self::INDEX_CACHE_VERSION);
+            : ShardedCacheGeneration::middlewareRequirements($this->cacheDir, self::INDEX_CACHE_VERSION, $this->activeCacheDir);
     }
 
     /**
@@ -324,10 +306,10 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<string,CanonicalGroup> $groups
+     * @param array<array-key,CanonicalGroup> $groups
      * @param array<string,DynamicEntry> $entries
      */
-    private function addDynamicBucket(array &$groups, int $count, string $prefix, array $entries): void
+    private function addDynamicBucket(array &$groups, int $count, int|string $prefix, array $entries): void
     {
         $bucket = $prefix === '*' ? self::SHARD_DYNAMIC : $prefix;
         $groups[$bucket] ??= ['static' => [], 'dynamic' => []];
@@ -354,26 +336,20 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
      */
     private function loadGroup(string $host, string $bucket): ?array
     {
+        if (!isset($this->shardDirectory[$host][$bucket])) {
+            return null;
+        }
+
         $file = sharded_matcher_shard_file_path(
             $this->cacheStorageDir(),
             $host,
             $bucket,
-            self::WIN_RESERVED,
         );
         if (isset($this->loadedGroups[$file])) {
             return $this->loadedGroups[$file];
         }
-        if ($this->cachePreloaded) {
-            return null;
-        }
-        $missingKey = hash('xxh128', $file);
-        if (isset($this->missingGroups[$missingKey])) {
-            return null;
-        }
         if (!is_file($file)) {
-            $this->rememberMissingGroup($missingKey);
-
-            return null;
+            throw new \RuntimeException("Published sharded route cache is missing ({$file}). Rebuild the route cache.");
         }
 
         $blob = require $file;
@@ -412,7 +388,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     }
 
     /**
-     * @param array<string,CanonicalGroup> $groups
+     * @param array<array-key,CanonicalGroup> $groups
      * @param DynamicBuckets $dynamic
      */
     private function partitionDynamicIndex(array &$groups, array $dynamic): void
@@ -426,7 +402,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
 
     /**
      * @param CanonicalGroup $index
-     * @return array<string,CanonicalGroup>
+     * @return array<array-key,CanonicalGroup>
      */
     private function partitionHostIndex(array $index): array
     {
@@ -443,7 +419,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         return $groups;
     }
 
-    /** @return array<string,array<string,CanonicalGroup>> */
+    /** @return array<string,array<array-key,CanonicalGroup>> */
     private function partitionIndex(): array
     {
         $groups = [];
@@ -463,7 +439,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
         foreach ($groups as $host => $buckets) {
             foreach ($buckets as $bucket => $_group) {
-                if ($this->loadGroup($host, $bucket) === null) {
+                if ($this->loadGroup($host, (string) $bucket) === null) {
                     throw new \RuntimeException(
                         "Sharded route cache is missing expected group '{$host}:{$bucket}'. Rebuild the route cache.",
                     );
@@ -472,7 +448,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
         }
 
         $this->alias = $this->aliasIndex();
-        $this->cachePreloaded = true;
     }
 
     /**
@@ -485,14 +460,17 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
     {
         [$generation, $this->activeCacheDir] = ShardedCacheGeneration::create($this->cacheDir);
         $groups = $this->partitionIndex();
+        $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
+        $compiler = new CompiledMatcherIndexCompiler();
+        $directory = [];
         foreach ($groups as $host => $buckets) {
             foreach ($buckets as $bucket => $group) {
-                $this->writeGroup($host, $bucket, $group);
+                $this->writeGroup($host, (string) $bucket, $group, $compiler);
+                $directory[$host][$bucket] = true;
             }
         }
-
-        $groups['*'][self::SHARD_ROOT] ??= ['static' => [], 'dynamic' => []];
-        $this->writeGroup('*', self::SHARD_ROOT, $groups['*'][self::SHARD_ROOT]);
+        $this->writePayload($this->cacheStorageDir() . DIRECTORY_SEPARATOR . ShardedCacheGeneration::DIRECTORY, $directory);
+        $this->shardDirectory = $directory;
         $this->writePayload(
             $this->cacheStorageDir() . DIRECTORY_SEPARATOR . self::F_ALIASES,
             $this->alias,
@@ -503,14 +481,6 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             $generation,
             matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements)),
         );
-    }
-
-    private function rememberMissingGroup(string $missingKey): void
-    {
-        if (count($this->missingGroups) >= self::MISSING_GROUPS_LIMIT) {
-            $this->missingGroups = [];
-        }
-        $this->missingGroups[$missingKey] = true;
     }
 
     /**
@@ -525,10 +495,12 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
             return null;
         }
 
-        return $this->activeCacheDir = ShardedCacheGeneration::resolve(
-            $this->cacheDir,
-            self::INDEX_CACHE_VERSION,
-        );
+        $active = ShardedCacheGeneration::resolve($this->cacheDir, self::INDEX_CACHE_VERSION);
+        if ($active !== null) {
+            $this->shardDirectory = ShardedCacheGeneration::readDirectory($active, self::INDEX_CACHE_VERSION);
+        }
+
+        return $this->activeCacheDir = $active;
     }
 
     /**
@@ -548,7 +520,7 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
                 $groups[] = $dynamic;
             }
         }
-        // Host and bucket come from the request: remember only pairs that have a shard file.
+        // Only registered primary shards can enter the positive candidate memo.
         if ($primary !== null) {
             $this->loadedCandidateGroups[$host][$bucket] = $groups;
         }
@@ -563,17 +535,16 @@ final class ShardedMatcher extends AbstractMatcher implements MatcherInterface
      * @throws \InvalidArgumentException
      * @throws \LogicException
      */
-    private function writeGroup(string $host, string $bucket, array $group): void
+    private function writeGroup(string $host, string $bucket, array $group, CompiledMatcherIndexCompiler $compiler): void
     {
         $file = sharded_matcher_shard_file_path(
             $this->cacheStorageDir(),
             $host,
             $bucket,
-            self::WIN_RESERVED,
         );
-        $compiled = new CompiledMatcherIndexCompiler()->compile([$host => $group]);
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-        $compiledGroup = $compact[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
+        ShardedCacheGeneration::assertShardPathAvailable($file);
+        $compiled = $compiler->compile([$host => $group]);
+        $compiledGroup = $compiled[$host] ?? throw new \LogicException('Compiled shard group is missing its host.');
         $this->writePayload($file, $compiledGroup, true);
     }
 

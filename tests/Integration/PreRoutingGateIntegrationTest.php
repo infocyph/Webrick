@@ -191,6 +191,8 @@ final class PreRoutingGateIntegrationTest extends TestCase
      * @throws \InvalidArgumentException
      * @throws \RuntimeException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     private static function kernel(MemoryMaintenanceState $state, array $bypassPaths = []): array
     {

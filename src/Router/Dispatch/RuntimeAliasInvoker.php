@@ -52,13 +52,13 @@ final readonly class RuntimeAliasInvoker
      */
     private function invokeResolved(mixed $resolved, Request $request, Closure $next): mixed
     {
-        $parameters = ['request' => $request, 'next' => $next];
+        $parameters = [$request, $next];
         if (is_string($resolved)) {
             $spec = class_exists($resolved) && method_exists($resolved, '__invoke')
                 ? [$resolved, '__invoke']
                 : $resolved;
 
-            return $this->resolver->resolve($spec, $parameters);
+            return $this->resolver->resolve($spec, $parameters, middleware: true);
         }
         if (is_callable($resolved)) {
             return $this->resolver->resolve($resolved, $parameters);

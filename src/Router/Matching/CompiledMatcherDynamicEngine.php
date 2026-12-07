@@ -15,21 +15,19 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
  * @phpstan-type PcreEntry array{id:int,params:list<string>}
  * @phpstan-type PcreStep array{type:'pcre',regex:string,routes:array<string,PcreEntry>}
  * @phpstan-type FastDispatchStep array{regex:string,routes:array<string,PcreEntry>}
- * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>}
- * @phpstan-type AllowedLiteralEntry array{regex:string,methods:list<string>}
- * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
+ * @phpstan-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
+ * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,array{regex:string,methods:list<string>}>}|array{type:'fallback'}
  * @phpstan-type FallbackStep array{type:'fallback',segments:list<array<string,mixed>>,id:int}
  * @phpstan-type DynamicBucket array{steps:list<PcreStep|FallbackStep>,fast_dispatch?:FastDispatch}
- * @phpstan-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<string,DynamicBucket>>>,dynamic_allowed:array<int,array<string,AllowedBucket>>}
+ * @phpstan-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<array-key,DynamicBucket>>>,dynamic_allowed:array<int,array<array-key,AllowedBucket>>}
  * @psalm-type PcreEntry array{id:int,params:list<string>}
  * @psalm-type PcreStep array{type:'pcre',regex:string,routes:array<string,PcreEntry>}
  * @psalm-type FastDispatchStep array{regex:string,routes:array<string,PcreEntry>}
- * @psalm-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>}
- * @psalm-type AllowedLiteralEntry array{regex:string,methods:list<string>}
- * @psalm-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
+ * @psalm-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
+ * @psalm-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,array{regex:string,methods:list<string>}>}|array{type:'fallback'}
  * @psalm-type FallbackStep array{type:'fallback',segments:list<array<string,mixed>>,id:int}
  * @psalm-type DynamicBucket array{steps:list<PcreStep|FallbackStep>,fast_dispatch?:FastDispatch}
- * @psalm-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<string,DynamicBucket>>>,dynamic_allowed:array<int,array<string,AllowedBucket>>}
+ * @psalm-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<array-key,DynamicBucket>>>,dynamic_allowed:array<int,array<array-key,AllowedBucket>>}
  */
 final class CompiledMatcherDynamicEngine
 {
@@ -37,7 +35,7 @@ final class CompiledMatcherDynamicEngine
      * @param MatcherGroup $group
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     public function collectAllowedGroup(
@@ -75,7 +73,7 @@ final class CompiledMatcherDynamicEngine
      * @param list<MatcherGroup> $groups
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     public function collectAllowedGroups(
@@ -94,14 +92,15 @@ final class CompiledMatcherDynamicEngine
 
     /**
      * @param list<MatcherGroup> $groups
+     * @param list<string>|null $segments Lazy segments for this path only.
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    public function matchGroups(array $groups, string $method, string $path, int $count, string $prefix): int|array|null
+    public function matchGroups(array $groups, string $method, string $path, int $count, string $prefix, ?array &$segments = null): int|array|null
     {
         foreach ($groups as $group) {
-            $hit = $this->matchRequested($group, $method, $path, $count, $prefix);
+            $hit = $this->matchRequested($group, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }
@@ -112,13 +111,13 @@ final class CompiledMatcherDynamicEngine
 
     /**
      * @param MatcherGroup $group
+     * @param list<string>|null $segments Lazy segments for this path only.
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    public function matchRequested(array $group, string $method, string $path, int $count, string $prefix): int|array|null
+    public function matchRequested(array $group, string $method, string $path, int $count, string $prefix, ?array &$segments = null): int|array|null
     {
-        $segments = null;
         $entry = $this->findMethod($group, $method, $path, $count, $prefix, $segments);
         if ($entry === null && $method === HttpMethodEnum::HEAD->value) {
             $entry = $this->findMethod($group, HttpMethodEnum::GET->value, $path, $count, $prefix, $segments);
@@ -127,7 +126,7 @@ final class CompiledMatcherDynamicEngine
             return null;
         }
 
-        return $entry[1] === [] ? $entry[0] : $entry;
+        return is_array($entry) && $entry[1] === [] ? $entry[0] : $entry;
     }
 
     /** @param array<string,bool> $allowed */
@@ -177,30 +176,12 @@ final class CompiledMatcherDynamicEngine
     }
 
     /**
-     * @param list<FastDispatchStep> $steps
-     * @return array{0:int,1:array<string,string>}|null
-     * @throws \RuntimeException
-     * @throws \UnexpectedValueException
-     */
-    private static function findFastDispatchSteps(array $steps, string $path): ?array
-    {
-        foreach ($steps as $step) {
-            $hit = self::findPcreStep($step, $path);
-            if ($hit !== null) {
-                return $hit;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * @param PcreStep|FastDispatchStep $step
-     * @return array{0:int,1:array<string,string>}|null
+     * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    private static function findPcreStep(array $step, string $path): ?array
+    private static function findPcreStep(array $step, string $path, bool $capture): int|array|null
     {
         $matches = [];
         /** @var non-empty-string $regex */
@@ -218,7 +199,9 @@ final class CompiledMatcherDynamicEngine
             throw new \UnexpectedValueException('Compiled matcher PCRE returned an unknown route mark.');
         }
 
-        return self::captureParams($step['routes'][$mark], $matches);
+        $entry = $step['routes'][$mark];
+
+        return $capture ? self::captureParams($entry, $matches) : $entry['id'];
     }
 
     /** @param array<string,mixed> $spec */
@@ -248,7 +231,7 @@ final class CompiledMatcherDynamicEngine
      * @param list<string> $segments
      * @return array<string,string>|null
      */
-    private static function matchFallbackSegments(array $specs, array $segments): ?array
+    private static function matchFallbackSegments(array $specs, array $segments, bool $capture): ?array
     {
         $params = [];
         foreach ($specs as $index => $spec) {
@@ -256,11 +239,7 @@ final class CompiledMatcherDynamicEngine
             if (!is_string($piece)) {
                 return null;
             }
-            if (($spec['type'] ?? null) === 'lit') {
-                if (($spec['val'] ?? null) !== $piece) {
-                    return null;
-                }
-
+            if (($spec['type'] ?? null) === 'lit' && ($spec['val'] ?? null) === $piece) {
                 continue;
             }
 
@@ -268,7 +247,9 @@ final class CompiledMatcherDynamicEngine
             if (!is_string($name) || !self::matchesFallbackVariable($spec, $piece)) {
                 return null;
             }
-            $params[$name] = $piece;
+            if ($capture) {
+                $params[$name] = $piece;
+            }
         }
 
         return $params;
@@ -287,10 +268,26 @@ final class CompiledMatcherDynamicEngine
     }
 
     /**
+     * @param FastDispatch $dispatch
+     * @param list<string> $segments
+     * @return list<FastDispatchStep>
+     */
+    private static function resolveDecisionSteps(array $dispatch, array $segments): array
+    {
+        $nodes = $dispatch['nodes'];
+        $node = $nodes[0] ?? [];
+        while (isset($node['segment'], $segments[$node['segment']])) {
+            $node = $nodes[$node['groups'][$segments[$node['segment']]] ?? -1] ?? [];
+        }
+
+        return $node['steps'] ?? [];
+    }
+
+    /**
      * @param AllowedBucket $bucket
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      * @throws \RuntimeException
      */
     private function collectAllowedBucket(
@@ -304,21 +301,25 @@ final class CompiledMatcherDynamicEngine
             return true;
         }
         if ($bucket['type'] === 'single') {
-            /** @var array{type:'single',regex:non-empty-string,methods:list<string>} $bucket */
-            $status = preg_match($bucket['regex'], $path);
-            if ($status === false) {
-                throw new \RuntimeException('Compiled matcher single-terminal PCRE failed during dispatch.');
-            }
-            if ($status === 1) {
-                self::addAllowedMethods($allowed, $bucket['methods'], $skip);
-            }
-
+            $entry = $bucket;
+        } else {
+            $segments ??= self::pathSegments($path);
+            $value = $segments[$bucket['segment']] ?? null;
+            $entry = $value === null ? null : ($bucket['groups'][$value] ?? null);
+        }
+        if ($entry === null) {
             return false;
         }
 
-        /** @var array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>} $bucket */
-        $segments ??= self::pathSegments($path);
-        $this->collectLiteralAllowed($bucket, $path, $skip, $allowed, $segments);
+        /** @var non-empty-string $regex */
+        $regex = $entry['regex'];
+        $status = preg_match($regex, $path);
+        if ($status === false) {
+            throw new \RuntimeException('Compiled matcher allowed-method PCRE failed during dispatch.');
+        }
+        if ($status === 1) {
+            self::addAllowedMethods($allowed, $entry['methods'], $skip);
+        }
 
         return false;
     }
@@ -327,7 +328,7 @@ final class CompiledMatcherDynamicEngine
      * @param MatcherGroup $group
      * @param array<string,true> $skip
      * @param array<string,bool> $allowed
-     * @param list<string> $segments
+     * @param list<string>|null $segments
      */
     private function collectFallbackAllowed(
         array $group,
@@ -340,65 +341,33 @@ final class CompiledMatcherDynamicEngine
     ): void {
         foreach ($group['dynamic'] as $method => $_buckets) {
             if (!isset($skip[$method]) && !isset($allowed[$method])
-                && $this->findMethod($group, $method, $path, $count, $prefix, $segments) !== null) {
+                && $this->findMethod($group, $method, $path, $count, $prefix, $segments, false) !== null) {
                 self::addAllowedMethod($allowed, $method);
             }
         }
     }
 
     /**
-     * @param array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>} $bucket
-     * @param array<string,true> $skip
-     * @param array<string,bool> $allowed
-     * @param list<string> $segments
-     * @throws \RuntimeException
-     */
-    private function collectLiteralAllowed(array $bucket, string $path, array $skip, array &$allowed, array &$segments): void
-    {
-        $value = $segments[$bucket['segment']] ?? null;
-        if (!is_string($value)) {
-            return;
-        }
-        $entry = $bucket['groups'][$value] ?? null;
-        if ($entry === null) {
-            return;
-        }
-
-        /** @var non-empty-string $regex */
-        $regex = $entry['regex'];
-        $status = preg_match($regex, $path);
-        if ($status === false) {
-            throw new \RuntimeException('Compiled matcher allowed-method PCRE failed during dispatch.');
-        }
-        if ($status === 1) {
-            self::addAllowedMethods($allowed, $entry['methods'], $skip);
-        }
-    }
-
-    /**
      * @param DynamicBucket $bucket
      * @param list<string>|null $segments
-     * @return array{0:int,1:array<string,string>}|null
+     * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
-    private function findBucket(array $bucket, string $path, ?array &$segments): ?array
+    private function findBucket(array $bucket, string $path, ?array &$segments, bool $capture): int|array|null
     {
-        $dispatch = $bucket['fast_dispatch'] ?? null;
-        if ($dispatch !== null) {
+        $steps = $bucket['steps'];
+        if (isset($bucket['fast_dispatch'])) {
             $segments ??= self::pathSegments($path);
-
-            return $this->findFastDispatch($dispatch, $path, $segments);
+            $steps = self::resolveDecisionSteps($bucket['fast_dispatch'], $segments);
         }
 
-        foreach ($bucket['steps'] as $step) {
-            if ($step['type'] === 'pcre') {
-                /** @var PcreStep $step */
-                $hit = self::findPcreStep($step, $path);
-            } else {
-                /** @var FallbackStep $step */
+        foreach ($steps as $step) {
+            if (isset($step['segments'])) {
                 $segments ??= self::pathSegments($path);
-                $hit = $this->findFallbackStep($step, $segments);
+                $hit = $this->findFallbackStep($step, $segments, $capture);
+            } else {
+                $hit = self::findPcreStep($step, $path, $capture);
             }
             if ($hit !== null) {
                 return $hit;
@@ -413,33 +382,17 @@ final class CompiledMatcherDynamicEngine
      * @param list<string> $segments
      * @return array{0:int,1:array<string,string>}|null
      */
-    private function findFallbackStep(array $step, array &$segments): ?array
+    private function findFallbackStep(array $step, array &$segments, bool $capture): ?array
     {
-        $params = self::matchFallbackSegments($step['segments'], $segments);
+        $params = self::matchFallbackSegments($step['segments'], $segments, $capture);
 
         return $params === null ? null : [$step['id'], $params];
     }
 
     /**
-     * @param FastDispatch $dispatch
-     * @param list<string> $segments
-     * @return array{0:int,1:array<string,string>}|null
-     */
-    private function findFastDispatch(array $dispatch, string $path, array &$segments): ?array
-    {
-        $value = $segments[$dispatch['segment']] ?? null;
-        if (!is_string($value)) {
-            return null;
-        }
-        $steps = $dispatch['groups'][$value] ?? null;
-
-        return $steps === null ? null : self::findFastDispatchSteps($steps, $path);
-    }
-
-    /**
      * @param MatcherGroup $group
      * @param list<string>|null $segments
-     * @return array{0:int,1:array<string,string>}|null
+     * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      */
@@ -450,25 +403,17 @@ final class CompiledMatcherDynamicEngine
         int $count,
         string $prefix,
         ?array &$segments,
-    ): ?array {
-        $byCount = $group['dynamic'][$method][$count] ?? null;
-        if (!is_array($byCount)) {
-            return null;
-        }
-
+        bool $capture = true,
+    ): int|array|null {
+        $byCount = $group['dynamic'][$method][$count] ?? [];
         $bucket = $byCount[$prefix] ?? null;
-        if (is_array($bucket)) {
-            $hit = $this->findBucket($bucket, $path, $segments);
-            if ($hit !== null) {
-                return $hit;
-            }
+        $hit = $bucket === null ? null : $this->findBucket($bucket, $path, $segments, $capture);
+        if ($hit !== null || $prefix === '*') {
+            return $hit;
         }
 
-        $bucket = $prefix === '*' ? null : ($byCount['*'] ?? null);
-        if (is_array($bucket)) {
-            return $this->findBucket($bucket, $path, $segments);
-        }
+        $bucket = $byCount['*'] ?? null;
 
-        return null;
+        return $bucket === null ? null : $this->findBucket($bucket, $path, $segments, $capture);
     }
 }

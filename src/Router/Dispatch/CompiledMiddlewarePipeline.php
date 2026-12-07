@@ -69,7 +69,9 @@ final readonly class CompiledMiddlewarePipeline
     }
 
     /**
-     * @return array{0:Closure(Request,Closure):mixed,1:bool}
+     * Native callable descriptors have dynamic signatures; the pipeline invokes
+     * them with Request and next and validates the returned Response.
+     * @return array{0:Closure,1:bool}
      * @throws \UnexpectedValueException
      */
     private static function compileInvoker(RuntimeDescriptorInvoker $resolver, mixed $descriptor): array
@@ -89,12 +91,7 @@ final readonly class CompiledMiddlewarePipeline
         }
 
         if (is_callable($descriptor) && (!is_string($descriptor) || function_exists($descriptor))) {
-            $callable = $descriptor;
-
-            return [
-                static fn(Request $request, Closure $next): mixed => $callable($request, $next),
-                false,
-            ];
+            return [Closure::fromCallable($descriptor), false];
         }
 
         if (!is_string($descriptor) && !is_array($descriptor)) {
@@ -104,7 +101,8 @@ final readonly class CompiledMiddlewarePipeline
         return [
             static fn(Request $request, Closure $next): mixed => $resolver->resolve(
                 $descriptor,
-                ['request' => $request, 'next' => $next],
+                [$request, $next],
+                middleware: true,
             ),
             true,
         ];
@@ -114,6 +112,7 @@ final readonly class CompiledMiddlewarePipeline
      * @throws \UnexpectedValueException
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \InvalidArgumentException
      */
     private static function invokeResolvedMiddleware(
         RuntimeDescriptorInvoker $resolver,
@@ -128,7 +127,8 @@ final readonly class CompiledMiddlewarePipeline
         if (is_callable($resolved) || is_string($resolved) || is_array($resolved)) {
             return $resolver->resolve(
                 $resolved,
-                ['request' => $request, 'next' => $next],
+                [$request, $next],
+                middleware: true,
             );
         }
 

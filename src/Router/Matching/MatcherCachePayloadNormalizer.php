@@ -13,6 +13,7 @@ final class MatcherCachePayloadNormalizer
     /**
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public static function normalize(mixed $value): mixed
     {

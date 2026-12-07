@@ -1,0 +1,314 @@
+name: Webrick Standalone Routing Qualification
+
+on:
+  # Deliberate diagnostic refs only; no ordinary PR or main-branch execution.
+  # Avoid default-branch dispatch context and privileged pull_request_target.
+  push:
+    branches: [qualification/webrick-routing]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      playground_sha: ${{ steps.matrix.outputs.playground_sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: infocyph/infbyte-app-experiment
+          # Reviewed fixture correction, separate from published-package qualification.
+          ref: 782ff6d367b64abd19936bdd51c0ea0db39318d8
+          persist-credentials: false
+      - id: matrix
+        name: Select Webrick-owned frozen playground tuples
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          rows = []
+          owner = None
+          for line in Path(".github/workflows/production-workloads.yml").read_text().splitlines():
+              header = re.fullmatch(r"  ([a-z0-9-]+):", line)
+              if header:
+                  owner = header[1]
+              row = re.fullmatch(r"\s*- \{(scenario: [^}]+)\}\s*", line)
+              if row and owner == "routing":
+                  fields = dict(part.strip().split(": ", 1) for part in row[1].split(","))
+                  assert fields.get("php", "8.5").strip("'") == "8.5"
+                  rows.append({
+                      "scenario": fields["scenario"],
+                      "backend": fields["backend"],
+                      "host": fields.get("host", "worker"),
+                      "matcher": fields.get("matcher", "fused"),
+                  })
+          if len(rows) != 99:
+              raise SystemExit("Frozen routing inventory changed; review ownership.")
+          if not rows or len(rows) > 256:
+              raise SystemExit("Invalid GitHub Actions matrix size; split into explicit shards.")
+          if len({tuple(sorted(row.items())) for row in rows}) != len(rows):
+              raise SystemExit("Duplicate frozen workload tuple.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("playground_sha=" + subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), file=output)
+              print("matrix=" + json.dumps({"include": rows}, separators=(",", ":")), file=output)
+          PY
+
+  qualify:
+    if: github.ref == 'refs/heads/qualification/webrick-routing'
+    name: "${{ matrix.scenario }} / ${{ matrix.backend }} / ${{ matrix.host }} / ${{ matrix.matcher }}"
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ (matrix.backend == 'pgsql') && 'postgres:17' || '' }}
+        env:
+          POSTGRES_DB: experiment
+          POSTGRES_USER: experiment
+          POSTGRES_PASSWORD: experiment
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U experiment -d experiment" --health-interval 5s --health-timeout 5s --health-retries 15
+      mysql:
+        image: ${{ (matrix.backend == 'mysql') && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_DATABASE: experiment
+          MYSQL_USER: experiment
+          MYSQL_PASSWORD: experiment
+          MYSQL_ROOT_PASSWORD: experiment-root
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h localhost --silent" --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: ${{ matrix.backend == 'mariadb' && 'mariadb:11.4' || '' }}
+        env:
+          MARIADB_DATABASE: experiment
+          MARIADB_USER: experiment
+          MARIADB_PASSWORD: experiment
+          MARIADB_ROOT_PASSWORD: experiment-root
+        ports: ['3307:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 15
+      valkey:
+        image: ${{ endsWith(matrix.scenario, '-valkey') && 'valkey/valkey:8' || '' }}
+        ports: ['6380:6379']
+        options: --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 15
+      memcached:
+        image: ${{ endsWith(matrix.scenario, '-memcached') && 'memcached:1.6' || '' }}
+        ports: ['11211:11211']
+    env:
+      SCENARIO: ${{ matrix.scenario }}
+      HOST_MODE: ${{ matrix.host }}
+      LAB_MATCHER: ${{ matrix.matcher }}
+      DB_BACKEND: ${{ matrix.backend }}
+      PHP_SERIES: '8.5'
+      SOAK: '0'
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PLAYGROUND_SHA: ${{ needs.plan.outputs.playground_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: infocyph/infbyte-app-experiment
+          ref: ${{ needs.plan.outputs.playground_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: .webrick-candidate
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pcntl, pdo_mysql, pdo_pgsql, pdo_sqlite, sqlite3, redis, curl, mbstring, intl, sodium, zip, fileinfo, apcu, shmop, sysvsem${{ endsWith(matrix.scenario, '-memcached') && ', memcached' || '' }}${{ matrix.scenario == 'ecosystem-compression-codings' && ', brotli, zstd' || '' }}
+          ini-values: apc.enable_cli=1
+          tools: composer:v2
+          coverage: none
+      - name: Install standalone candidate and supported runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$GITHUB_WORKSPACE/.webrick-candidate"
+          test "$(git -C "$candidate" rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" = "$PLAYGROUND_SHA"
+          printf 'PROJECT=%s/webrick-standalone\nEVIDENCE=%s/workload-evidence\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          project="$RUNNER_TEMP/webrick-standalone"
+          evidence="$RUNNER_TEMP/workload-evidence"
+          mkdir -p "$project/lab" "$evidence" "$RUNNER_TEMP/webrick-package"
+          printf 'candidate=%s\nplayground=%s\n' "$CANDIDATE_SHA" "$PLAYGROUND_SHA" > "$evidence/candidate-revision.txt"
+          composer --working-dir="$candidate" archive --format=zip --dir="$RUNNER_TEMP"
+          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -name 'infocyph-webrick-*.zip' -print -quit)"
+          test -n "$archive"
+          sha256sum "$archive" > "$evidence/candidate-archive.sha256"
+          unzip -q "$archive" -d "$RUNNER_TEMP/webrick-package"
+          package="$(dirname "$(find "$RUNNER_TEMP/webrick-package" -name composer.json -print -quit)")"
+          test -f "$package/src/Response/Response.php"
+          jq -n --arg path "$package" '{
+            name:"infocyph/webrick-routing-fixture",
+            require:{"php":"^8.5","infocyph/webrick":"dev-candidate","infocyph/runwire":"^4.0.1","infocyph/cachelayer":"^4.2","infocyph/pathwise":"^4.3","opis/closure":"^4.5"},
+            repositories:[{type:"path",url:$path,options:{symlink:false,versions:{"infocyph/webrick":"dev-candidate"}}}],
+            autoload:{"psr-4":{"Experiment\\":"lab/"}}
+          }' > "$project/composer.json"
+          cp qa/workloads/{ecosystem-cache-atomic.php,ecosystem-cache-contracts.php,ecosystem-http-policy-contracts.php,ecosystem-webrick.php,ecosystem-runtime.php,ecosystem-route-boundaries.php,ecosystem-route-signatures.php,LabAttributeController.php,LabRouteMarker.php} "$project/lab/"
+          # Preserve the pinned race helper without loading unrelated security workloads.
+          python3 - "$project/lab/race-helper.php" <<'PY'
+          import sys
+          from pathlib import Path
+          source = Path("qa/workloads/ecosystem-security.php").read_text()
+          start = source.index("function parallelRace(")
+          end = source.index("\nfunction cacheRaceWorkload(", start)
+          Path(sys.argv[1]).write_text("<?php\ndeclare(strict_types=1);\n\n" + source[start:end].rstrip() + "\n")
+          PY
+          cat > "$project/lab/webrick-routing.php" <<'PHP'
+          <?php
+          declare(strict_types=1);
+          
+          require dirname(__DIR__) . '/vendor/autoload.php';
+          
+          function verify(bool $condition, string $message): void
+          {
+              if (!$condition) {
+                  throw new RuntimeException($message);
+              }
+          }
+          
+          function expectFailure(callable $operation, string $type, string $message): void
+          {
+              try {
+                  $operation();
+              } catch (Throwable $failure) {
+                  if ($failure instanceof $type) {
+                      return;
+                  }
+                  throw $failure;
+              }
+              throw new RuntimeException($message);
+          }
+          
+          function evidenceDirectory(): string
+          {
+              $path = getenv('EVIDENCE');
+              verify(is_string($path) && is_dir($path), 'Evidence directory unavailable.');
+          
+              return $path;
+          }
+          
+          require __DIR__ . '/race-helper.php';
+          require __DIR__ . '/ecosystem-cache-atomic.php';
+          require __DIR__ . '/ecosystem-cache-contracts.php';
+          require __DIR__ . '/ecosystem-http-policy-contracts.php';
+          require __DIR__ . '/ecosystem-webrick.php';
+          require __DIR__ . '/ecosystem-runtime.php';
+          require __DIR__ . '/ecosystem-route-boundaries.php';
+          require __DIR__ . '/ecosystem-route-signatures.php';
+          
+          match ($argv[1] ?? '') {
+              'response-cache-cors-file-outer' => responseCacheCorsComposition('file', 'outer'),
+              'response-cache-cors-file-inner-keyed' => responseCacheCorsComposition('file', 'inner-keyed'),
+              'response-cache-cors-file-inner-unkeyed' => responseCacheCorsComposition('file', 'inner-unkeyed'),
+              'response-cache-cors-sqlite-outer' => responseCacheCorsComposition('sqlite', 'outer'),
+              'response-cache-cors-sqlite-inner-keyed' => responseCacheCorsComposition('sqlite', 'inner-keyed'),
+              'response-cache-cors-sqlite-inner-unkeyed' => responseCacheCorsComposition('sqlite', 'inner-unkeyed'),
+              'response-cache-cors-pdo-outer' => responseCacheCorsComposition('pdo', 'outer'),
+              'response-cache-cors-pdo-inner-keyed' => responseCacheCorsComposition('pdo', 'inner-keyed'),
+              'response-cache-cors-pdo-inner-unkeyed' => responseCacheCorsComposition('pdo', 'inner-unkeyed'),
+              'response-cache-identity-redis' => responseCacheIdentityContracts('redis'),
+              'response-cache-identity-valkey' => responseCacheIdentityContracts('valkey'),
+              'response-cache-identity-memcached' => responseCacheIdentityContracts('memcached'),
+              'response-cache-identity-file' => responseCacheIdentityContracts('file'),
+              'response-cache-identity-phpfiles' => responseCacheIdentityContracts('phpfiles'),
+              'response-cache-identity-sqlite' => responseCacheIdentityContracts('sqlite'),
+              'response-cache-identity-pdo' => responseCacheIdentityContracts('pdo'),
+              'response-cache-publication-redis' => responseCachePublicationContracts('redis'),
+              'response-cache-publication-valkey' => responseCachePublicationContracts('valkey'),
+              'response-cache-publication-memcached' => responseCachePublicationContracts('memcached'),
+              'response-cache-publication-file' => responseCachePublicationContracts('file'),
+              'response-cache-publication-phpfiles' => responseCachePublicationContracts('phpfiles'),
+              'response-cache-publication-sqlite' => responseCachePublicationContracts('sqlite'),
+              'response-cache-publication-pdo' => responseCachePublicationContracts('pdo'),
+              'response-cache-directives-redis' => responseCacheDirectiveContracts('redis'),
+              'response-cache-directives-valkey' => responseCacheDirectiveContracts('valkey'),
+              'response-cache-directives-memcached' => responseCacheDirectiveContracts('memcached'),
+              'response-cache-directives-file' => responseCacheDirectiveContracts('file'),
+              'response-cache-directives-phpfiles' => responseCacheDirectiveContracts('phpfiles'),
+              'response-cache-directives-sqlite' => responseCacheDirectiveContracts('sqlite'),
+              'response-cache-directives-pdo' => responseCacheDirectiveContracts('pdo'),
+              'response-cache-freshness-redis' => responseCacheFreshnessContracts('redis'),
+              'response-cache-freshness-valkey' => responseCacheFreshnessContracts('valkey'),
+              'response-cache-freshness-memcached' => responseCacheFreshnessContracts('memcached'),
+              'response-cache-freshness-file' => responseCacheFreshnessContracts('file'),
+              'response-cache-freshness-phpfiles' => responseCacheFreshnessContracts('phpfiles'),
+              'response-cache-freshness-sqlite' => responseCacheFreshnessContracts('sqlite'),
+              'response-cache-freshness-pdo' => responseCacheFreshnessContracts('pdo'),
+              'response-cache-bypass-redis' => responseCacheBypassContracts('redis'),
+              'response-cache-bypass-valkey' => responseCacheBypassContracts('valkey'),
+              'response-cache-bypass-memcached' => responseCacheBypassContracts('memcached'),
+              'response-cache-bypass-file' => responseCacheBypassContracts('file'),
+              'response-cache-bypass-phpfiles' => responseCacheBypassContracts('phpfiles'),
+              'response-cache-bypass-sqlite' => responseCacheBypassContracts('sqlite'),
+              'response-cache-bypass-pdo' => responseCacheBypassContracts('pdo'),
+              'conditional-precedence' => conditionalPrecedenceContracts(),
+              'route-cors-contracts' => routeCorsContracts(),
+              'signed-compiled-permanent' => signedCompiledContracts('permanent'),
+              'signed-compiled-temporary' => signedCompiledContracts('temporary'),
+              'signed-compiled-leeway' => signedCompiledContracts('leeway'),
+              'signed-compiled-canonical' => signedCompiledContracts('canonical'),
+              'signed-compiled-tamper' => signedCompiledContracts('tamper'),
+              'signed-compiled-invalid-expiry' => signedCompiledContracts('invalid-expiry'),
+              'signed-compiled-relative' => signedCompiledContracts('relative'),
+              'signed-compiled-rotation' => signedCompiledContracts('rotation'),
+              'signed-compiled-retired-key' => signedCompiledContracts('retired-key'),
+              'signed-compiled-composition' => signedCompiledContracts('composition'),
+              'signed-compiled-registry' => signedCompiledContracts('registry'),
+              'gateway' => gatewayWorkload(),
+              'middleware-policies' => middlewarePolicyWorkload(),
+              'vary-linter' => varyLinterWorkload(),
+              'response-cache' => responseCacheWorkload(),
+              'throttle' => throttleWorkload(),
+              'cookie-protection' => cookieProtectionWorkload(),
+              'routing' => routingWorkload(),
+              'route-attributes' => routeAttributeWorkload(),
+              'compiled-policy-negotiation' => compiledRoutePolicyWorkload('negotiation'),
+              'compiled-policy-cors' => compiledRoutePolicyWorkload('cors'),
+              'compiled-policy-preflight' => compiledRoutePolicyWorkload('preflight'),
+              'compiled-policy-middleware' => compiledRoutePolicyWorkload('middleware'),
+              'compiled-policy-method-domain' => compiledRoutePolicyWorkload('method-domain'),
+              'compression-codings' => compressionCodingsWorkload(),
+              default => throw new InvalidArgumentException('Unknown Webrick routing workload.'),
+          };
+          PHP
+          composer install --working-dir="$project" --no-dev --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs --working-dir="$project" --no-dev
+          composer show --working-dir="$project" --format=json > "$evidence/packages.json"
+          cd "$project"
+          php -r 'require "vendor/autoload.php"; $v=\Composer\InstalledVersions::getVersion("infocyph/runwire"); if (!is_string($v) || version_compare($v,"4.0.1","<") || \Composer\InstalledVersions::isInstalled("infocyph/foundation") || \Composer\InstalledVersions::getPrettyVersion("infocyph/webrick") !== "dev-candidate") exit(1); printf("Runwire %s; Foundation absent\n",$v);' | tee "$evidence/runtime-contract.txt"
+          diff -qr "$candidate/src" vendor/infocyph/webrick/src
+          test ! -L vendor/infocyph/webrick
+          test ! -d vendor/infocyph/phpforge
+      - name: Execute unchanged Webrick routing assertion
+        shell: bash
+        run: |
+          set -euo pipefail
+          php "$PROJECT/lab/webrick-routing.php" "${SCENARIO#ecosystem-}" | tee "$EVIDENCE/ecosystem.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: candidate-${{ matrix.scenario }}-${{ matrix.backend }}-${{ matrix.host }}-${{ matrix.matcher }}
+          path: ${{ runner.temp }}/workload-evidence/
+          if-no-files-found: error
+          retention-days: 30

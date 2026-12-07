@@ -82,17 +82,22 @@ final readonly class CacheValidatorsMiddleware
      */
     private function applyResponsePreconditions(Request $req, Response $resp): Response
     {
+        $status = $resp->getStatusCode();
+        if ($status < 200 || $status >= 300) {
+            return $resp;
+        }
+
         $etag = trim($resp->getHeaderLine('ETag'));
         $lastModified = self::parseLastModified($resp->getHeaderLine('Last-Modified'));
-        $status = $resp->getStatusCode();
-        $exists = $status !== StatusEnum::NOT_FOUND->value && $status !== StatusEnum::GONE->value;
         $result = new ConditionalValidator(
             $etag === '' ? null : $etag,
             $lastModified,
-            $exists,
+            true,
         )->evaluate($req);
 
-        return $this->maybeShortCircuit($result, true) ?? $resp;
+        return $result->http === StatusEnum::NOT_MODIFIED->value
+            ? $this->notModified($resp, $result)
+            : ($this->maybeShortCircuit($result, true) ?? $resp);
     }
 
     /**
@@ -204,5 +209,26 @@ final readonly class CacheValidatorsMiddleware
             : $result->http;
 
         return Response::empty($status, $result->headers);
+    }
+
+    /**
+     * @throws \InvalidArgumentException
+     * @throws \RuntimeException
+     */
+    private function notModified(Response $response, Outcome $result): Response
+    {
+        $headers = $result->headers;
+        foreach ([
+            'Date', 'Content-Location', 'Vary', 'Cache-Control', 'Expires',
+            'Access-Control-Allow-Origin', 'Access-Control-Allow-Credentials',
+            'Access-Control-Expose-Headers', 'Set-Cookie',
+        ] as $name) {
+            $values = $response->getHeader($name);
+            if ($values !== []) {
+                $headers[$name] = $values;
+            }
+        }
+
+        return Response::empty(StatusEnum::NOT_MODIFIED->value, $headers);
     }
 }

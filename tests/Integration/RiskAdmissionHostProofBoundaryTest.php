@@ -170,7 +170,7 @@ final class RiskAdmissionHostProofBoundaryTest extends TestCase
         try {
             $policy = new RiskAdmissionMiddleware(
                 new HostProofPolicyFixture(
-                    static function (string $proof): array {
+                    static function (string $proof): never {
                         unset($proof);
                         throw new HostProofTransportUnavailable('simulated timeout');
                     },

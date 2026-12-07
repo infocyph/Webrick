@@ -33,7 +33,16 @@ final class StreamUtil
         try {
             $s->rewind();
 
-            return strlen($s->getContents());
+            $length = 0;
+            while (!$s->eof()) {
+                $chunk = $s->read(65_536);
+                if ($chunk === '') {
+                    break;
+                }
+                $length += strlen($chunk);
+            }
+
+            return $length;
         } finally {
             $s->seek($position);
         }

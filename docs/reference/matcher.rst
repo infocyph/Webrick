@@ -20,7 +20,7 @@ Comparison
 
    * - Matcher
      - Artifact
-     - Webrick 5 role
+     - Production role
      - Approximate measured guidance
    * - ``FusedMatcher``
      - One PHP file
@@ -29,7 +29,7 @@ Comparison
    * - ``GeneratedMatcher``
      - One PHP file with generated matcher code
      - **Small-to-medium/simple-topology specialization**
-     - Strong measured candidate through roughly **1,500 routes** in the current synthetic envelope; near parity around **1,750–2,000**. Benchmark explicitly beyond that and do not treat it as a general 5,000+ mode.
+     - Strong measured candidate through roughly **1,500 routes** in the historical synthetic envelope; near parity around **1,750–2,000**. Benchmark explicitly beyond that and do not treat it as a general 5,000+ mode.
    * - ``ShardedMatcher``
      - Directory of immutable PHP shards
      - **Cold-boot / bounded-working-set specialization**
@@ -56,7 +56,7 @@ Route-count quick guide
      - Start Fused when topology is unknown; benchmark Generated early when matcher latency is important.
    * - **1,000–1,500**
      - Strong and predictable.
-     - Current synthetic envelope materially favored Generated throughout this band.
+     - Historical synthetic envelope materially favored Generated throughout this band.
      - Usually unnecessary unless startup pressure is unusual.
      - Benchmark Fused and Generated on the real route set.
    * - **1,500–2,250**
@@ -71,7 +71,7 @@ Route-count quick guide
      - Fused for normal deployments; compare Sharded when residency matters.
    * - **5,000–10,000**
      - Preferred for fully resident warm throughput.
-     - Not a general choice; the current 5,000-route envelope shows a severe generated-code cliff.
+     - Not a general choice; the historical 5,000-route envelope shows a severe generated-code cliff.
      - Strong candidate when cold boot or per-worker loaded state matters.
      - Benchmark Fused versus Sharded according to runtime priorities.
    * - **10,000+**
@@ -108,7 +108,7 @@ The production fast executor returns scalar route IDs and parameter maps. Rich `
 Dynamic route compilation
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a literal-segment discriminator when a dense family contains a segment that sharply and safely partitions candidates. This is why structured route sets can avoid scanning a large combined-regex family.
+Ordinary safe regex routes are combined into bounded ``(*MARK:...)`` PCRE steps. The compiler may instead build a bounded variable-depth literal-segment discriminator when a dense family contains universally literal segments that safely partition candidates. Each route belongs to exactly one leaf; oversized leaves are split into bounded PCRE chunks. The compiler chooses depth by the remaining candidate count and worst-case partition quality. It stops when a split is not worthwhile, with an internal eight-decision safety ceiling, rather than a fixed two-level target. This is why structured route sets can avoid scanning a large combined-regex family.
 
 Callable constraints and arbitrary regexes keep their historical segment-local semantics inside narrow ordered fallback steps. One exotic route therefore does not force the whole ordinary bucket onto the fallback path.
 
@@ -125,7 +125,7 @@ Generated matcher
 
 Generated emits specialized PHP matching code. The completed Webrick 5 crossover study shows that its useful envelope is wider than the earlier documentation suggested: it is a real **small-to-medium/simple-topology specialization**, not merely a tiny-route mode.
 
-In the current PHP 8.4.25 synthetic cache envelope with OPcache disabled, Generated materially beat Fused through roughly **1,500 routes** and reached near parity around **1,750–2,000 routes**. Representative medians were:
+In the historical PHP 8.4.25 synthetic cache envelope with OPcache disabled, Generated materially beat Fused through roughly **1,500 routes** and reached near parity around **1,750–2,000 routes**. Representative medians were:
 
 - 1,000 routes: **0.772 µs Generated** versus **1.606 µs Fused**;
 - 1,500 routes: **0.979 µs** versus **1.738 µs**;
@@ -237,8 +237,103 @@ Verification spends extra work while loading the cache. Route caches remain trus
 Recommendation
 --------------
 
-- Start with **``FusedMatcher`` at any route count** when the application's topology has not yet been measured. It remains Webrick 5's canonical general-production baseline.
-- For simple/static/distinct applications up to roughly **1,500 routes**, benchmark **``GeneratedMatcher`` seriously**; the current synthetic envelope materially favors it in that range. Treat roughly **1,500–2,250** as a crossover zone and measure both.
+- Start with **``FusedMatcher`` at any route count** when the application's topology has not yet been measured. It remains the canonical general-production baseline.
+- For simple/static/distinct applications up to roughly **1,500 routes**, benchmark **``GeneratedMatcher`` seriously**; the historical synthetic envelope materially favors it in that range. Treat roughly **1,500–2,250** as a crossover zone and measure both.
 - From roughly **2,250 routes onward**, Fused is the generally safer warm-latency/artifact choice, while Generated remains available only when representative application measurements prove an exception. Do not auto-select by route count.
 - Around several thousand routes, especially **~5,000+**, evaluate **``ShardedMatcher``** when cold boot or loaded working set is a material constraint. Around **10,000+**, a Fused-versus-Sharded deployment benchmark is recommended.
 - Rebuild route-cache artifacts after Webrick upgrades or route-definition changes; matcher artifact schemas are versioned and stale artifacts fail closed.
+
+Adaptive generated dispatch
+---------------------------
+
+Generated PHP uses the same worst-case literal selection rule for safely
+composable dynamic families, emitting nested literal switches with bounded
+adaptive stopping rules. Large homogeneous families (at least 192 entries)
+can instead use a literal-tuple dispatch table with shared constraint checks.
+Mixed or overlapping variable specifications, non-compilable constraints and
+duplicate tuples retain ordered branches. The generated-code representation
+remains independent of compact matcher IR. Rebuild generated artifacts to
+receive these build-time optimizations.
+
+Final measured matcher profile
+------------------------------
+
+The December 7, 2026 qualification at source ``7ab13e4`` includes six
+same-run matcher comparison jobs, at 100, 1,000 and 10,000 routes against
+two earlier implementations. The PHP 8.5 measurements below are median
+warm matching time in microseconds (lower is better), from the pre-B39
+comparison jobs, with four samples per side.
+
+.. list-table:: Warm matching (historical pre-B39 reference to qualified candidate)
+   :header-rows: 1
+
+   * - Routes
+     - Fused
+     - Generated
+     - Sharded
+   * - 100
+     - 0.867 → 0.918
+     - 0.349 → 0.342
+     - 1.094 → 1.087
+   * - 1,000
+     - 0.912 → 0.934
+     - 0.599 → 0.648
+     - 1.187 → 1.165
+   * - 10,000
+     - 0.777 → 0.796
+     - 19.320 → 8.757
+     - 0.899 → 0.913
+
+The homogeneous 4,096-route dense fixture is a separate microbenchmark.
+The mean of the two modal hit-latency estimates per side was:
+
+.. list-table:: Dense dynamic hit latency (microseconds)
+   :header-rows: 1
+
+   * - Matcher
+     - Pre-B39
+     - Qualified candidate
+   * - Fused
+     - 113.06
+     - 1.988
+   * - Generated
+     - 1605.25
+     - 0.641
+   * - Sharded
+     - 112.62
+     - 2.071
+
+The separate immediate pre-specialization comparison measured Generated
+at 21.12 → 0.75 microseconds (about 28.1 times faster). Independent jobs
+run on different hosted runners, so do not combine their absolute
+latencies into a single ratio. All are topology-specific, not a universal
+route-count crossover or HTTP throughput guarantee. In particular, ordinary
+warm results include small slowdowns, and the 10,000-route Generated
+artifact is still considerably larger than Fused. Fused remains the
+general default.
+
+The complete evidence is in the
+`December 2026 qualification run <https://github.com/infocyph/Webrick/actions/runs/47735997478>`__.
+The compiler preserves route identity, named parameters, method semantics,
+host selection and order-sensitive fallbacks. No extra native dependency
+or restriction on callable/regex constraints is needed.
+
+Future investigation: optional native acceleration
+--------------------------------------------------
+
+A future release may investigate an optional native PHP extension (C or Rust)
+for matcher execution if representative profiling shows PHP-side matcher
+overhead is a material bottleneck after the compact compiler and adaptive
+index improvements. This is a research direction, not a scheduled feature,
+dependency or current performance claim.
+
+The existing Fused, Sharded and Generated strategies must remain available
+without the extension, including on shared hosting. Any prototype must reuse
+the established route identity and named-parameter contract, preserve host
+isolation, precedence, arbitrary PHP callable constraints, cache trust and
+worker lifecycle, and fall back to the PHP implementation without changing
+routing behavior. Evaluate build and deployment portability, PHP ABI and
+platform support, native memory safety, extension-to-PHP call overhead,
+artifact compatibility and long-running worker stability. Adoption requires
+reproducible end-to-end profiling and correctness parity, not an isolated
+native microbenchmark. No mandatory native extension is planned.

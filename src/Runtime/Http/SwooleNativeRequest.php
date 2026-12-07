@@ -115,6 +115,8 @@ final readonly class SwooleNativeRequest
         $value = $headers[$source] ?? null;
         if (is_string($value)) {
             $server[$target] = $value;
+        } elseif (is_array($value) && ($source === 'x-http-method-override' || $source === 'http-method-override')) {
+            $server[$target] = implode(',', array_filter($value, is_string(...)));
         }
     }
 

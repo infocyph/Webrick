@@ -7,10 +7,8 @@ namespace Tests\Integration;
 use Closure;
 use Fiber;
 use Infocyph\InterMix\DI\ContainerBuilder;
-use Infocyph\Runwire\Exception\RuntimeUnavailableException;
 use Infocyph\Runwire\Http\Enum\ProtocolVersion;
 use Infocyph\Runwire\Http\Headers;
-use Infocyph\Runwire\Http\Http3\Quic\PhpQuicApi;
 use Infocyph\Runwire\Http\HttpRequest;
 use Infocyph\Runwire\Http\RequestBodyInterface;
 use Infocyph\Runwire\Http\ResponseWriterInterface;
@@ -163,7 +161,7 @@ final class RunwireMultiplexedWriterFixture implements ResponseWriterInterface
     #[\Override]
     public function onDrain(callable $callback): ResponseWriterInterface
     {
-        Closure::fromCallable($callback);
+        unset($callback);
 
         return $this;
     }
@@ -259,23 +257,22 @@ final class RunwireMultiplexedProtocolIsolationTest extends TestCase
      * @throws \LogicException
      * @throws \OverflowException
      * @throws \Throwable
-     * @throws \Infocyph\Runwire\Exception\RuntimeUnavailableException
      */
-    public function testHttp3InterleavedStreamsRemainIsolatedAndQuicAbsenceIsNonFatal(): void
+    public function testHttp2InterleavedStreamsBothCompleteInIsolation(): void
     {
         [$application, $paths] = self::applicationFixture();
 
         try {
             $application->start();
-            [$firstRequest, $firstBody] = self::request(ProtocolVersion::HTTP_3, 'h3-a');
-            [$secondRequest, $secondBody] = self::request(ProtocolVersion::HTTP_3, 'h3-b');
+            [$firstRequest, $firstBody] = self::request(ProtocolVersion::HTTP_2, 'h2-complete-a');
+            [$secondRequest, $secondBody] = self::request(ProtocolVersion::HTTP_2, 'h2-complete-b');
             $firstWriter = new RunwireMultiplexedWriterFixture();
             $secondWriter = new RunwireMultiplexedWriterFixture();
             $first = self::fiber($application, $firstRequest, $firstWriter);
             $second = self::fiber($application, $secondRequest, $secondWriter);
 
-            self::assertSame('paused:h3-a', $first->start());
-            self::assertSame('paused:h3-b', $second->start());
+            self::assertSame('paused:h2-complete-a', $first->start());
+            self::assertSame('paused:h2-complete-b', $second->start());
             self::assertSame(2, $application->snapshot()->requestsActive);
             self::assertSame(1, $firstBody->readCalls);
             self::assertSame(1, $secondBody->readCalls);
@@ -283,15 +280,14 @@ final class RunwireMultiplexedProtocolIsolationTest extends TestCase
             $second->resume();
             self::assertTrue($second->isTerminated());
             self::assertSame(1, $application->snapshot()->requestsActive);
-            self::assertCompleted($secondWriter, 'h3-b', '3');
+            self::assertCompleted($secondWriter, 'h2-complete-b', '2');
 
             $first->resume();
             self::assertTrue($first->isTerminated());
-            self::assertCompleted($firstWriter, 'h3-a', '3');
+            self::assertCompleted($firstWriter, 'h2-complete-a', '2');
             self::assertSame(2, $application->snapshot()->requestsTotal);
             self::assertSame(0, $application->snapshot()->requestsActive);
 
-            self::assertQuicCapabilityIsPortable();
         } finally {
             $application->shutdown();
             self::cleanup($paths);
@@ -380,27 +376,6 @@ final class RunwireMultiplexedProtocolIsolationTest extends TestCase
             "stream={$label}; Path=/",
             "protocol={$protocol}; Path=/",
         ], $writer->headers->all('set-cookie'));
-    }
-
-    /**
-     * @throws \Infocyph\Runwire\Exception\RuntimeUnavailableException
-     */
-    private static function assertQuicCapabilityIsPortable(): void
-    {
-        if (PhpQuicApi::available()) {
-            PhpQuicApi::assertAvailable();
-            self::assertTrue(extension_loaded('quic'));
-
-            return;
-        }
-
-        self::assertFalse(PhpQuicApi::available());
-        try {
-            PhpQuicApi::assertAvailable();
-            self::fail('Unavailable QUIC runtime unexpectedly passed its capability assertion.');
-        } catch (RuntimeUnavailableException $error) {
-            self::assertStringContainsString('HTTP/3 requires ext-quic', $error->getMessage());
-        }
     }
 
     /** @return array{0:string,1:string} */

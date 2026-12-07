@@ -46,13 +46,12 @@ final class RuntimeRequestContext
             return $this->request;
         }
 
-        $request = ($this->requestFactory)()
-            ->withAttribute(RuntimeCapabilities::ATTRIBUTE, $this->capabilities);
+        $attributes = [RuntimeCapabilities::ATTRIBUTE => $this->capabilities];
         if ($this->execution !== null) {
-            $request = $request->withAttribute(RuntimeRequestExecution::ATTRIBUTE, $this->execution);
+            $attributes[RuntimeRequestExecution::ATTRIBUTE] = $this->execution;
         }
 
-        return $this->request = $request;
+        return $this->request = ($this->requestFactory)()->withAttributes($attributes);
     }
 
     public function scopeId(): string

@@ -106,14 +106,13 @@ final readonly class RequestLimitsMiddleware
      */
     private function enforceBodyLimit(Request $req): Request
     {
-        if (
-            $this->resolvedBodyLimit <= 0
-            || !isset($this->bodyVerbSet[HttpMethodEnum::normalize($req->getMethod())])
-        ) {
+        $enforce = $this->resolvedBodyLimit > 0
+            && isset($this->bodyVerbSet[HttpMethodEnum::normalize($req->getMethod())]);
+        $this->enforceDeclaredBodyLimit($req, $enforce);
+
+        if (!$enforce) {
             return $req;
         }
-
-        $this->enforceDeclaredBodyLimit($req);
 
         $body = $req->getBody();
         $actual = $body->getSize();
@@ -137,18 +136,18 @@ final readonly class RequestLimitsMiddleware
      * @throws \Infocyph\Webrick\Exceptions\HttpException
      * @throws \InvalidArgumentException
      */
-    private function enforceDeclaredBodyLimit(Request $req): void
+    private function enforceDeclaredBodyLimit(Request $req, bool $enforce): void
     {
-        $transferCoded = trim($req->getHeaderLine('Transfer-Encoding')) !== '';
+        $transferCoded = $req->hasHeader('Transfer-Encoding');
         $contentLength = trim($req->getHeaderLine('Content-Length'));
-        if ($transferCoded && $contentLength !== '') {
+        if ($transferCoded && $req->hasHeader('Content-Length')) {
             throw HttpException::badRequest(
                 'Transfer-Encoding and Content-Length must not be combined.',
                 $this->connectionCloseHeaders($req),
             );
         }
 
-        if ($contentLength !== '') {
+        if ($req->hasHeader('Content-Length')) {
             $length = $this->parseContentLength($contentLength);
             if ($length === null) {
                 throw HttpException::badRequest(
@@ -156,7 +155,7 @@ final readonly class RequestLimitsMiddleware
                     $this->connectionCloseHeaders($req),
                 );
             }
-            if ($length > $this->resolvedBodyLimit) {
+            if ($enforce && $length > $this->resolvedBodyLimit) {
                 throw $this->payloadTooLargeException($req);
             }
         }

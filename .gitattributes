@@ -10,7 +10,6 @@ pint.json export-ignore
 rector.php export-ignore
 index.php export-ignore
 routes.php export-ignore
-route_cache_examples.php export-ignore
 .htaccess export-ignore
 .gitattributes export-ignore
 psalm.xml export-ignore

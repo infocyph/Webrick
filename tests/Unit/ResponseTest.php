@@ -153,6 +153,63 @@ describe('Response', function () {
             ->and($response->getHeaderLine('Content-Length'))->toBe('10');
     });
 
+    it('preserves exact range bytes, validators and HEAD representation length', function (string $etagName): void {
+        $path = tempnam(sys_get_temp_dir(), 'webrick-range-');
+        if ($path === false) {
+            throw new RuntimeException('Unable to create range fixture.');
+        }
+
+        try {
+            file_put_contents($path, '0123456789');
+            $headers = [$etagName => '"stable"'];
+            $partial = Response::rangedFile(Request::fake(headers: ['Range' => 'bytes=2-5'], uri: '/file'), $path, 'text/plain', $headers);
+            $fresh = Response::rangedFile(Request::fake(headers: ['Range' => 'bytes=2-5', 'If-Range' => '"stable"'], uri: '/file'), $path, 'text/plain', $headers);
+            $head = Response::rangedFile(Request::fake(headers: ['Range' => 'bytes=2-5'], method: 'HEAD', uri: '/file'), $path, 'text/plain', $headers);
+            $stale = Response::rangedFile(Request::fake(headers: ['Range' => 'bytes=2-5', 'If-Range' => '"old"'], uri: '/file'), $path, 'text/plain', $headers);
+            expect($partial->getStatusCode())->toBe(206)
+                ->and($partial->getHeaderLine('Content-Range'))->toBe('bytes 2-5/10')
+                ->and($partial->getHeaderLine('Content-Length'))->toBe('4')
+                ->and($partial->getHeaderLine('ETag'))->toBe('"stable"')
+                ->and((string) $partial->getBody())->toBe('2345')
+                ->and($fresh->getStatusCode())->toBe(206)
+                ->and($fresh->getHeaderLine('ETag'))->toBe('"stable"')
+                ->and((string) $fresh->getBody())->toBe('2345')
+                ->and($head->getStatusCode())->toBe(200)
+                ->and($head->getHeaderLine('Content-Length'))->toBe('10')
+                ->and($head->getHeaderLine('Content-Range'))->toBe('')
+                ->and($stale->getStatusCode())->toBe(200)
+                ->and((string) $stale->getBody())->toBe('0123456789');
+            $partial->getBody()->close();
+            $fresh->getBody()->close();
+            $head->getBody()->close();
+            $stale->getBody()->close();
+        } finally {
+            unlink($path);
+        }
+    })->with(['ETag', 'etag', 'eTaG']);
+
+    it('serves a file range only for an exact If-Range date', function (string $date, int $status): void {
+        $response = Response::rangedFile(
+            Request::fake(headers: ['Range' => 'bytes=0-9', 'If-Range' => $date], uri: '/file'),
+            __FILE__,
+            'text/plain',
+            ['Last-Modified' => 'Tue, 14 Nov 2023 22:13:20 GMT'],
+        );
+
+        expect($response->getStatusCode())->toBe($status);
+        $response->getBody()->close();
+    })->with([
+        ['Tue, 14 Nov 2023 22:13:19 GMT', 200],
+        ['Tue, 14 Nov 2023 22:13:20 GMT', 206],
+        ['Tue, 14 Nov 2023 22:13:21 GMT', 200],
+    ]);
+
+    it('rejects nonlocal ranged-file paths before metadata lookup', function (string $path): void {
+        $response = Response::rangedFile(Request::fake(uri: '/file'), $path);
+
+        expect($response->getStatusCode())->toBe(404);
+    })->with(['file:///nonlocal-fixture', 'https://example.invalid/file', '//example.invalid/share/file', "invalid" . chr(0) . "path"]);
+
     it('returns 416 for unsatisfiable ranges', function () {
         $req = Request::fake(headers: ['Range' => 'bytes=999999-1000000'], uri: '/download');
         $response = Response::rangedDownload($req, __FILE__, 'response-test.php', 'text/plain');

@@ -7,7 +7,7 @@ Serve cached responses for safe requests (typically **GET/HEAD**) without runnin
 
 .. code:: bash
 
-   composer require infocyph/cachelayer:^4.0.2
+   composer require infocyph/cachelayer:^4.2
 
 Core routing does not load, initialize, or require CacheLayer. Applications may pass any compatible ``Psr\Cache\CacheItemPoolInterface`` explicitly.
 
@@ -24,9 +24,9 @@ itself is an optimization and Webrick treats operational cache failures as
 misses, but security/reliability policy for a required shared backend belongs to
 the host application.
 
-Webrick 6.0.1 rotates the response-cache namespace for timestamped freshness
-metadata. The disposable/security-related namespaces are: response entries use ``webrick.hr.v5.``, throttle counters use
-``webrick.th.v3.``, and encrypted-cookie backing entries use
+The current response-cache namespace is versioned for timestamped freshness
+metadata and unambiguous key encoding. The disposable/security-related namespaces are: response entries use ``webrick.hr.v7.``, throttle counters use
+``webrick.th.v5.``, and encrypted-cookie backing entries use
 ``enc_cookie.v2.``. Mixed CacheLayer 3.x/4.x writers should not share those
 entries; expire or migrate old backing state explicitly during rollout.
 
@@ -79,11 +79,14 @@ Constructor Parameters
 How It Keys
 -----------
 
-Webrick uses the versioned ``webrick.hr.v5.`` namespace followed by a compact base64url SHA-256 digest of this logical identity:
+Webrick uses the versioned ``webrick.hr.v7.`` namespace followed by a compact base64url SHA3-256 digest of this logical identity:
 
 ::
 
-   {method}\0{scheme}\0{host[:port]}\0{path}\0{exact_raw_query}\0{media}\0{charset}\0{locale}\0{vary_surface}
+   [method, scheme, host[:port], path, exact_raw_query, media, charset, locale, sorted_vary_pairs]
+
+The ordered scalar array and sorted Vary map are encoded with PHP's binary-safe,
+length-delimited serialization before hashing. No cached objects are decoded.
 
 **Example**:
 
@@ -91,11 +94,7 @@ Webrick uses the versioned ``webrick.hr.v5.`` namespace followed by a compact ba
 
    GET|example.com|/products/42|sort=price|application/json|utf-8|en|br|Accept:application/json|Accept-Language:en
 
-**Hashed**: Uses a full SHA-256 digest so distinct request variants cannot silently share a cache entry:
-
-::
-
-   9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+**Hashed**: Uses a full SHA3-256 digest encoded as 43 base64url characters after the versioned prefix, retaining cryptographic collision resistance and PSR-6 key bounds.
 
 What Affects the Key
 ~~~~~~~~~~~~~~~~~~~~
@@ -155,7 +154,7 @@ Requests containing conditional headers or Cache-Control freshness constraints
 bypass this micro-cache so downstream validators remain authoritative. Response
 freshness accounts for Age, Date, Expires and max-age/s-maxage. Invalid freshness
 values prevent storage, and hits emit Age including residence in this cache.
-Old ``webrick.hr.v4.`` entries expire naturally and are not reused.
+Old response-cache namespaces expire naturally and are not reused.
 
 On a warm hit the handler is skipped. Keep middleware ordering explicit and test it with the validators and compression policy used by your application.
 
@@ -258,3 +257,5 @@ Checklist
 - ☐ Coordinate with **ETag**/**Compression** strategies
 - ☐ Clear or invalidate the supplied backend when underlying data changes
 - ☐ Monitor the supplied backend and adjust TTLs from measured behavior
+
+The v7 response-cache namespace replaces v6 entries; old entries expire normally and are not read under the new digest. Expect a cold response cache after upgrade. Throttle counters use SHA3-256 and namespace v5; coordinate activation across workers because active v4 windows are not carried forward.

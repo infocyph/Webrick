@@ -10,7 +10,9 @@ use RuntimeException;
 use stdClass;
 use UnexpectedValueException;
 
+use Infocyph\Runwire\Exception\CancelledException;
 use Infocyph\Runwire\Http\Enum\ProtocolVersion;
+use Infocyph\Runwire\Http\Internal\CallbackResponseWriter;
 use Infocyph\Runwire\Http\Headers;
 use Infocyph\Runwire\Http\HttpRequest;
 use Infocyph\Runwire\Http\RequestBodyInterface;
@@ -23,7 +25,9 @@ use Infocyph\Runwire\RuntimeCapabilities as RunwireCapabilities;
 use Infocyph\Runwire\RuntimeContext as RunwireContext;
 use Infocyph\Runwire\Runtime\Enum\CancellationReason;
 use Infocyph\Webrick\Response\Response;
+use Infocyph\Webrick\Runtime\Http\RunwireRequestBodyStream;
 use Infocyph\Webrick\Runtime\Http\RunwireRuntimeAdapter;
+use Infocyph\Webrick\Runtime\Http\RunwireTransportCancellation;
 use Infocyph\Webrick\Runtime\Http\ResponseWriterSupport;
 use Infocyph\Webrick\Runtime\Http\RuntimeRequestExecution;
 
@@ -264,6 +268,8 @@ test('runwire request normalization remains lazy and exposes live execution stat
         headers: Headers::fromArray([
             'Host' => 'example.test',
             'Cookie' => 'sid=a%20b; theme=dark',
+            'Origin' => 'https://experiment.test',
+            'X-CSRF-Token' => 'synthetic-proof',
             'X-Repeat' => ['a', 'b'],
         ]),
         body: $body,
@@ -296,7 +302,12 @@ test('runwire request normalization remains lazy and exposes live execution stat
         ->and($webRequest->query('page'))->toBe('2')
         ->and($webRequest->cookie('sid'))->toBe('a b')
         ->and($webRequest->cookie('theme'))->toBe('dark')
+        ->and($webRequest->getHeaderLine('Origin'))->toBe('https://experiment.test')
+        ->and($webRequest->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof')
         ->and($webRequest->getHeader('X-Repeat'))->toBe(['a', 'b'])
+        ->and($webRequest->server('HTTP_X_REPEAT'))->toBe('a, b')
+        ->and($webRequest->server('HTTP_COOKIE'))->toBe('sid=a%20b; theme=dark')
+        ->and($webRequest->server('HTTP_HOST'))->toBe('example.test')
         ->and($webRequest->server('REMOTE_ADDR'))->toBe('127.0.0.1')
         ->and($webRequest->server('REMOTE_PORT'))->toBe('51000')
         ->and($webRequest->server('SERVER_ADDR'))->toBe('10.0.0.1')
@@ -467,4 +478,244 @@ test('runwire HTTP1 writer appends known length without discarding repeated head
         ->and($writer->chunks)->toBe(['hello'])
         ->and($writer->startCalls)->toBe(1)
         ->and($writer->endCalls)->toBe(1);
+});
+
+
+test('runwire multipart materialization preserves binary nested uploads and exact body', function (): void {
+    $boundary = 'webrick-multipart-boundary';
+    $binary = "\x00\xFF\r\n--{$boundary}not-a-delimiter\r\n--{$boundary}--not-a-close\r\n";
+    $parts = [
+        "Content-Disposition: form-data; name=\"reference\"\r\n\r\nlab-transfer",
+        "Content-Disposition: form-data; name=\"document\"; filename=\"binary.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $binary,
+        "Content-Disposition: form-data; name=\"attachments[0]\"; filename=\"empty.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n",
+        "Content-Disposition: form-data; name=\"attachments[1]\"; filename=\"other.bin\"\r\nContent-Type: application/octet-stream\r\n\r\nattachment",
+        "Content-Disposition: form-data; name=\"labels[]\"\r\n\r\none",
+        "Content-Disposition: form-data; name=\"labels[]\"\r\n\r\ntwo",
+    ];
+    $raw = '--' . $boundary . "\r\n" . implode("\r\n--" . $boundary . "\r\n", $parts) . "\r\n--" . $boundary . "--\r\n";
+    $body = new RunwireAdapterBodyFixture($raw);
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => 'multipart/form-data; boundary="' . $boundary . '"']),
+        body: $body,
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture());
+    expect($body->readCalls)->toBe(0);
+    $request = $context->request();
+    $document = $request->file('document');
+    $attachments = $request->file('attachments');
+    if (!$document instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+        || !is_array($attachments)
+        || !($attachments[0] ?? null) instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+        || !($attachments[1] ?? null) instanceof \Infocyph\Webrick\Request\Core\UploadedFile
+    ) {
+        throw new UnexpectedValueException('Multipart file collection missing.');
+    }
+
+    expect($request->getParsedBody())->toBe(['reference' => 'lab-transfer', 'labels' => ['one', 'two']])
+        ->and($document->getSize())->toBe(strlen($binary))
+        ->and($document->getStream()->getContents())->toBe($binary)
+        ->and($attachments[0]->getSize())->toBe(0)
+        ->and($attachments[0]->getError())->toBe(UPLOAD_ERR_OK)
+        ->and($attachments[1]->getStream()->getContents())->toBe('attachment')
+        ->and((string) $request->getBody())->toBe($raw)
+        ->and($context->request())->toBe($request);
+});
+
+test('host request translation distinguishes preserved multipart bytes from unavailable raw input', function (): void {
+    $server = [
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/upload',
+        'SERVER_PROTOCOL' => 'HTTP/1.1',
+        'HTTP_HOST' => 'example.test',
+        'HTTP_ORIGIN' => 'https://example.test',
+        'HTTP_COOKIE' => 'sid=fixture; theme=dark',
+        'HTTP_X_CSRF_TOKEN' => 'synthetic-proof',
+        'CONTENT_TYPE' => 'multipart/form-data; boundary=b',
+    ];
+    $raw = "--b\r\nContent-Disposition: form-data; name=\"reference\"\r\n\r\nlab-transfer\r\n"
+        . "--b\r\nContent-Disposition: form-data; name=\"document\"; filename=\"empty.bin\"\r\n"
+        . "Content-Type: application/octet-stream\r\n\r\n\r\n--b--\r\n";
+    $factory = new \Infocyph\Runwire\Runtime\Host\HostRequestFactory();
+    $adapter = new RunwireRuntimeAdapter();
+    $native = $factory->fromServer($server, $raw, 8192);
+    $request = $adapter->context($native, new RunwireAdapterWriterFixture())->request();
+    $document = $request->file('document');
+    if (!$document instanceof \Infocyph\Webrick\Request\Core\UploadedFile) {
+        throw new UnexpectedValueException('Host multipart file missing.');
+    }
+
+    expect($request->getParsedBody())->toBe(['reference' => 'lab-transfer'])
+        ->and($document->getSize())->toBe(0)
+        ->and($document->getError())->toBe(UPLOAD_ERR_OK)
+        ->and((string) $request->getBody())->toBe($raw)
+        ->and($request->cookie('sid'))->toBe('fixture')
+        ->and($request->getHeaderLine('Origin'))->toBe('https://example.test')
+        ->and($request->getHeaderLine('X-CSRF-Token'))->toBe('synthetic-proof');
+
+    unset($server['HTTP_X_CSRF_TOKEN'], $server['CONTENT_TYPE']);
+    $missingToken = $factory->fromServer($server, '', 8192);
+    $request = $adapter->context($missingToken, new RunwireAdapterWriterFixture())->request();
+    expect($request->getHeaderLine('X-CSRF-Token'))->toBe('')
+        ->and($request->cookie('sid'))->toBe('fixture');
+
+    $server['CONTENT_TYPE'] = 'multipart/form-data; boundary=b';
+    $missingBody = $factory->fromServer($server, '', 8192);
+    $context = $adapter->context($missingBody, new RunwireAdapterWriterFixture());
+    try {
+        $context->request();
+        throw new UnexpectedValueException('Absent multipart body was accepted.');
+    } catch (\Infocyph\Webrick\Exceptions\HttpException $failure) {
+        expect($failure->getStatusCode())->toBe(400);
+    }
+});
+
+test('runwire rejects malformed multipart and oversize bodies without partial request exposure', function (string $contentType, string $body, int $limit, int $status): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => $contentType]),
+        body: new RunwireAdapterBodyFixture($body),
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter(maxMultipartBytes: $limit)->context($native, new RunwireAdapterWriterFixture());
+
+    try {
+        $context->request();
+        throw new UnexpectedValueException('Malformed multipart was accepted.');
+    } catch (\Infocyph\Webrick\Exceptions\HttpException $failure) {
+        expect($failure->getStatusCode())->toBe($status);
+    }
+})->with([
+    ['multipart/form-data', '--b--', 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\na\r\n--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nb\r\n--b--\r\n", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\na\r\n--b--\r\n", 8192, 400],
+    ['multipart/form-data; boundary=b', "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue\r\n--b--\r\n", 8, 413],
+]);
+
+test('runwire multipart body limit must be positive', function (): void {
+    expect(fn() => new RunwireRuntimeAdapter(maxMultipartBytes: 0))->toThrow(InvalidArgumentException::class);
+});
+
+
+test('runwire multipart raw-stream opt-out preserves previous request body semantics', function (): void {
+    $raw = "--b\r\nContent-Disposition: form-data; name=\"field\"\r\n\r\nvalue\r\n--b--\r\n";
+    $body = new RunwireAdapterBodyFixture($raw);
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', 'Content-Type' => 'multipart/form-data; boundary=b']),
+        body: $body,
+        context: RunwireRequestContext::standalone(),
+    );
+    $request = new RunwireRuntimeAdapter(maxMultipartBytes: null)
+        ->context($native, new RunwireAdapterWriterFixture())->request();
+
+    expect($body->readCalls)->toBe(0)
+        ->and($request->getParsedBody())->toBeNull()
+        ->and($request->getUploadedFiles())->toBe([])
+        ->and($request->getBody()->getContents())->toBe($raw);
+});
+
+test('multipart decoder rejects ambiguous field paths and malformed quoted parameters', function (string $parts): void {
+    expect(fn() => \Infocyph\Webrick\Runtime\Http\MultipartForm::decode(
+        "--b\r\n" . $parts . "\r\n--b--\r\n",
+        'multipart/form-data; boundary=b',
+    ))->toThrow(\Infocyph\Webrick\Exceptions\HttpException::class);
+})->with([
+    "Content-Disposition: form-data; name=\"a\"\r\n\r\nvalue\r\n--b\r\nContent-Disposition: form-data; name=\"a[b]\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a[9223372036854775807]\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a\"b\"c\"\r\n\r\nvalue",
+    "Content-Disposition: form-data; name=\"a[b][c][d][e][f][g][h][i][j]\"\r\n\r\nvalue",
+]);
+
+
+test('runwire reuses routing server metadata for IPv6 and preserves repeated header values', function (): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/upload',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray([
+            'Host' => '[::1]:8080',
+            'Content-Type' => 'application/octet-stream',
+            'X-Multi' => ['one', 'two'],
+            'Cookie' => ['a=1', 'b=2'],
+        ]),
+        body: new RunwireAdapterBodyFixture('data'),
+        peerAddress: '::1',
+        localAddress: '[2001:db8::1]:8080',
+        context: RunwireRequestContext::standalone(),
+    );
+    $context = new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture(), withHost: true);
+    $request = $context->request();
+
+    expect($request->server('REMOTE_ADDR'))->toBe('::1')
+        ->and($request->server('SERVER_ADDR'))->toBe('2001:db8::1')
+        ->and($request->server('SERVER_PORT'))->toBe('8080')
+        ->and($request->server('CONTENT_TYPE'))->toBe('application/octet-stream')
+        ->and($request->server('HTTP_X_MULTI'))->toBe('one, two')
+        ->and($request->server('HTTP_COOKIE'))->toBe('a=1; b=2')
+        ->and($request->cookie('a'))->toBe('1')
+        ->and($request->cookie('b'))->toBe('2')
+        ->and((string) $request->getBody())->toBe('data');
+});
+
+
+test('runwire routing does not select the first of repeated method override values', function (string $header): void {
+    $native = new HttpRequest(
+        method: 'POST',
+        target: '/override',
+        version: ProtocolVersion::HTTP_1_1,
+        headers: Headers::fromArray(['Host' => 'example.test', $header => ['PATCH', 'DELETE']]),
+        body: new RunwireAdapterBodyFixture(''),
+        context: RunwireRequestContext::standalone(),
+    );
+    expect(fn() => new RunwireRuntimeAdapter()->context($native, new RunwireAdapterWriterFixture()))
+        ->toThrow(InvalidArgumentException::class, 'Invalid HTTP method token.');
+})->with(['X-HTTP-Method-Override', 'HTTP-Method-Override']);
+
+
+test('cancelled body reads cannot succeed through EOF or known oversize shortcuts', function (string $payload): void {
+    $context = RunwireRequestContext::standalone();
+    $body = new RunwireAdapterBodyFixture($payload);
+    $stream = new RunwireRequestBodyStream($body, $context->cancellation);
+    $context->cancel(CancellationReason::TRANSPORT_CANCELLED);
+
+    expect(fn() => $stream->getContents())->toThrow(CancelledException::class)
+        ->and(fn() => $stream->getContentsUpTo(8))->toThrow(CancelledException::class)
+        ->and($body->readCalls)->toBe(0);
+})->with(['', '0123456789']);
+
+test('runwire accepted writes observe cancellation before advancing the response producer', function (): void {
+    $native = runwire_adapter_request();
+    $produced = 0;
+    $writer = new CallbackResponseWriter(
+        static function (int $status, Headers $headers): void {
+            unset($status, $headers);
+        },
+        static function (string $chunk) use ($native): void {
+            unset($chunk);
+            $native->context->cancel(CancellationReason::TRANSPORT_CANCELLED);
+        },
+        static function (): void {},
+        maxBodyBytes: 4096,
+    );
+    $adapter = new RunwireRuntimeAdapter();
+    $context = $adapter->context($native, $writer);
+    $response = Response::stream(static function () use (&$produced): iterable {
+        ++$produced;
+        yield 'a';
+        ++$produced;
+        yield 'b';
+    }, status: 200);
+
+    expect(fn() => $adapter->write($response, $context))->toThrow(RunwireTransportCancellation::class)
+        ->and($produced)->toBe(1)
+        ->and($writer->isEnded())->toBeFalse();
 });

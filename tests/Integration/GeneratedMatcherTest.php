@@ -13,10 +13,12 @@ use Infocyph\Webrick\Router\Dispatch\MiddlewareAliases;
 use Infocyph\Webrick\Router\Matching\FusedMatcher;
 use Infocyph\Webrick\Router\Matching\GeneratedMatcher;
 use Infocyph\Webrick\Router\Matching\MatcherInterface;
+use Infocyph\Webrick\Router\Matching\ShardedCacheGeneration;
 use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
 use Infocyph\Webrick\Router\Route\Route;
 use Infocyph\Webrick\Support\RouteCache;
+use Symfony\Component\Process\Process;
 
 dataset('cached matcher modes', [
     'sharded' => ['sharded', static fn(): MatcherInterface => ShardedMatcher::make()],
@@ -73,6 +75,10 @@ function cachedMatcherNext(Request $request, Closure $next): Response
     return $response;
 }
 
+/**
+ * @throws \Infocyph\InterMix\Exceptions\ContainerException
+ * @throws \ReflectionException
+ */
 function cachedMatcherDispatcher(string $scope): Dispatcher
 {
     return new Dispatcher(
@@ -535,7 +541,7 @@ test('stale cache formats fail clearly in every matcher mode', function (
 
         if ($mode === 'sharded') {
             $pointer = $cache . DIRECTORY_SEPARATOR . '__current';
-            if (is_link($pointer)) {
+            if (is_link($pointer) || is_file($pointer)) {
                 unlink($pointer);
             }
         }
@@ -565,6 +571,67 @@ test('stale cache formats fail clearly in every matcher mode', function (
     }
 })->with('cached matcher modes');
 
+test('sharded generation activation rejects the previous filename format before dispatch', function (): void {
+    $cache = cachedMatcherPath('webrick-stale-generation', 'sharded');
+
+    try {
+        [$generation, $directory] = ShardedCacheGeneration::create($cache);
+        if (!mkdir($directory, 0775)) {
+            throw new RuntimeException('Unable to create stale generation fixture.');
+        }
+        ShardedCacheGeneration::publish($cache, 20, $generation, []);
+        $reader = ShardedMatcher::make()->enableCache($cache);
+        expect(static fn(): bool => $reader->canBootFromCache())
+            ->toThrow(RuntimeException::class, 'Stale');
+    } finally {
+        RouteCache::clear([
+            'matcher' => 'sharded',
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+});
+
+test('sharded warmup publishes successive generations without symlink support', function (): void {
+    $cache = cachedMatcherPath('webrick-no-symlink', 'sharded');
+
+    try {
+        $process = new Process([
+            PHP_BINARY,
+            '-d',
+            'disable_functions=symlink',
+            '-r',
+            <<<'PHP'
+                require $argv[1];
+                use Infocyph\Webrick\Router\Matching\ShardedCacheGeneration;
+
+                foreach (['first', 'second'] as $middleware) {
+                    [$generation, $directory] = ShardedCacheGeneration::create($argv[2]);
+                    if (!mkdir($directory)) {
+                        throw new RuntimeException('Unable to create the generation fixture.');
+                    }
+                    ShardedCacheGeneration::publish($argv[2], 22, $generation, [$middleware]);
+                    if (ShardedCacheGeneration::resolve($argv[2], 22) !== $directory
+                        || ShardedCacheGeneration::middlewareRequirements($argv[2], 22) !== [$middleware]) {
+                        throw new RuntimeException('The newly published cache generation is unavailable.');
+                    }
+                }
+                PHP,
+            dirname(__DIR__, 2) . '/vendor/autoload.php',
+            $cache,
+        ], timeout: 10);
+        $process->run();
+
+        expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+    } finally {
+        RouteCache::clear([
+            'matcher' => 'sharded',
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+});
+
 test('named middleware resolver families replace stale application bindings', function (): void {
     MiddlewareAliases::reset();
 
@@ -583,5 +650,157 @@ test('named middleware resolver families replace stale application bindings', fu
         expect(MiddlewareAliases::resolveString('family'))->toBe('second');
     } finally {
         MiddlewareAliases::reset();
+    }
+});
+
+
+test('numeric first path segments remain distinct in all persisted matcher modes', function (
+    string $mode,
+    Closure $makeMatcher,
+): void {
+    $cache = cachedMatcherPath('webrick-numeric-prefix', $mode);
+    $prefixes = ['0', '1', '01', '1e0', '-1'];
+
+    try {
+        RouteCache::build([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar) use ($prefixes): void {
+                foreach ($prefixes as $prefix) {
+                    $registrar->get('/' . $prefix . '/{id}', [CachedClassHandlerFixture::class, 'handle']);
+                }
+                $registrar->get('/123/static', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+
+        $matcher = makeTestMatcher($makeMatcher)->enableCache($cache);
+        expect($matcher->canBootFromCache())->toBeTrue();
+        $matcher->finalize();
+        foreach ($prefixes as $prefix) {
+            [$route, $vars] = $matcher->match('GET', 'localhost', '/' . $prefix . '/abc');
+            expect($route->getPath())->toBe('/' . $prefix . '/{id}')
+                ->and($vars)->toBe(['id' => 'abc']);
+        }
+        [$route, $vars] = $matcher->match('GET', 'localhost', '/123/static');
+        expect($route->getPath())->toBe('/123/static')->and($vars)->toBe([]);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/001/abc'))
+            ->toThrow(RouteNotFoundException::class);
+        expect(static fn() => $matcher->match('POST', 'localhost', '/1/abc'))
+            ->toThrow(MethodNotAllowedException::class);
+    } finally {
+        RouteCache::clear([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+})->with('cached matcher modes');
+
+
+test('dense adaptive routes preserve named arguments and method discovery in every cache mode', function (
+    string $mode,
+    Closure $makeMatcher,
+): void {
+    $cache = cachedMatcherPath('webrick-adaptive-cross-product', $mode);
+
+    try {
+        RouteCache::build([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar): void {
+                for ($i = 0; $i < 625; ++$i) {
+                    $a = intdiv($i, 125);
+                    $b = intdiv($i, 25) % 5;
+                    $c = intdiv($i, 5) % 5;
+                    $d = $i % 5;
+                    $registrar->get("/cross/{id}/{$a}/{$b}/{$c}/{$d}/{name}", [CachedClassHandlerFixture::class, 'handle']);
+                }
+                $registrar->post('/cross/{id}/3/2/4/1/{name}', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+        $matcher = makeTestMatcher($makeMatcher)->enableCache($cache);
+        expect($matcher->canBootFromCache())->toBeTrue();
+        $matcher->finalize();
+        foreach (['GET', 'HEAD', 'POST'] as $method) {
+            [$route, $vars] = $matcher->match($method, 'localhost', '/cross/42/3/2/4/1/alice');
+            expect($route->getPath())->toBe('/cross/{id}/3/2/4/1/{name}')
+                ->and($vars)->toBe(['id' => '42', 'name' => 'alice']);
+        }
+        expect(static fn() => $matcher->match('DELETE', 'localhost', '/cross/42/3/2/4/1/alice'))
+            ->toThrow(MethodNotAllowedException::class);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/03/2/4/1/alice'))
+            ->toThrow(RouteNotFoundException::class);
+        expect(static fn() => $matcher->match('GET', 'localhost', '/cross/42/3/2/5/1/alice'))
+            ->toThrow(RouteNotFoundException::class);
+    } finally {
+        RouteCache::clear([
+            'matcher' => $mode,
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+})->with('cached matcher modes');
+
+
+test('generated method discovery does not build named route parameters', function (): void {
+    $cache = cachedMatcherPath('webrick-generated-method-existence', 'generated');
+
+    try {
+        RouteCache::build([
+            'matcher' => 'generated',
+            'cache' => $cache,
+            'register' => static function (Registrar $registrar): void {
+                $registrar->get('/existence/{id}/{name}', [CachedClassHandlerFixture::class, 'handle']);
+                $registrar->post('/existence/{id}/{name}', [CachedClassHandlerFixture::class, 'handle']);
+            },
+        ]);
+        $source = file_get_contents($cache);
+        if (!is_string($source)) {
+            throw new UnexpectedValueException('Expected generated matcher source.');
+        }
+        expect($source)->not->toContain('$params = ');
+        $matcher = GeneratedMatcher::make()->enableCache($cache);
+        $matcher->finalize();
+        [$route, $params] = $matcher->match('HEAD', 'localhost', '/existence/42/alice');
+        expect($route->getPath())->toBe('/existence/{id}/{name}')
+            ->and($params)->toBe(['id' => '42', 'name' => 'alice']);
+        expect(static fn() => $matcher->match('DELETE', 'localhost', '/existence/42/alice'))
+            ->toThrow(MethodNotAllowedException::class);
+    } finally {
+        RouteCache::clear(['matcher' => 'generated', 'cache' => $cache, 'aggressive' => true]);
+    }
+});
+
+
+test('sharded readers keep middleware requirements pinned to their active generation', function (): void {
+    $cache = cachedMatcherPath('webrick-generation-pin', 'sharded');
+    MiddlewareAliases::register('generation-first', CachedInvokableHandlerFixture::class);
+    MiddlewareAliases::register('generation-second', CachedInvokableHandlerFixture::class);
+
+    try {
+        $first = CompiledRoute::fromRoute(new Route('GET', '/first', [CachedClassHandlerFixture::class, 'handle']))
+            ->withMiddleware(['generation-first']);
+        $builder = ShardedMatcher::make()->enableCache($cache)->enableCacheWrite();
+        $builder->add($first);
+        $builder->finalize();
+
+        $reader = ShardedMatcher::make()->enableCache($cache);
+        $reader->finalize();
+
+        $second = CompiledRoute::fromRoute(new Route('GET', '/second', [CachedClassHandlerFixture::class, 'handle']))
+            ->withMiddleware(['generation-second']);
+        $builder = ShardedMatcher::make()->enableCache($cache)->enableCacheWrite();
+        $builder->add($second);
+        $builder->finalize();
+
+        $next = ShardedMatcher::make()->enableCache($cache);
+        $next->finalize();
+        expect($reader->middlewareRequirements())->toBe(['generation-first'])
+            ->and($reader->matchCompiled('GET', '*', '/first'))->toBe($first->getIndex())
+            ->and($next->middlewareRequirements())->toBe(['generation-second'])
+            ->and($next->matchCompiled('GET', '*', '/second'))->toBe($second->getIndex());
+    } finally {
+        MiddlewareAliases::reset();
+        RouteCache::clear(['matcher' => 'sharded', 'cache' => $cache, 'aggressive' => true]);
     }
 });

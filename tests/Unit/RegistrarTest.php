@@ -123,6 +123,20 @@ describe('Registrar', function () {
             ->and($route->getName())->toBe('api.users');
     });
 
+    it('does not assign the group name prefix to unnamed routes', function () {
+        $this->registrar->group(prefix: '/api', namePrefix: 'api.', callback: static function (Registrar $r): void {
+            $r->get('/one', static fn(): string => 'one');
+            $r->get('/two', static fn(): string => 'two');
+            $r->get('/named', static fn(): string => 'named', 'named');
+        });
+
+        $routes = $this->routes->all();
+        expect($routes[0]->getName())->toBeNull()
+            ->and($routes[1]->getName())->toBeNull()
+            ->and($this->routes->findByName('api.named'))->toBe($routes[2])
+            ->and($this->routes->findByName('api.'))->toBeNull();
+    });
+
     it('handles nested groups', function () {
         $this->registrar->group(
             prefix: '/admin',

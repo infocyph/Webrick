@@ -19,6 +19,7 @@ final class Webrick
 
     /**
      * @param array<int,class-string<ServiceProviderInterface>|ServiceProviderInterface> $providers
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
      */
     public static function contributeTo(ContainerBuilder $builder, array $providers = []): ContainerBuilder
     {
@@ -42,6 +43,7 @@ final class Webrick
      * path and must receive a host-selected compiled InterMix runtime.
      *
      * @param array<int,class-string<ServiceProviderInterface>|ServiceProviderInterface> $providers
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
      */
     public static function standaloneDevelopment(string $environment = 'dev', array $providers = []): ContainerBuilder
     {

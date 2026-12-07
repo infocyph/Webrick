@@ -8,6 +8,8 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
 use Infocyph\Webrick\Constants\MediaTypeEnum;
 use Infocyph\Webrick\Request\Core\ServerRequest;
 use Infocyph\Webrick\Request\Core\Stream;
+use Infocyph\Webrick\Request\Core\UploadedFileCollection;
+use Infocyph\Webrick\Request\Core\UploadedFilesNormalizer;
 use Infocyph\Webrick\Request\Core\Uri;
 use Infocyph\Webrick\Request\Core\UriServerParams;
 use Infocyph\Webrick\Request\Http\RequestHeaders;
@@ -64,7 +66,7 @@ class NativeServerRequest extends ServerRequest
             $body,
             $httpVersion,
             self::stringMap($_POST),
-            self::stringMap($_FILES),
+            $_FILES === [] ? [] : new UploadedFileCollection(UploadedFilesNormalizer::normaliseSapi(self::stringMap($_FILES))),
             query: $_GET === [] ? null : self::stringMap($_GET),
             cookies: self::stringMap($_COOKIE),
         );
@@ -269,7 +271,7 @@ class NativeServerRequest extends ServerRequest
 
         $xml = simplexml_load_string(
             $this->raw(),
-            'SimpleXMLElement',
+            null,
             LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
         );
         if ($xml === false) {

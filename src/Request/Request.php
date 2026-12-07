@@ -119,7 +119,7 @@ class Request extends NativeServerRequest implements ArrayAccess, JsonSerializab
             $native->getBody(),
             $native->getProtocolVersion(),
             $native->getParsedBody(),
-            $native->getUploadedFiles(),
+            $native->getUploadedFiles() === [] ? [] : $native->getUploadedFilesCollection(),
             query: $native->getQueryParams(),
             cookies: $native->getCookieParams(),
         );

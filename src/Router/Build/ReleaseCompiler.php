@@ -64,6 +64,8 @@ final readonly class ReleaseCompiler
      * @throws \RuntimeException
      * @throws \InvalidArgumentException
      * @throws \LogicException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function compile(
         ContainerBuilder $builder,

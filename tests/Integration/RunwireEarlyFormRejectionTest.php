@@ -12,6 +12,7 @@ use Infocyph\Runwire\Http\Internal\BufferedRequestBody;
 use Infocyph\Runwire\Http\Internal\CallbackResponseWriter;
 use Infocyph\Runwire\Runtime\Enum\CancellationReason;
 use Infocyph\Webrick\Request\Core\ServerRequest;
+use Infocyph\Webrick\Request\Core\UploadedFile;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Runtime\Http\RunwireRuntimeAdapter;
@@ -113,7 +114,7 @@ final class RunwireEarlyFormRejectionTest extends TestCase
             self::assertStringContainsString('payload_too_large', implode('', $parts));
             self::assertSame(strlen('_method=PUT&name=abc'), $body->bufferedBytes());
 
-            $acceptedBody = new BufferedRequestBody('_method=PUT');
+            $acceptedBody = new BufferedRequestBody('_method=PUT&labels[]=one&labels[]=two&0=discarded');
             $acceptedRequest = new HttpRequest(
                 'POST',
                 '/forms',
@@ -140,6 +141,74 @@ final class RunwireEarlyFormRejectionTest extends TestCase
             self::assertSame('POST', $accepted->request()->getMethod());
             self::assertSame('PUT', $accepted->request()->getEffectiveMethod());
             self::assertSame('PUT', $accepted->request()->post('_method'));
+            self::assertSame(['one', 'two'], $accepted->request()->post('labels'));
+            self::assertNull($accepted->request()->post('0'));
+        } finally {
+            $configuration->setValue(null, $previous);
+        }
+    }
+
+
+    /** @throws \Throwable */
+    public function testMultipartRoutingOverrideIsBoundedAndReusesDecodedUploads(): void
+    {
+        $configuration = new ReflectionProperty(ServerRequest::class, 'methodParamOverride');
+        $previous = Request::getMethodParamOverride();
+        $configuration->setValue(null, true);
+
+        try {
+            $payload = "--b\r\nContent-Disposition: form-data; name=\"_method\"\r\n\r\nPUT\r\n"
+                . "--b\r\nContent-Disposition: form-data; name=\"document\"; filename=\"sample.bin\"\r\n"
+                . "Content-Type: application/octet-stream\r\n\r\n\x00data\r\n--b--\r\n";
+            $headers = Headers::fromArray(['Content-Type' => 'multipart/form-data; boundary=b']);
+            $writer = new CallbackResponseWriter(
+                static function (int $status, Headers $headers): void {
+                    unset($status, $headers);
+                },
+                static function (string $chunk): void {
+                    unset($chunk);
+                },
+                static function (): void {},
+                maxBodyBytes: 4096,
+            );
+            $body = new BufferedRequestBody($payload);
+            $native = new HttpRequest('POST', '/forms', ProtocolVersion::HTTP_1_1, $headers, $body);
+            $accepted = new RunwireRuntimeAdapter()->context($native, $writer);
+
+            self::assertNull($accepted->preRoutingResponse);
+            self::assertSame('PUT', $accepted->routing->method);
+            self::assertSame(0, $body->bufferedBytes());
+            $request = $accepted->request();
+            self::assertSame('POST', $request->getMethod());
+            self::assertSame('PUT', $request->getEffectiveMethod());
+            self::assertSame($payload, $request->raw());
+            $file = $request->file('document');
+            self::assertInstanceOf(UploadedFile::class, $file);
+            self::assertSame("\x00data", (string) $file->getStream());
+
+            $oversizeBody = new BufferedRequestBody($payload);
+            $oversize = new HttpRequest('POST', '/forms', ProtocolVersion::HTTP_1_1, $headers, $oversizeBody);
+            $rejected = new RunwireRuntimeAdapter(maxRoutingFormBytes: 8)->context($oversize, $writer);
+            self::assertSame(413, $rejected->preRoutingResponse?->getStatusCode());
+            self::assertSame(strlen($payload), $oversizeBody->bufferedBytes());
+
+            $malformed = new HttpRequest('POST', '/forms', ProtocolVersion::HTTP_1_1, $headers, new BufferedRequestBody('invalid'));
+            $invalid = new RunwireRuntimeAdapter()->context($malformed, $writer);
+            self::assertSame(400, $invalid->preRoutingResponse?->getStatusCode());
+
+            $headerBody = new BufferedRequestBody($payload);
+            $headerRequest = new HttpRequest(
+                'POST',
+                '/forms',
+                ProtocolVersion::HTTP_1_1,
+                Headers::fromArray(['Content-Type' => 'multipart/form-data; boundary=b', 'X-HTTP-Method-Override' => 'PATCH']),
+                $headerBody,
+            );
+            $headerContext = new RunwireRuntimeAdapter(maxRoutingFormBytes: 8)->context($headerRequest, $writer);
+            self::assertNull($headerContext->preRoutingResponse);
+            self::assertSame('PATCH', $headerContext->routing->method);
+            self::assertSame(strlen($payload), $headerBody->bufferedBytes());
+            self::assertSame('PATCH', $headerContext->request()->getEffectiveMethod());
         } finally {
             $configuration->setValue(null, $previous);
         }

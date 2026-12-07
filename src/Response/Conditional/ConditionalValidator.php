@@ -63,7 +63,7 @@ final readonly class ConditionalValidator
         }
         $date = $this->parseDate($ifRange);
 
-        return $date !== null && $this->lastModified !== null && $this->lastModified <= $date;
+        return $date !== null && $this->lastModified === $date;
     }
 
     private static function strongEtagEquals(string $current, string $candidate): bool

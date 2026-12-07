@@ -34,55 +34,12 @@ final class CompiledMatcherPatternCompiler
 
     /**
      * @param list<SegmentSpec> $segments
-     * @return array{0:string,1:array<string,string>}
-     * @throws \UnexpectedValueException
-     * @throws \LogicException
-     */
-    public static function namedPattern(array $segments, int $routeOrdinal): array
-    {
-        if ($segments === []) {
-            return ['/*', []];
-        }
-
-        $parts = [];
-        $params = [];
-        $parameterOrdinal = 0;
-        foreach ($segments as $segment) {
-            $type = $segment['type'] ?? null;
-            if ($type === 'lit') {
-                $literal = $segment['val'] ?? null;
-                if (!is_string($literal)) {
-                    throw new UnexpectedValueException('Compiled matcher literal is invalid.');
-                }
-                $parts[] = preg_quote($literal, '~');
-
-                continue;
-            }
-            if ($type !== 'var') {
-                throw new UnexpectedValueException('Compiled matcher segment type is invalid.');
-            }
-
-            $regex = $segment['regex'] ?? null;
-            $name = $segment['name'] ?? null;
-            if (!is_string($regex) || !is_string($name) || $name === '') {
-                throw new LogicException('Non-PCRE matcher segment cannot enter the PCRE fast lane.');
-            }
-
-            $capture = 'w' . $routeOrdinal . 'p' . $parameterOrdinal++;
-            $parts[] = '(?<' . $capture . '>' . self::segmentInner($regex) . ')';
-            $params[$capture] = $name;
-        }
-
-        return ['/*' . implode('/', $parts) . '/*', $params];
-    }
-
-    /**
-     * @param list<SegmentSpec> $segments
+     * @param array<string,string> $fragments Compile-bucket-local normalized segment patterns.
      * @return array{0:string,1:list<string>}
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
-    public static function positionalPattern(array $segments): array
+    public static function positionalPattern(array $segments, array &$fragments = []): array
     {
         if ($segments === []) {
             return ['/*', []];
@@ -111,7 +68,8 @@ final class CompiledMatcherPatternCompiler
                 throw new LogicException('Non-PCRE matcher segment cannot enter the positional fast lane.');
             }
 
-            $parts[] = '(' . self::nonCapturing(self::segmentInner($regex)) . ')';
+            $inner = $fragments[$regex] ??= self::nonCapturing(self::segmentInner($regex));
+            $parts[] = '(' . $inner . ')';
             $params[] = $name;
         }
 
@@ -120,10 +78,12 @@ final class CompiledMatcherPatternCompiler
 
     /**
      * @param list<SegmentSpec> $segments
+     * @param array<string,string> $fragments Compile-bucket-local normalized segment patterns.
+     * @return non-empty-string
      * @throws \UnexpectedValueException
      * @throws \LogicException
      */
-    public static function predicate(array $segments): string
+    public static function predicate(array $segments, array &$fragments = []): string
     {
         if ($segments === []) {
             return '~\\A/*\\z~D';
@@ -145,7 +105,9 @@ final class CompiledMatcherPatternCompiler
                 throw new LogicException('Non-PCRE matcher segment cannot enter allowed-method fast dispatch.');
             }
 
-            $parts[] = '(?:' . self::nonCapturing(self::segmentInner($segment['regex'])) . ')';
+            $regex = $segment['regex'];
+            $inner = $fragments[$regex] ??= self::nonCapturing(self::segmentInner($regex));
+            $parts[] = '(?:' . $inner . ')';
         }
 
         $regex = '~\\A/*' . implode('/', $parts) . '/*\\z~D';

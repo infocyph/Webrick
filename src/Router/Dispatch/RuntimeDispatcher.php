@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Infocyph\Webrick\Router\Dispatch;
 
+use Infocyph\Webrick\Exceptions\HttpException;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Build\CompiledRouterArtifact;
@@ -41,6 +42,8 @@ final class RuntimeDispatcher
     /**
      * @param array<string,string> $vars
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     public function dispatch(int $routeIndex, ExecutionPlan $plan, Request $request, array $vars): Response
     {
@@ -51,6 +54,8 @@ final class RuntimeDispatcher
             : [];
         if ($vars !== []) {
             $attributes['route_params'] = $vars;
+            $attributes['route.params'] = $vars;
+            $attributes['params'] = $vars;
         }
         if ($attributes !== []) {
             $request = $request->withAttributes($attributes);
@@ -70,6 +75,8 @@ final class RuntimeDispatcher
     /**
      * @param array<string,string> $vars
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     public function dispatchDirectRouteArgs(ExecutionPlan $plan, array $vars): Response
     {
@@ -90,6 +97,8 @@ final class RuntimeDispatcher
     /**
      * @param array<string,string> $vars
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     public function dispatchWithoutRequest(ExecutionPlan $plan, array $vars): Response
     {
@@ -100,7 +109,7 @@ final class RuntimeDispatcher
         return match ($plan->terminalKind) {
             ExecutionKind::DIRECT_ZERO_ARG => $this->dispatchDirectZeroArg($plan),
             ExecutionKind::DIRECT_ROUTE_ARGS => $this->dispatchDirectRouteArgs($plan, $vars),
-            ExecutionKind::COMPILED_INVOKE => $this->response($this->resolveDescriptor($plan->resolverSpec(), $vars)),
+            ExecutionKind::COMPILED_INVOKE => $this->response($this->resolveDescriptor($plan->resolverSpec(), RouteArgumentBinder::bind($vars, $plan->integerRouteArguments))),
             ExecutionKind::DIRECT_REQUEST, ExecutionKind::MIDDLEWARE_PIPELINE => throw new UnexpectedValueException(
                 'Execution plan cannot run without Request.',
             ),
@@ -127,6 +136,8 @@ final class RuntimeDispatcher
     /**
      * @param array<string,string> $vars
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     private function invokeTerminal(ExecutionPlan $plan, Request $request, array $vars): Response
     {
@@ -140,7 +151,7 @@ final class RuntimeDispatcher
             ExecutionKind::DIRECT_REQUEST => $direct($request),
             ExecutionKind::COMPILED_INVOKE => $this->resolveDescriptor(
                 $plan->resolverSpec(),
-                $vars + ['request' => $request],
+                RouteArgumentBinder::bind($vars, $plan->integerRouteArguments) + ['request' => $request],
             ),
             ExecutionKind::DIRECT_ZERO_ARG => $direct(),
             ExecutionKind::DIRECT_ROUTE_ARGS => $direct(...$this->orderedRouteArguments($plan, $vars)),
@@ -172,17 +183,22 @@ final class RuntimeDispatcher
 
     /**
      * @param array<string,string> $vars
-     * @return list<string>
+     * @return list<int|string>
      * @throws \UnexpectedValueException
+     * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     private function orderedRouteArguments(ExecutionPlan $plan, array $vars): array
     {
+        $bound = $plan->integerRouteArguments === []
+            ? $vars
+            : RouteArgumentBinder::bind($vars, $plan->integerRouteArguments);
         $arguments = [];
         foreach ($plan->routeArguments as $name) {
             if (!array_key_exists($name, $vars)) {
                 throw new UnexpectedValueException("Missing compiled route argument '{$name}'.");
             }
-            $arguments[] = $vars[$name];
+            $arguments[] = $bound[$name];
         }
 
         return $arguments;
@@ -255,6 +271,7 @@ final class RuntimeDispatcher
      * @throws \UnexpectedValueException
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
+     * @throws \InvalidArgumentException
      */
     private function resolveDescriptor(array|callable|string|null $descriptor, array $arguments = []): mixed
     {

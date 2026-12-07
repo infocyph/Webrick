@@ -160,10 +160,7 @@ final class MiddlewarePipeline
         Closure $next,
     ): mixed {
         if ($useInvoker) {
-            return $invoker->invoke($mw, [
-                'request' => $req,
-                'next' => $next,
-            ]);
+            return $invoker->invoke($mw, [$req, $next]);
         }
 
         return $mw($req, $next);
@@ -285,7 +282,7 @@ final class MiddlewarePipeline
          * Final trampoline for this middleware.
          *
          * If $useInvoker is true the runtime container is used to call $mw with positional
-         * and named parameters (named 'request' and 'next') to support DI/autowiring.
+         * arguments ($req, $next) to support DI/autowiring without relying on parameter names.
          * Otherwise the middleware is called directly with ($req, $next).
          */
         return static function (Request $req) use ($invoker, $mw, $next, $tag, $useInvoker): Response {

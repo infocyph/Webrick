@@ -23,24 +23,62 @@ Modes
    * - ``generated``
      - PHP file
      - **small-to-medium/simple-topology specialization**
-     - Strong measured candidate through roughly 1,500 routes in the current synthetic envelope and near parity around 1,750–2,000; benchmark explicitly beyond that.
+     - Strong measured candidate through roughly 1,500 routes in the historical synthetic envelope and near parity around 1,750–2,000; benchmark explicitly beyond that.
    * - ``sharded``
      - directory
      - **cold-boot / bounded-working-set specialization**
      - Evaluate once several-thousand-route cache boot or loaded state becomes material; particularly useful when workers touch only part of a large table.
+
+The older route-count envelope below is historical guidance. For the December 2026 qualified candidate and the separate dense-family specialization measurements, see :doc:`matcher`. Full timed acceptance has passed for that measured revision.
 
 Prefer an explicit ``matcher`` value in deployment tooling. Start from ``fused`` when the route topology has not been measured, but do not dismiss Generated for low-thousands simple route tables: the completed crossover study widened its evidence-based envelope substantially.
 
 A practical starting guide is:
 
 - **below ~1,000 routes:** Fused is the safe default; Generated is a strong benchmark candidate for simple/static/distinct route sets;
-- **~1,000–1,500 routes:** benchmark Fused and Generated; the current synthetic envelope materially favored Generated;
+- **~1,000–1,500 routes:** benchmark Fused and Generated; the historical synthetic envelope materially favored Generated;
 - **~1,500–2,250 routes:** treat this as a crossover zone and benchmark both;
 - **~2,250–5,000 routes:** normally prefer Fused; keep Generated only for a repeatable topology-specific win and begin considering Sharded if startup/working-set pressure appears;
 - **~5,000–10,000 routes:** Fused for fully resident warm throughput, Sharded for lazy boot/residency; Generated is not a general choice;
 - **10,000+ routes:** benchmark Fused and Sharded side by side.
 
-Route count is not an automatic selector. Generated showed non-monotonic isolated results at some larger sizes, but at 5,000 routes the current envelope also exposed a severe generated-code cliff: about **69.001 µs** warm versus **1.745 µs** Fused, with a roughly **26.04 MB** cache artifact versus **9.76 MB** Fused. Sharded's final cached candidate-group memoization reduced its warm overhead substantially, bringing 5,000/10,000-route warm measurements to roughly **2.24/2.41 µs** while retaining lazy first-shard loading.
+Route count is not an automatic selector. Generated showed non-monotonic isolated results at some larger sizes, but at 5,000 routes the historical envelope also exposed a severe generated-code cliff: about **69.001 µs** warm versus **1.745 µs** Fused, with a roughly **26.04 MB** cache artifact versus **9.76 MB** Fused. Sharded's final cached candidate-group memoization reduced its warm overhead substantially, bringing 5,000/10,000-route warm measurements to roughly **2.24/2.41 µs** while retaining lazy first-shard loading.
+
+Qualified 10,000-route artifact profile
+---------------------------------------
+
+The December 2026 pre-B39 comparison measured the following candidate
+medians (four samples). Artifact size is decimal MB, cold boot and build
+time are milliseconds, and first hit is in microseconds.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Metric
+     - Fused
+     - Generated
+     - Sharded
+   * - Build (ms)
+     - 861
+     - 1249
+     - 550
+   * - Artifact (MB)
+     - 23.13
+     - 53.94
+     - 20.48
+   * - Cold boot (ms)
+     - 120.24
+     - 290.09
+     - 0.114
+   * - First hit (µs)
+     - 37.88
+     - 92.37
+     - 729.09
+
+Sharded loads only required registered shards; first-hit latency includes
+that work. The generated representation trades artifact footprint for
+topology-specific dispatch speed. These figures describe one synthetic
+route corpus, not an automatic matcher-selection threshold.
 
 PHP API
 -------
@@ -121,6 +159,23 @@ Cache contents
 Depending on matcher mode, cache artifacts contain the matcher structures required to reconstruct routing state, including route descriptors, alias metadata, middleware alias requirements, constraints and generated/compiled matching data.
 
 Fused persists the precompiled method-first/static-map and combined-PCRE matcher IR. Sharded persists the same matcher IR partitioned into immutable shards and loads only the required groups. Generated persists its separate generated-code strategy.
+
+Fused cache format 19 and Sharded cache format 22 retain only the selected
+adaptive or ordinary dynamic dispatch representation. Rebuild older artifacts
+before activating upgraded workers. Generated's format is unchanged.
+
+Adaptive buckets use bounded, variable-depth decision nodes.
+Sharded cache format 22 retains the fixed 32-character hexadecimal XXH128 identities derived from
+length-delimited host and bucket values, rather than sanitized concatenated
+names. This separates host-specific and wildcard shards from each other and
+from generation metadata. Duplicate generated filenames abort publication instead
+of overwriting a shard. The generation version is checked before boot;
+rebuild older sharded caches before activating the upgraded workers. Unknown
+request-derived host and bucket values do not populate persistent negative
+memo tables. The generation-local, hash-verified directory lists registered
+host/bucket pairs. Unlisted pairs bypass shard filename hashing and filesystem
+probes; a listed but missing file is a corrupt generation, not a route miss.
+Only shard identities are loaded at boot, not the route payloads.
 
 They do not contain application service instances, current request state, resolved middleware objects, native runtime handles, or an InterMix runtime.
 

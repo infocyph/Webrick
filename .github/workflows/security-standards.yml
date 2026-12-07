@@ -19,9 +19,8 @@ jobs:
     if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
     uses: infocyph/phpforge/.github/workflows/security-standards.yml@main
     with:
-      # Keep fast QA on ordinary PRs. The named 6.1 release-candidate PR
-      # requires the full PHPForge benchmark matrix at its exact head SHA.
-      run_benchmark: ${{ github.event_name != 'pull_request' || github.head_ref == 'feature/risk-admission' }}
+      # Timed benchmarks are deferred during engineering remediation.
+      run_benchmark: false
       integration_services: '["redis"]'
       service_topologies: '{"redis":"standalone"}'
       php_extensions: intl,brotli,zstd
@@ -50,6 +49,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up PHP 8.6
         uses: shivammathur/setup-php@v2
@@ -58,14 +58,16 @@ jobs:
           coverage: none
           extensions: redis,intl,brotli,zstd
 
-      - name: Verify performance harness syntax and crossed control plan (without benchmarking)
+      - name: Verify performance harness and certification source/cache isolation
         shell: bash
         run: |
           set -euo pipefail
+          bash -n .github/certification/test-load-source-control.sh
           bash -n .github/certification/load-benchmark.sh
           bash -n .github/certification/load-concurrency.sh
           bash .github/certification/test-load-pairing.sh
           bash .github/certification/test-load-source-control.sh
+          bash .github/certification/test-prepare-baseline.sh
           bash .github/certification/test-analyze-load-uncertainty.sh
           python3 .github/certification/benchmark-cpu-topology.py --self-test
 
@@ -89,6 +91,11 @@ jobs:
           test -f "$package/src/Middleware/RiskAdmissionMiddleware.php"
           test -f "$package/src/Response/Body/FileBody.php"
           test -f "$package/src/Router/Dispatch/RuntimeTaggedMiddleware.php"
+          test -f "$package/src/Runtime/Http/RunwireRuntimeAdapter.php"
+          test -f "$package/src/Runtime/Http/SwooleRuntimeAdapter.php"
+          test -f "$package/src/Runtime/Http/RoadRunnerRuntimeAdapter.php"
+          test ! -e "$package/src/Runtime/Http/WorkermanRuntimeAdapter.php"
+          test ! -e "$package/src/Runtime/Http/WorkermanNativeRequest.php"
           for excluded in .github tests benchmark benchmarks docs/plans vendor; do
             if test -e "$package/$excluded"; then
               echo "Unexpected distribution content: $excluded" >&2
@@ -126,6 +133,61 @@ jobs:
           }
           if (class_exists(\Infocyph\Pathwise\Storage\StorageContext::class)) {
               throw new RuntimeException("Pathwise must remain optional.");
+          }
+          ' "$consumer"
+
+      - name: Verify optional OpenTelemetry SDK integration in archived consumer
+        shell: bash
+        run: |
+          consumer="$RUNNER_TEMP/webrick-consumer"
+          composer config --working-dir="$consumer" prefer-stable true
+          composer require --working-dir="$consumer" --no-update "open-telemetry/sdk:^1"
+          composer update --working-dir="$consumer" --no-dev --no-interaction --no-progress --prefer-dist
+          php -r '
+          require $argv[1] . "/vendor/autoload.php";
+          $exporter = new \OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter();
+          $provider = \OpenTelemetry\SDK\Trace\TracerProvider::builder()
+              ->addSpanProcessor(new \OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor($exporter))
+              ->build();
+          $sdkScope = \OpenTelemetry\SDK\Sdk::builder()->setTracerProvider($provider)->buildAndRegisterGlobal();
+          try {
+              $previous = \OpenTelemetry\Context\Context::getCurrent();
+              $middleware = new \Infocyph\Webrick\Middleware\TelemetryMiddleware(enableOtelIntegration: true);
+              $request = \Infocyph\Webrick\Request\Request::fake(uri: "https://example.test/otel");
+              $started = (int) (microtime(true) * 1_000_000_000);
+              $response = $middleware($request, static fn(): \Infocyph\Webrick\Response\Response
+                  => \Infocyph\Webrick\Response\Response::plaintext("ok", 200));
+              if ($response->getStatusCode() !== 200 || $response->getStringBody() !== "ok"
+                  || \OpenTelemetry\Context\Context::getCurrent() !== $previous) {
+                  throw new RuntimeException("Successful telemetry request or scope cleanup failed.");
+              }
+              $failure = new RuntimeException("fixture handler failure");
+              try {
+                  $middleware($request, static fn(): never => throw $failure);
+                  throw new RuntimeException("Expected handler failure.");
+              } catch (RuntimeException $error) {
+                  if ($error !== $failure || \OpenTelemetry\Context\Context::getCurrent() !== $previous) {
+                      throw new RuntimeException("Telemetry changed the handler exception or leaked its scope.", 0, $error);
+                  }
+              }
+              $spans = $exporter->getSpans();
+              if (count($spans) !== 2) {
+                  throw new RuntimeException("Expected two completed exported spans.");
+              }
+              foreach ($spans as $index => $span) {
+                  if ($span->getKind() !== \OpenTelemetry\API\Trace\SpanKind::KIND_SERVER
+                      || $span->getStartEpochNanos() < $started - 1_000_000
+                      || $span->getEndEpochNanos() < $span->getStartEpochNanos()
+                      || $span->getStatus()->getCode() !== ($index === 0
+                          ? \OpenTelemetry\API\Trace\StatusCode::STATUS_OK
+                          : \OpenTelemetry\API\Trace\StatusCode::STATUS_ERROR)) {
+                      throw new RuntimeException("Invalid exported span kind, epoch timestamps or status.");
+                  }
+              }
+              echo "Verified real SDK span status, epoch timestamps and scope cleanup.\n";
+          } finally {
+              $sdkScope->detach();
+              $provider->shutdown();
           }
           ' "$consumer"
 

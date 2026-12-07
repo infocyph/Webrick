@@ -165,6 +165,7 @@ Validates ``Location`` headers to prevent open redirects:
 
 - Schemes other than ``http``/``https`` (prevents ``javascript:``, ``data:``, etc.)
 - External hosts not in whitelist
+- Multiple ``Location`` field values (ambiguous redirect target)
 
 --------------
 

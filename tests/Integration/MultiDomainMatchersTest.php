@@ -37,6 +37,7 @@ test('matchers isolate same path by domain and fall back to wildcard', function 
     $matcher->add($route('POST', '/only-a', 'a.example.com'));
     $matcher->add($route('GET', '/tenant/{id}', 'a.example.com'));
     $matcher->add($route('GET', '/tenant/{id}', 'b.example.com'));
+    $matcher->add($route('GET', '/tenant/{id}', null));
     $matcher->finalize();
 
     [$aPing] = $matcher->match('GET', 'a.example.com', '/ping');
@@ -50,13 +51,20 @@ test('matchers isolate same path by domain and fall back to wildcard', function 
     [$aDyn, $aParams] = $matcher->match('GET', 'a.example.com', '/tenant/42');
     [$bDyn, $bParams] = $matcher->match('GET', 'b.example.com', '/tenant/42');
 
-    expect($aDyn->getDomain())->toBe('a.example.com')
+    [$wildcardDyn, $wildcardParams] = $matcher->match('GET', 'c.example.com', '/tenant/43');
+
+    expect($wildcardDyn->getDomain())->toBeNull()
+        ->and($wildcardParams)->toBe(['id' => '43'])
+        ->and($aDyn->getDomain())->toBe('a.example.com')
         ->and($aParams)->toBe(['id' => '42'])
         ->and($bDyn->getDomain())->toBe('b.example.com')
         ->and($bParams)->toBe(['id' => '42']);
 
     expect(fn () => $matcher->match('PUT', 'a.example.com', '/only-a'))
         ->toThrow(MethodNotAllowedException::class);
+
+    expect(fn () => $matcher->match('OPTIONS', 'c.example.com', '/only-a'))
+        ->toThrow(RouteNotFoundException::class);
 
     expect(fn () => $matcher->match('GET', 'b.example.com', '/only-a'))
         ->toThrow(RouteNotFoundException::class);

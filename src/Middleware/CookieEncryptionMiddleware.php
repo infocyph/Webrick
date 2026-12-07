@@ -50,6 +50,7 @@ final readonly class CookieEncryptionMiddleware
     /**
      * @param string|array<int,string> $keyOrKeys
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -64,6 +65,10 @@ final readonly class CookieEncryptionMiddleware
         private ?string $defaultSameSite = 'Lax',
         int $activeKid = 0,
     ) {
+        if (!\extension_loaded('openssl')) {
+            throw new RuntimeException('Cookie encryption requires ext-openssl.');
+        }
+
         $keys = is_array($keyOrKeys) ? array_values($keyOrKeys) : [$keyOrKeys];
         if ($keys === []) {
             throw new InvalidArgumentException('At least one key is required.');
@@ -118,6 +123,7 @@ final readonly class CookieEncryptionMiddleware
     /**
      * Return a new middleware instance with a different active encryption key.
      * @throws \InvalidArgumentException
+     * @throws \RuntimeException
      */
     public function rotateToKid(int $kid): self
     {
@@ -428,15 +434,15 @@ final readonly class CookieEncryptionMiddleware
     /** @return list<array{0:int,1:string}> */
     private function keysToTry(?int $kid): array
     {
-        if ($kid !== null) {
-            return isset($this->keys[$kid]) ? [[$kid, $this->keys[$kid]]] : [];
+        if ($kid === null) {
+            return array_map(
+                static fn(int $index, string $key): array => [$index, $key],
+                array_keys($this->keys),
+                $this->keys,
+            );
         }
 
-        return array_map(
-            static fn(int $index, string $key): array => [$index, $key],
-            array_keys($this->keys),
-            $this->keys,
-        );
+        return isset($this->keys[$kid]) ? [[$kid, $this->keys[$kid]]] : [];
     }
 
     /**

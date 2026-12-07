@@ -57,6 +57,7 @@ final class ExecutableRoutePayload
      * }
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\RequirementException
      */
     public static function encode(CompiledRoute $route): array
     {

@@ -1,33 +1,190 @@
-name: Webrick 6.1 — Full Runtime Release Acceptance
+name: Webrick — Full Runtime Release Acceptance
 
-# Compare the exact candidate SHA against the immutable 6.0.4 release tag.
-# Keep expensive release certification independent from ordinary PR QA.
-# A/A calibrates a measurement environment, not a pull request; its separate
-# manually triggered workflow is .github/workflows/http-aa-control.yml.
-# Do not block the actual A/B comparison on source-identical A/A variability.
+# Explicit qualification ref or manual dispatch only.
+# A/A diagnostics remain separate and never gate A/B measurement.
 on:
   push:
-    branches:
-      - feature/risk-admission
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "composer.json"
-      - "composer.lock"
-      - ".github/certification/**"
-      - ".github/workflows/runtime-release-certification.yml"
-      - ".github/workflows/release-acceptance.yml"
-      # CI policy changes can alter the final release qualification gates.
-      - ".github/workflows/security-standards.yml"
+    branches: [qualification/webrick-release]
   workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: Reviewed same-runtime reference SHA or legacy 6.0.4 release tag
+        required: false
+        default: "8c6cf8cd669623e9fe127c3752f247a6db7e2809"
+        type: string
+
+# Certification uses current-run artifacts, never cross-run Actions caches.
+cache-mode: none
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: release-acceptance-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  preflight:
+    name: Verify exact candidate PR qualification
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Require successful exact-candidate PR qualification before load
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The explicitly selected candidate may still have PR checks running.
+          # Wait only for those checks; fail closed on any completed failure or timeout.
+          for attempt in $(seq 1 60); do
+            runs="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f event=pull_request -f per_page=100)"
+            ready=1
+            for name in 'Security & Standards' 'Runwire 4.0.1+ Functional Integration'; do
+              latest="$(jq -c --arg name "$name" --arg sha "$GITHUB_SHA" '
+                [.workflow_runs[] | select(.name == $name and .head_sha == $sha)]
+                | sort_by(.run_number, .run_attempt) | last
+              ' <<<"$runs")"
+              status="$(jq -r '.status // "missing"' <<<"$latest")"
+              conclusion="$(jq -r '.conclusion // ""' <<<"$latest")"
+              if [[ "$status" != completed ]]; then
+                ready=0
+              elif [[ "$conclusion" != success ]]; then
+                echo "::error::No successful latest PR qualification for $name at $GITHUB_SHA ($conclusion)"
+                exit 1
+              fi
+            done
+            if (( ready == 1 )); then
+              printf 'Exact candidate %s passed ordinary PR qualification.\n' "$GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::No successful latest PR qualification for $GITHUB_SHA before timeout."
+          exit 1
+
   full-release:
-    name: Webrick 6.0.4 vs candidate runtime and release certification
+    needs: preflight
+    name: Webrick baseline vs candidate runtime and release certification
     uses: ./.github/workflows/runtime-release-certification.yml
     with:
       aa_control: false
       benchmark_cpu_isolation: true
+      baseline_ref: ${{ inputs.baseline_ref || '8c6cf8cd669623e9fe127c3752f247a6db7e2809' }}
+
+
+  matcher-qualification:
+    name: Three-matcher comparison (${{ matrix.routes }} routes, ${{ matrix.reference }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        routes: [100, 1000, 10000]
+        reference: [pre-b39, pre-dense]
+    env:
+      ROUTE_COUNT: ${{ matrix.routes }}
+      MATCHER_REFERENCE: ${{ matrix.reference == 'pre-b39' && '36f2e808c7a82d5f914bb7104b5f12fe2d78b77f' || '4776a168fca80394591ffd2542691457b48a44f3' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.MATCHER_REFERENCE }}
+          path: reference
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: curl, redis, intl, brotli, zstd
+      - name: Install identical dependencies and verify measurement inputs
+        run: |
+          set -euo pipefail
+          mkdir -p matcher-results
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C reference rev-parse HEAD)" = "$MATCHER_REFERENCE"
+          source candidate/.github/certification/load-source-control.sh
+          load_same_runtime_manifests candidate reference
+          for script in matcher_envelope.php matcher_capabilities.php hello_matchers.php; do
+            cmp "candidate/benchmark/$script" "reference/benchmark/$script"
+          done
+          composer install --working-dir=candidate --no-interaction --no-progress --prefer-dist
+          cp candidate/composer.lock reference/composer.lock
+          composer install --working-dir=reference --no-interaction --no-progress --prefer-dist
+          cmp candidate/composer.lock reference/composer.lock
+          {
+            printf 'candidate=%s\nreference=%s\n' "$GITHUB_SHA" "$MATCHER_REFERENCE"
+            php --version
+            php --ini
+            php -i | grep -E '^(opcache.enable_cli|opcache.jit|pcre.jit) =>'
+            lscpu
+            sha256sum candidate/composer.lock reference/composer.lock
+          } > matcher-results/environment.txt
+      - name: Crossed fresh-process matcher envelope trials
+        run: |
+          set -euo pipefail
+          for trial in 1 2 3 4; do
+            if (( trial % 2 == 1 )); then
+              sides=(reference candidate)
+            else
+              sides=(candidate reference)
+            fi
+            for side in "${sides[@]}"; do
+              for matcher in fused generated sharded; do
+                php -d opcache.enable_cli=1 "$side/benchmark/matcher_envelope.php" \
+                  --matcher="$matcher" --routes="$ROUTE_COUNT" --warm-iters=25000 \
+                  | jq -ec --arg side "$side" --argjson trial "$trial" \
+                      '. + {side: $side, trial: $trial}' \
+                  | tee -a matcher-results/envelope.jsonl
+              done
+            done
+          done
+          jq -es '
+            if length != 24 then error("Incomplete matcher envelope") else . end
+            | group_by(.matcher, .side)
+            | map({
+                matcher: .[0].matcher, side: .[0].side,
+                samples: length,
+                build_ms: (map(.build_ms) | sort | (.[1]+.[2])/2),
+                artifact_bytes: (map(.artifact_bytes) | sort | (.[1]+.[2])/2),
+                cold_boot_us: (map(.cold_boot_us) | sort | (.[1]+.[2])/2),
+                first_hit_us: (map(.first_hit_us) | sort | (.[1]+.[2])/2),
+                warm_ns: (map(.warm_ns) | sort | (.[1]+.[2])/2),
+                boot_memory_bytes: (map(.boot_memory_bytes) | sort | (.[1]+.[2])/2),
+                first_hit_memory_bytes: (map(.first_hit_memory_bytes) | sort | (.[1]+.[2])/2),
+                build_peak_bytes: (map(.build_peak_bytes) | sort | (.[1]+.[2])/2)
+              })' matcher-results/envelope.jsonl > matcher-results/envelope-medians.json
+          cat matcher-results/envelope-medians.json
+      - name: Crossed method, host and constraint scenarios
+        run: |
+          set -euo pipefail
+          trial=0
+          for side in reference candidate candidate reference; do
+            trial=$((trial+1))
+            php -d opcache.enable_cli=1 "$side/benchmark/matcher_capabilities.php" \
+              --routes="$ROUTE_COUNT" --iters=20000 --rounds=5 --warmup=2000 \
+              | tee "matcher-results/capabilities-$trial-$side.txt"
+          done
+          if [[ "$ROUTE_COUNT" == 1000 ]]; then
+            trial=0
+            for side in reference candidate candidate reference; do
+              trial=$((trial+1))
+              (
+                cd "$side"
+                php -d opcache.enable_cli=1 vendor/bin/phpbench run \
+                  "$GITHUB_WORKSPACE/candidate/benchmarks/MatcherAdaptiveDecisionBench.php" \
+                  --bootstrap="$PWD/vendor/autoload.php" --report=aggregate --output=json --progress=none
+              ) | tee "matcher-results/adaptive-$trial-$side.json"
+            done
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: matcher-qualification-${{ matrix.routes }}-${{ matrix.reference }}
+          path: matcher-results/
+          if-no-files-found: error

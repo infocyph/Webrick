@@ -26,24 +26,33 @@
     ],
     "require": {
         "php": "^8.4",
-        "infocyph/intermix": "^11.2.1",
+        "ext-filter": "*",
+        "infocyph/intermix": "^11.3",
         "psr/cache": "^3.0",
         "psr/log": "^3.0.2"
     },
     "require-dev": {
-        "infocyph/cachelayer": "^4.0.2",
-        "infocyph/pathwise": "^4.2.1",
+        "ext-curl": "*",
+        "ext-redis": "*",
+        "infocyph/cachelayer": "^4.2",
+        "infocyph/pathwise": "^4.3",
         "infocyph/phpforge": "dev-main@dev",
-        "infocyph/runwire": "^3.1",
+        "infocyph/runwire": "^4.0.1",
         "opis/closure": "^4.5",
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0"
     },
     "suggest": {
+        "ext-brotli": "Enables optional Brotli response and cookie compression.",
         "ext-intl": "Enables optional Unicode NFKC normalization in InputSanitizer.",
+        "ext-openssl": "Required when using authenticated cookie encryption.",
+        "ext-simplexml": "Enables optional XML request body parsing.",
+        "ext-zend-opcache": "Enables optional route cache OPcache warm-up.",
+        "ext-zlib": "Enables optional gzip and deflate response and cookie compression.",
+        "ext-zstd": "Enables optional Zstandard response and cookie compression.",
         "infocyph/cachelayer": "Provides Webrick-tested CacheLayer 4 PSR-6 stores/default response-cache backing and the optional atomic-counter adapter.",
         "infocyph/pathwise": "Recommended application-level upload/download storage, validation and policy via Pathwise 4; Webrick owns the HTTP boundary.",
-        "infocyph/runwire": "Enables the optional Runwire 3 HTTP runtime integration; the host owns workers, event loops and graceful draining.",
+        "infocyph/runwire": "Enables the optional Runwire 4 HTTP/1.1 and HTTP/2 runtime integration; the host owns workers, event loops and graceful draining.",
         "open-telemetry/exporter-otlp": "Export traces to OpenTelemetry collectors (Jaeger, Zipkin, etc.)",
         "open-telemetry/sdk": "Full OpenTelemetry tracing with automatic span export (auto-detected by TelemetryMiddleware)",
         "opis/closure": "Required only when compiling route or middleware Closures into persistent artifacts through InterMix.",
@@ -126,10 +135,10 @@
                         "paths": [
                             "src/Router/Matching/matcher_functions.php"
                         ],
-                        "reason": "Filename components cannot contain separators, wrappers or leading dots; the deployment owns the cache directory. Review on filename grammar or Psalm model changes.",
+                        "reason": "Length-delimited host/bucket XXH128 filenames contain only a fixed prefix, hexadecimal digest and extension; registered shard identities are deployment-owned, unknown pairs bypass filename generation, and generation writes reject duplicate filenames. Review on identity grammar or Psalm model changes.",
                         "security": {
                             "sanitizer": "src/Router/Matching/matcher_functions.php",
-                            "sha256": "ff0c0d8efbd386f6a69a312ce0f850a33c6ce221e9eb9317c36c2bae6b69a749",
+                            "sha256": "19ff9178aa8c0655b8131210cdf87d6a7fb0003ef2f0966ee9747a7faf213c4b",
                             "tests": [
                                 "tests/Unit/ShardedMatcherFilenameSecurityTest.php"
                             ]
@@ -160,7 +169,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "ffc915f1d91e4a0f8fe441f312a6912a36bd9970d8b16e81b3e5d4276724a0ae",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -175,7 +184,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "ffc915f1d91e4a0f8fe441f312a6912a36bd9970d8b16e81b3e5d4276724a0ae",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -190,7 +199,7 @@
                         "reason": "Certification checkout paths are explicitly operator-selected via CLI or host environment; local-only directory validation rejects wrappers, NUL and network shares. Never use this authority boundary for HTTP request input; review on root loading changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "ffc915f1d91e4a0f8fe441f312a6912a36bd9970d8b16e81b3e5d4276724a0ae",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -235,7 +244,7 @@
                         "reason": "Only operator-selected, validated local filesystem names reach these certification I/O calls. URL taints here represent network authority, not URL encoding; never use this boundary for request input or URL construction. Review on path or input-source changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "ffc915f1d91e4a0f8fe441f312a6912a36bd9970d8b16e81b3e5d4276724a0ae",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -250,7 +259,7 @@
                         "reason": "Only operator-selected, validated local filesystem names reach these certification I/O calls. URL taints here represent network authority, not URL encoding; never use this boundary for request input or URL construction. Review on path or input-source changes.",
                         "security": {
                             "sanitizer": ".github/certification/cert-server.php",
-                            "sha256": "ffc915f1d91e4a0f8fe441f312a6912a36bd9970d8b16e81b3e5d4276724a0ae",
+                            "sha256": "9437ddbbec3897f0b931ec3a4245199c4cd5205740ed680cf371559b6dfdf1d8",
                             "tests": [
                                 "tests/Unit/CertificationPathBoundaryTest.php"
                             ]
@@ -295,6 +304,36 @@
                             "src/Request/Request.php"
                         ],
                         "reason": "Native types on BaseEmitter's two protected constants and Request's five public proxy flags reject valid 6.0.4 subclasses with untyped overrides. Keep both compatibility regressions and remove only at an explicitly breaking release or when Psalm supports this extension contract."
+                    },
+                    {
+                        "directive": "@psalm-taint-escape",
+                        "paths": [
+                            "src/Request/Core/UploadedFile.php"
+                        ],
+                        "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
+                        "security": {
+                            "sanitizer": "src/Request/Core/UploadedFile.php",
+                            "sha256": "579e7ce31e510ff5d279b44f7e197badb5ed639f3854a0232c2eea3c8f344b9c",
+                            "tests": [
+                                "tests/Unit/RequestTaintIsolationContractTest.php"
+                            ]
+                        },
+                        "taint": "file"
+                    },
+                    {
+                        "directive": "@psalm-taint-escape",
+                        "paths": [
+                            "src/Request/Core/UploadedFile.php"
+                        ],
+                        "reason": "Only verifiedSapiSource returns a native upload path after PHP's is_uploaded_file registry proves ownership; failed uploads return a constant empty string. No taint escape for caller paths, client filename, media type or other input.",
+                        "security": {
+                            "sanitizer": "src/Request/Core/UploadedFile.php",
+                            "sha256": "579e7ce31e510ff5d279b44f7e197badb5ed639f3854a0232c2eea3c8f344b9c",
+                            "tests": [
+                                "tests/Unit/RequestTaintIsolationContractTest.php"
+                            ]
+                        },
+                        "taint": "ssrf"
                     }
                 ]
             }

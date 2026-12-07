@@ -16,12 +16,12 @@ use Infocyph\Webrick\Constants\HttpMethodEnum;
  * @phpstan-type PcreEntry array{id:int,params:list<string>}
  * @phpstan-type PcreStep array{type:'pcre',regex:string,routes:array<string,PcreEntry>}
  * @phpstan-type FastDispatchStep array{regex:string,routes:array<string,PcreEntry>}
- * @phpstan-type FastDispatch array{segment:int,groups:array<array-key,list<FastDispatchStep>>}
+ * @phpstan-type FastDispatch array{nodes:list<array{segment:int,groups:array<array-key,int>}|array{steps:list<FastDispatchStep>}>}
  * @phpstan-type AllowedLiteralEntry array{regex:string,methods:list<string>}
  * @phpstan-type AllowedBucket array{type:'single',regex:string,methods:list<string>}|array{type:'literal',segment:int,groups:array<array-key,AllowedLiteralEntry>}|array{type:'fallback'}
  * @phpstan-type FallbackStep array{type:'fallback',segments:list<array<string,mixed>>,id:int}
  * @phpstan-type DynamicBucket array{steps:list<PcreStep|FallbackStep>,fast_dispatch?:FastDispatch}
- * @phpstan-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<string,DynamicBucket>>>,dynamic_allowed:array<int,array<string,AllowedBucket>>}
+ * @phpstan-type MatcherGroup array{routes:array<int,mixed>,static:array<string,array<string,int>>,static_allowed:array<string,list<string>>,dynamic:array<string,array<int,array<array-key,DynamicBucket>>>,dynamic_allowed:array<int,array<array-key,AllowedBucket>>}
  * @phpstan-type CompiledMatch int|array{0:int,1:array<string,string>}|MatchOutcome
  */
 final readonly class CompiledMatcherFastEngine
@@ -50,12 +50,17 @@ final readonly class CompiledMatcherFastEngine
             return $hit;
         }
 
+        if ($hostGroups === [] && $wildcardGroups === []) {
+            return MatchOutcome::notFound();
+        }
+
         [$count, $prefix] = self::pathShape($path);
-        $hit = $this->dynamic->matchGroups($hostGroups, $method, $path, $count, $prefix);
+        $segments = null;
+        $hit = $this->dynamic->matchGroups($hostGroups, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
-        $hit = $this->dynamic->matchGroups($wildcardGroups, $method, $path, $count, $prefix);
+        $hit = $this->dynamic->matchGroups($wildcardGroups, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
@@ -64,7 +69,6 @@ final readonly class CompiledMatcherFastEngine
         $skip = self::alreadyTestedMethods($method);
         self::collectCompiledStaticAllowed($hostGroups, $path, $skip, $allowed);
         self::collectCompiledStaticAllowed($wildcardGroups, $path, $skip, $allowed);
-        $segments = null;
         $this->dynamic->collectAllowedGroups($hostGroups, $path, $count, $prefix, $skip, $allowed, $segments);
         $this->dynamic->collectAllowedGroups($wildcardGroups, $path, $count, $prefix, $skip, $allowed, $segments);
 
@@ -83,21 +87,19 @@ final readonly class CompiledMatcherFastEngine
         string $method,
         string $path,
     ): int|array|MatchOutcome {
-        if ($hostGroup !== null) {
-            $hit = self::matchStaticRequested($hostGroup, $method, $path);
-            if ($hit !== null) {
-                return $hit;
-            }
+        $hit = self::matchStaticRequested($hostGroup, $method, $path)
+            ?? self::matchStaticRequested($wildcardGroup, $method, $path);
+        if ($hit !== null) {
+            return $hit;
         }
-        if ($wildcardGroup !== null) {
-            $hit = self::matchStaticRequested($wildcardGroup, $method, $path);
-            if ($hit !== null) {
-                return $hit;
-            }
+
+        if ($hostGroup === null && $wildcardGroup === null) {
+            return MatchOutcome::notFound();
         }
 
         [$count, $prefix] = self::pathShape($path);
-        $hit = $this->matchSingleDynamic($hostGroup, $wildcardGroup, $method, $path, $count, $prefix);
+        $segments = null;
+        $hit = $this->matchSingleDynamic($hostGroup, $wildcardGroup, $method, $path, $count, $prefix, $segments);
         if ($hit !== null) {
             return $hit;
         }
@@ -110,7 +112,6 @@ final readonly class CompiledMatcherFastEngine
         if ($wildcardGroup !== null) {
             self::collectCompiledStaticAllowedGroup($wildcardGroup, $path, $skip, $allowed);
         }
-        $segments = null;
         if ($hostGroup !== null) {
             $this->dynamic->collectAllowedGroup($hostGroup, $path, $count, $prefix, $skip, $allowed, $segments);
         }
@@ -184,21 +185,15 @@ final readonly class CompiledMatcherFastEngine
         return null;
     }
 
-    /** @param MatcherGroup $group */
-    private static function matchStaticMethod(array $group, string $method, string $path): ?int
+    /** @param MatcherGroup|null $group */
+    private static function matchStaticRequested(?array $group, string $method, string $path): ?int
     {
-        return $group['static'][$method][$path] ?? null;
-    }
-
-    /** @param MatcherGroup $group */
-    private static function matchStaticRequested(array $group, string $method, string $path): ?int
-    {
-        $hit = self::matchStaticMethod($group, $method, $path);
+        $hit = $group['static'][$method][$path] ?? null;
         if ($hit !== null || $method !== HttpMethodEnum::HEAD->value) {
             return $hit;
         }
 
-        return self::matchStaticMethod($group, HttpMethodEnum::GET->value, $path);
+        return $group['static'][HttpMethodEnum::GET->value][$path] ?? null;
     }
 
     /** @param array<string,bool> $allowed */
@@ -232,6 +227,7 @@ final readonly class CompiledMatcherFastEngine
     /**
      * @param MatcherGroup|null $hostGroup
      * @param MatcherGroup|null $wildcardGroup
+     * @param list<string>|null $segments
      * @return int|array{0:int,1:array<string,string>}|null
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
@@ -243,15 +239,16 @@ final readonly class CompiledMatcherFastEngine
         string $path,
         int $count,
         string $prefix,
+        ?array &$segments,
     ): int|array|null {
         if ($hostGroup !== null) {
-            $hit = $this->dynamic->matchRequested($hostGroup, $method, $path, $count, $prefix);
+            $hit = $this->dynamic->matchRequested($hostGroup, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }
         }
         if ($wildcardGroup !== null) {
-            $hit = $this->dynamic->matchRequested($wildcardGroup, $method, $path, $count, $prefix);
+            $hit = $this->dynamic->matchRequested($wildcardGroup, $method, $path, $count, $prefix, $segments);
             if ($hit !== null) {
                 return $hit;
             }

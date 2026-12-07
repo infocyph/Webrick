@@ -24,6 +24,8 @@ final readonly class ReleaseArtifactLoader
      * @throws \RuntimeException
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
+     * @throws \Infocyph\InterMix\Exceptions\ContainerException
+     * @throws \ReflectionException
      */
     public function load(
         ContainerBuilder $builder,
@@ -201,14 +203,13 @@ final readonly class ReleaseArtifactLoader
             throw new UnexpectedValueException('Coordinated release has invalid InterMix metadata.');
         }
 
-        foreach (['path', 'digest', 'graph', 'build', 'artifact'] as $field) {
-            if (!is_string($metadata[$field] ?? null)) {
-                throw new UnexpectedValueException("Coordinated release InterMix {$field} is invalid.");
-            }
-        }
-        foreach (['digest', 'graph', 'build'] as $field) {
-            $value = $metadata[$field] ?? null;
-            if (!is_string($value) || preg_match('/^[a-f0-9]{32}$/D', $value) !== 1) {
+        $path = $this->requiredString($metadata, 'path', 'InterMix');
+        $digest = $this->requiredString($metadata, 'digest', 'InterMix');
+        $graph = $this->requiredString($metadata, 'graph', 'InterMix');
+        $build = $this->requiredString($metadata, 'build', 'InterMix');
+        $artifact = $this->requiredString($metadata, 'artifact', 'InterMix');
+        foreach (['digest' => $digest, 'graph' => $graph, 'build' => $build] as $field => $value) {
+            if (preg_match('/^[a-f0-9]{32}$/D', $value) !== 1) {
                 throw new UnexpectedValueException("Coordinated release InterMix {$field} must be xxh128.");
             }
         }
@@ -219,12 +220,12 @@ final readonly class ReleaseArtifactLoader
         $skipped = $this->stringMap($metadata['skipped'] ?? null, 'InterMix skipped IDs');
 
         return [
-            'path' => $metadata['path'],
-            'digest' => $metadata['digest'],
+            'path' => $path,
+            'digest' => $digest,
             'source_sha256' => $sourceSha256,
-            'graph' => $metadata['graph'],
-            'build' => $metadata['build'],
-            'artifact' => $metadata['artifact'],
+            'graph' => $graph,
+            'build' => $build,
+            'artifact' => $artifact,
             'compiled' => $compiled,
             'skipped' => $skipped,
         ];
@@ -256,6 +257,20 @@ final readonly class ReleaseArtifactLoader
     private function readManifest(string $path): array
     {
         return $this->decodeJsonFile($path, 'Webrick coordinated release manifest');
+    }
+
+    /**
+     * @param array<array-key,mixed> $metadata
+     * @throws \UnexpectedValueException
+     */
+    private function requiredString(array $metadata, string $field, string $label): string
+    {
+        $value = $metadata[$field] ?? null;
+        if (!is_string($value)) {
+            throw new UnexpectedValueException("Coordinated release {$label} {$field} is invalid.");
+        }
+
+        return $value;
     }
 
     /**
@@ -308,15 +323,15 @@ final readonly class ReleaseArtifactLoader
         if (!is_array($metadata)) {
             throw new UnexpectedValueException('Coordinated release has invalid Webrick metadata.');
         }
-        foreach (['path', 'meta', 'digest', 'fingerprint'] as $field) {
-            if (!is_string($metadata[$field] ?? null)) {
-                throw new UnexpectedValueException("Coordinated release Webrick {$field} is invalid.");
-            }
-        }
-        if (preg_match('/^[a-f0-9]{32}$/D', $metadata['digest']) !== 1
-            || preg_match('/^[a-f0-9]{32}$/D', $metadata['fingerprint']) !== 1
-            || !is_int($metadata['routes'] ?? null)
-            || $metadata['routes'] < 0
+        $path = $this->requiredString($metadata, 'path', 'Webrick');
+        $meta = $this->requiredString($metadata, 'meta', 'Webrick');
+        $digest = $this->requiredString($metadata, 'digest', 'Webrick');
+        $fingerprint = $this->requiredString($metadata, 'fingerprint', 'Webrick');
+        $routes = $metadata['routes'] ?? null;
+        if (preg_match('/^[a-f0-9]{32}$/D', $digest) !== 1
+            || preg_match('/^[a-f0-9]{32}$/D', $fingerprint) !== 1
+            || !is_int($routes)
+            || $routes < 0
         ) {
             throw new UnexpectedValueException('Coordinated release has malformed Webrick artifact identity.');
         }
@@ -324,12 +339,12 @@ final readonly class ReleaseArtifactLoader
         $sourceSha256 = $this->optionalSourceSha256($metadata, 'Webrick');
 
         return [
-            'path' => $metadata['path'],
-            'meta' => $metadata['meta'],
-            'digest' => $metadata['digest'],
+            'path' => $path,
+            'meta' => $meta,
+            'digest' => $digest,
             'source_sha256' => $sourceSha256,
-            'fingerprint' => $metadata['fingerprint'],
-            'routes' => $metadata['routes'],
+            'fingerprint' => $fingerprint,
+            'routes' => $routes,
         ];
     }
 }

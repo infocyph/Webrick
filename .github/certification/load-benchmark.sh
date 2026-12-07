@@ -31,6 +31,8 @@ fi
 
 HARNESS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cert-server.php"
 mkdir -p "$RESULT_DIR"
+printf 'baseline_ref=%s\nbaseline_admission=%s\ncandidate_admission=%s\n' \
+    "${CERT_BASELINE_REF:-6.0.4}" "$BASELINE_ADMISSION" "$CANDIDATE_ADMISSION" > "$RESULT_DIR/reference-profile.txt"
 if [[ "${CERT_AA_CONTROL:-0}" == 1 ]]; then
     printf 'measurement=identical-source-aa\nsource_sha=%s\nbaseline_admission=%s\ncandidate_admission=%s\n' \
         "$(git -C "$BASELINE_ROOT" rev-parse HEAD)" "$BASELINE_ADMISSION" "$CANDIDATE_ADMISSION" \

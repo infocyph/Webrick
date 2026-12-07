@@ -1,10 +1,9 @@
 Upgrading from Webrick 6.0.4 to 6.1
 ===================================
 
-This guide documents the 6.1 release candidate on
-``feature/risk-admission``. It does **not** claim a released 6.1 tag.
-Do not activate the candidate in production until every mandatory quality
-and full runtime performance certification passes at the final source SHA.
+This is historical migration guidance for Webrick 6.1. For the current
+6.2 line, continue with :doc:`upgrading-6.1-to-6.2`, including its explicit
+runtime, cache-format and hash compatibility requirements.
 
 Supported installation and dependencies
 ---------------------------------------
@@ -105,14 +104,9 @@ Rolling deployment and rollback
    manifest and verified source SHA-256 identities.
 2. Run PHPForge, PHPStan, Psalm, unit/integration tests, security checks, Sphinx,
    no-development-dependency consumer tests and direct runtime protocol tests.
-3. Complete final performance certification on the exact candidate SHA.
-   ``Webrick 6.1 — Full Runtime Release Acceptance`` runs on changes to source,
-   tests and certification inputs on ``feature/risk-admission``. It can also
-   be dispatched manually. The nine ordinary routes retain the 2% RPM and
-   15% p99 limits. All workloads retain response and lifecycle validation,
-   applicable latency ceilings and the 32-MiB RSS budget. Live protocol checks
-   and the 30-minute soak remain required. ``Security & Standards`` runs the
-   full PHPForge benchmark matrix on PRs from ``feature/risk-admission``.
+3. Complete the applicable quality and runtime acceptance checks for the
+   exact version being deployed. For the current workflow and thresholds,
+   consult :doc:`../advanced/testing`.
 4. Drain current PHP-FPM or Runwire workers, switch the active application
    symlink/route to the prebuilt release, restart workers as appropriate for
    OPcache settings and verify health, metrics and transport behavior.

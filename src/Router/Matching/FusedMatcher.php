@@ -19,7 +19,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
     use MatcherCacheLifecycleTrait;
     use MatcherFactoryTrait;
 
-    private const int INDEX_CACHE_VERSION = 16;
+    private const int INDEX_CACHE_VERSION = 19;
 
     /** @var array<string,array{0:string,1:?string}> */
     private array $alias = [];
@@ -51,8 +51,8 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
 
     private function __construct()
     {
-        $this->engine = new CompiledMatcherEngine();
         $this->fastEngine = new CompiledMatcherFastEngine();
+        $this->engine = new CompiledMatcherEngine($this->fastEngine);
         $this->index = new CanonicalMatcherIndex();
     }
 
@@ -88,6 +88,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         if ($this->canBootFromCache()) {
             $this->loadCacheBlob();
             $this->selectFastDefaultGroup();
+            $this->index = new CanonicalMatcherIndex();
             $this->finalized = true;
 
             return;
@@ -101,6 +102,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         }
         $this->compiledHosts ??= $this->compileHosts();
         $this->selectFastDefaultGroup();
+        $this->index = new CanonicalMatcherIndex();
         $this->finalized = true;
     }
 
@@ -199,10 +201,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
      */
     private function compileHosts(): array
     {
-        $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-
-        return CompactMatcherIndexValidator::validateHosts($compact);
+        return new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
     }
 
     /**
@@ -218,9 +217,7 @@ final class FusedMatcher extends AbstractMatcher implements MatcherInterface
         }
 
         $compiled = new CompiledMatcherIndexCompiler()->compile($this->index->hosts());
-        $compact = CompiledMatcherIrCompactor::compactHosts($compiled);
-        $hosts = MatcherCachePayloadNormalizer::normalize($compact);
-        $hosts = CompactMatcherIndexValidator::validateHosts($hosts);
+        $hosts = CompactMatcherIndexValidator::validateHosts(MatcherCachePayloadNormalizer::normalize($compiled));
         $middleware = matcher_normalize_middleware_requirements(array_keys($this->middlewareRequirements));
         $hash = $this->cacheHash($hosts, $this->alias, $middleware);
         $php = "<?php\nreturn [\n"

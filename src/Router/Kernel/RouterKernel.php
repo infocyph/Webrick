@@ -166,10 +166,6 @@ final readonly class RouterKernel
             [Request::class => $request],
         );
 
-        if (!$result instanceof Response) {
-            throw new \RuntimeException('Request scope callback must return Response.');
-        }
-
         return $request->getMethod() === HttpMethodEnum::HEAD->value
             ? self::headResponse($result)
             : $result;
