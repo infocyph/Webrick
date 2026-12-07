@@ -307,8 +307,8 @@ return $responseAdapter->fromWebrick($webrickResponse);
 ```
 
 The host remains responsible for its application lifecycle, container,
-configuration, logging and final response emission. Foundation/Infbyte consumer
-acceptance is tested without making either project a Webrick dependency.
+configuration, logging and final response emission. Application-level acceptance
+belongs to the consuming framework; Webrick qualification runs independently.
 
 ## Benchmarks
 
@@ -321,9 +321,12 @@ throughput, not isolated microbenchmark wins. Runtime bridge microbenchmarks are
 diagnostics, not an end-to-end throughput claim. Routine PR CI runs QA,
 static/security analysis, functional integration, harness self-tests and
 package checks. Security & Standards runs on ordinary pull requests,
-main/master pushes, schedules and manual dispatch. Timed PHPForge benchmarks,
-HTTP A/B, A/A and extended soak are deferred; dedicated performance workflows
-are retained for explicit manual dispatch. Functional integration remains active.
+main/master pushes, schedules and manual dispatch. Timed PHPForge benchmarks
+are not part of routine PR CI. Dedicated qualification refs launch standalone
+routing, source-identical A/A, and full A/B acceptance with live HTTP/1.1 and
+HTTP/2 checks, a 30-minute soak and all three matcher comparisons. Full release
+acceptance requires successful ordinary checks and passing runtime budgets;
+application-framework readiness is outside this library's qualification.
 
 ## Security
 

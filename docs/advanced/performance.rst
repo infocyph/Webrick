@@ -119,7 +119,7 @@ Use these route-count bands only as **benchmarking heuristics**, not hard switch
      - Generated is a strong warm-latency candidate for simple/static/distinct route sets and should be benchmarked early when matcher latency matters.
    * - **1,000–1,500**
      - Benchmark Fused and Generated
-     - In the current synthetic cache envelope Generated materially beat Fused throughout this band; real topology still decides the winner.
+     - In the historical synthetic cache envelope Generated materially beat Fused throughout this band; real topology still decides the winner.
    * - **1,500–2,250**
      - Explicit crossover zone
      - Generated reached near parity with Fused around 1,750–2,000 routes. Measure both rather than selecting from route count alone.
@@ -133,7 +133,7 @@ Use these route-count bands only as **benchmarking heuristics**, not hard switch
      - Benchmark Fused and Sharded
      - Fused favors fully resident low-latency dispatch; Sharded favors lazy startup and bounded loaded state.
 
-Generated is therefore a **small-to-medium/simple-topology specialization**, not merely a sub-100-route matcher. In the current PHP 8.4.25 synthetic cache envelope (OPcache disabled), Generated remained clearly ahead through roughly **1,500 routes** and reached near parity around **1,750–2,000 routes**. Fused became the generally safer warm-latency choice from roughly **2,250 routes onward**.
+Generated is therefore a **small-to-medium/simple-topology specialization**, not merely a sub-100-route matcher. In the historical PHP 8.4.25 synthetic cache envelope (OPcache disabled), Generated remained clearly ahead through roughly **1,500 routes** and reached near parity around **1,750–2,000 routes**. Fused became the generally safer warm-latency choice from roughly **2,250 routes onward**.
 
 That crossover is deliberately not encoded as an automatic matcher switch. Generated produced non-monotonic isolated results around 3,500 and 4,500 routes, demonstrating that generated control-flow shape matters as much as raw route count. At 5,000 routes the same envelope hit a severe generated-code cliff: median warm dispatch was about **69.001 µs** for Generated versus **1.745 µs** for Fused, while the Generated cache artifact was about **26.04 MB** versus **9.76 MB** for Fused.
 

@@ -60,26 +60,24 @@ cancellation assertions. Harness correctness self-tests run as part of ordinary 
 benchmarks. Security & Standards also runs on main/master pushes, schedules
 and manual dispatch. PHPForge timing benchmarks are deferred.
 
-Timed runtime certification, A/A measurement and extended soak are deferred.
-Functional playground qualification remains available. To run playground matrices,
-advance the isolated
-qualification/webrick-smoke, qualification/webrick-routing or
-qualification/webrick-http branch to a reviewed candidate SHA (23, 99 or 96
-tuples respectively). Webrick's HTTP matrix retains every browser policy,
-browser-file, browser, transfer and transfer-cleanup host/matcher combination.
-The 62 Foundation-owned readiness tuples (36 database-session, 12 OAuth and
-14 application HTTP) remain in the original playground inventory and belong
-to Foundation's qualification, not Webrick's release gate. No workload
-assertions are modified, and historical failures remain recorded. Webrick's
-independent extended runtime soak remains available for later measurement. Candidate archives are installed
-through Composer, not by modifying vendor files.
+Dedicated qualification is separate from ordinary PR checks. Advance
+``qualification/webrick-routing`` to the reviewed candidate SHA for all 99
+standalone routing tuples. The frozen fixture assertions run against a
+Composer-installed candidate archive with Runwire 4.0.1 or later and supported
+CacheLayer and Pathwise versions. The setup explicitly rejects an installed
+Foundation package. Application HTTP readiness, session storage and compiled
+application bootstrap belong to the consuming application and are not part of
+Webrick's release gate. The original application inventory and historical
+failure evidence remain in the external playground.
 
-When timing certification is resumed, manually dispatch Webrick — Full
-Runtime Release Acceptance on the reviewed candidate when the workflow is
-registered. It requires successful exact-candidate ordinary PR checks before
-measuring. Source-identical A/A diagnostics are also manual-only and do not
-gate A/B. All thresholds below remain unchanged;
-a pending or failing measurement is not evidence of a pass.
+Advance ``qualification/webrick-aa`` for source-identical measurement control
+and ``qualification/webrick-release`` for full A/B acceptance, live HTTP/1.1
+and HTTP/2, all three matcher comparisons and the 30-minute worker soak.
+The timing workflows also support explicit manual dispatch. Full acceptance
+requires successful ordinary checks at the exact candidate SHA. A/A is an
+independent measurement-quality diagnostic, not a substitute for A/B.
+All budgets and correctness assertions remain unchanged; a pending or failing
+measurement is not evidence of a pass.
 
 The ``.github/certification/load-benchmark.sh`` harness measures nine
 unprotected routing workloads, one optional admission workload and six
@@ -176,13 +174,14 @@ against corrected main; it does not certify unpatched main. Once main contains a
 recognized correction, no patch is applied. Any other adapter revision requires
 review and renewed pins. Dependency equivalence and every existing correctness,
 worker-lifecycle and performance assertion remain mandatory within an explicitly
-launched certification run. Timed qualification is currently deferred.
+launched certification run. Routine PRs do not start timed qualification.
 
 The reviewed post-migration reference is the green B12d commit
 ``8c6cf8cd669623e9fe127c3752f247a6db7e2809``. It has identical runtime,
 admission and Composer requirements to the pre-optimization candidate. The
-same-runtime profile requires distinct source revisions, identical manifests
-and identical complete resolved Composer locks, and publishes lock hashes.
+same-runtime profile requires distinct source revisions, identical dependency
+manifests (apart from the explicitly reviewed source-bound sanitizer evidence
+fields) and identical complete resolved Composer locks, and publishes lock hashes.
 It measures regression relative to that reference, not a claim of equivalence
 with a published historical release. Unreviewed reference selection is rejected.
 
