@@ -165,6 +165,15 @@ jobs:
             autoload:{"psr-4":{"Experiment\\":"lab/"}}
           }' > "$project/composer.json"
           cp qa/workloads/{ecosystem-cache-atomic.php,ecosystem-cache-contracts.php,ecosystem-http-policy-contracts.php,ecosystem-webrick.php,ecosystem-runtime.php,ecosystem-route-boundaries.php,ecosystem-route-signatures.php,LabAttributeController.php,LabRouteMarker.php} "$project/lab/"
+          # Preserve the pinned race helper without loading unrelated security workloads.
+          python3 - "$project/lab/race-helper.php" <<'PY'
+          import sys
+          from pathlib import Path
+          source = Path("qa/workloads/ecosystem-security.php").read_text()
+          start = source.index("function parallelRace(")
+          end = source.index("\nfunction cacheRaceWorkload(", start)
+          Path(sys.argv[1]).write_text("<?php\ndeclare(strict_types=1);\n\n" + source[start:end].rstrip() + "\n")
+          PY
           cat > "$project/lab/webrick-routing.php" <<'PHP'
           <?php
           declare(strict_types=1);
@@ -199,6 +208,7 @@ jobs:
               return $path;
           }
           
+          require __DIR__ . '/race-helper.php';
           require __DIR__ . '/ecosystem-cache-atomic.php';
           require __DIR__ . '/ecosystem-cache-contracts.php';
           require __DIR__ . '/ecosystem-http-policy-contracts.php';
