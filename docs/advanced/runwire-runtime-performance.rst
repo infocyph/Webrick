@@ -83,4 +83,91 @@ For the historical Runwire 2.1 adapter review (not current Runwire 4 certificati
 Current release qualification
 -----------------------------
 
-The historical microbenchmark values above do not establish current Runwire 4 throughput or p99. Hosted full runtime certification is a separate required release gate after ordinary QA passes. The reviewed same-runtime reference uses the same admission implementation and identical resolved Composer locks; the historical 6.0.4 comparison has a separate legacy reference profile. Record exact source revisions and measured dependency locks. See :doc:`testing` for the dedicated measurement workflows and budgets.
+The December 7, 2026 qualified source ``7ab13e4`` passed A/A and full A/B
+acceptance using PHP 8.5.13, Runwire 4.0.1, InterMix 11.3, identical
+Composer locks and GitHub-hosted Ubuntu runners. The HTTP reference was
+``8c6cf8c``, not the published 6.0.4 tag. Eight crossed trial pairs per
+workload/concurrency yielded 1,024 validated measurement rows per runtime.
+Concurrency levels were 1, 5, 20 and 50. The SAPI lane used Nginx and a
+two-worker PHP-FPM pool; the Runwire lane used native HTTP workers.
+
+.. list-table:: Ordinary HTTP workloads at 50 concurrent connections
+   :header-rows: 1
+
+   * - Workload
+     - SAPI RPM
+     - SAPI p99 (ms)
+     - Runwire RPM
+     - Runwire p99 (ms)
+   * - Static
+     - 71099
+     - 43.77
+     - 646996
+     - 4.93
+   * - Dynamic
+     - 70308
+     - 44.25
+     - 614625
+     - 5.20
+   * - JSON
+     - 67375
+     - 46.12
+     - 528617
+     - 6.04
+   * - Stream
+     - 70450
+     - 44.49
+     - 517782
+     - 6.15
+   * - Upload
+     - 63892
+     - 48.80
+     - 410491
+     - 8.14
+   * - 404
+     - 69628
+     - 44.67
+     - 589448
+     - 5.38
+   * - 405
+     - 69277
+     - 44.83
+     - 573030
+     - 5.54
+   * - File
+     - 64942
+     - 47.71
+     - 388254
+     - 8.48
+   * - Range
+     - 64824
+     - 48.04
+     - 376259
+     - 8.79
+
+Across 36 ordinary comparisons per runtime, median successful-throughput
+improvement was 1.89% (SAPI) and 0.86% (Runwire); median p99 improvement was
+1.93% and 1.08%. Worst Runwire ordinary throughput regression was 0.16% and
+worst p99 regression 3.97%; all SAPI ordinary throughput and p99 comparisons
+improved. Maximum measured RSS increase across all workloads was 0.32 MiB
+(SAPI) and 0.27 MiB (Runwire). The unchanged 2% throughput, 15% p99 and
+32 MiB RSS gates passed. Relative protected-route/stress results are
+diagnostic; their correctness and absolute safety limits also passed.
+
+The 30-minute persistent-worker soak completed 3,285 cycles and 328
+deliberate cancellation probes, with two planned recycles and zero
+unexpected unhealthy, restart or exit events. Runtime memory went from
+14 to 18 MiB; process-tree RSS from 130,000 to 141,836 KiB. Final queued
+bytes and rejected requests were zero. These values are from the soak
+summary and do not imply zero memory growth or universal production limits.
+
+Evidence: `full A/B run <https://github.com/infocyph/Webrick/actions/runs/47735997478>`__,
+`A/A run <https://github.com/infocyph/Webrick/actions/runs/47735993391>`__,
+`SAPI results <https://github.com/infocyph/Webrick/actions/runs/47735997478/artifacts/16027291370>`__,
+`Runwire results <https://github.com/infocyph/Webrick/actions/runs/47735997478/artifacts/16027510753>`__,
+and `soak evidence <https://github.com/infocyph/Webrick/actions/runs/47735997478/artifacts/16025736603>`__.
+
+Absolute RPM and p99 are workload- and hardware-specific, and cross-runtime
+ratios are descriptive of these hosted configurations only. Matcher
+microbenchmarks are distinct from application throughput. See :doc:`testing`
+for the measurement workflows, budgets and provenance rules.

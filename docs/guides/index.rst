@@ -10,6 +10,7 @@ What’s inside
 - **Attribute Routes** — Co‑locate route metadata with your handlers using PHP attributes.
 - **Responses & Negotiation** — Let Webrick pick the right ``Content-Type``, stream data and cooperate with ETags/compression.
 - **Error Rendering** — Let framework failures throw, then shape final HTTP output at the kernel boundary.
+- **Migration** — :doc:`upgrading-6.0-to-6.1` covers current matcher cache formats, runtime compatibility, hash migration and coordinated worker activation.
 
 When to use guides vs reference
 -------------------------------

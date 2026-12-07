@@ -25,7 +25,8 @@ runtime from an environment string.
 
 ### Highlights
 
-- Three measured matcher modes: Fused as the general default, Generated as a low-thousands/simple-topology specialization, and Sharded for lazy cache residency.
+- Three matcher modes: Fused for general production, Generated for measured topology-specific wins, and Sharded for lazy cache residency.
+- Direct compact route indexes, adaptive multi-level literal discrimination and specialized Generated lookup tables for large disjoint dynamic route families, with order-preserving fallback for complex constraints.
 - Explicit match outcomes for FOUND / 404 / 405 / automatic OPTIONS handling.
 - Lazy request promotion and capability-driven compiled dispatch.
 - Native string and file response bodies; stream objects only at interop boundaries.
@@ -62,9 +63,11 @@ Use it only when an application chooses a CacheLayer-backed PSR-6 store or
 atomic-counter adapter. Webrick core does not initialize CacheLayer. Webrick 6
 tests the optional integration against CacheLayer 4.x; response-cache, throttle,
 and encrypted-cookie backing namespaces were versioned for the major upgrade.
-The response-cache namespace is versioned to v7 for unambiguous variant
-encoding. The throttle counter namespace is versioned to v5 to isolate scope
-and identity boundaries; coordinate worker upgrades because counters restart.
+Response-cache v7 and throttle v5 use SHA3-256 identities; existing cache
+entries are not reused and active throttle windows reset. Masked CSRF proofs
+now use HMAC-SHA3-256 exclusively; refresh previously issued SHA-256 proofs.
+Raw CSRF tokens are unchanged. Coordinate worker upgrades and rebuild matcher
+caches before activation.
 
 Runwire also remains optional. The native Runwire 4 bridge supports HTTP/1.1 and HTTP/2; HTTP/3 is outside its supported Webrick integration scope. A host that selects the Runwire runtime bridge
 provides a compatible Runwire 4.0.1+ installation; ordinary Webrick/SAPI use and
@@ -340,5 +343,12 @@ auditing, architecture checks and release-readiness gates.
 ## Documentation
 
 Full documentation: https://docs.infocyph.com/projects/webrick/
+
+The [December 2026 qualification](https://github.com/infocyph/Webrick/actions/runs/47735997478)
+passed the full HTTP regression budgets and 30-minute worker soak. Its 4,096-route
+homogeneous dynamic fixture demonstrates substantial matcher-level gains; these
+are topology-specific measurements, not universal application speedups. See the
+matcher and runtime performance guides for reproducible figures and migration
+requirements.
 
 Webrick is MIT licensed. See [LICENSE](LICENSE).

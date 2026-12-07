@@ -20,7 +20,7 @@ Comparison
 
    * - Matcher
      - Artifact
-     - Webrick 5 role
+     - Production role
      - Approximate measured guidance
    * - ``FusedMatcher``
      - One PHP file
@@ -56,7 +56,7 @@ Route-count quick guide
      - Start Fused when topology is unknown; benchmark Generated early when matcher latency is important.
    * - **1,000–1,500**
      - Strong and predictable.
-     - Current synthetic envelope materially favored Generated throughout this band.
+     - Historical synthetic envelope materially favored Generated throughout this band.
      - Usually unnecessary unless startup pressure is unusual.
      - Benchmark Fused and Generated on the real route set.
    * - **1,500–2,250**
@@ -237,7 +237,7 @@ Verification spends extra work while loading the cache. Route caches remain trus
 Recommendation
 --------------
 
-- Start with **``FusedMatcher`` at any route count** when the application's topology has not yet been measured. It remains Webrick 5's canonical general-production baseline.
+- Start with **``FusedMatcher`` at any route count** when the application's topology has not yet been measured. It remains the canonical general-production baseline.
 - For simple/static/distinct applications up to roughly **1,500 routes**, benchmark **``GeneratedMatcher`` seriously**; the historical synthetic envelope materially favors it in that range. Treat roughly **1,500–2,250** as a crossover zone and measure both.
 - From roughly **2,250 routes onward**, Fused is the generally safer warm-latency/artifact choice, while Generated remains available only when representative application measurements prove an exception. Do not auto-select by route count.
 - Around several thousand routes, especially **~5,000+**, evaluate **``ShardedMatcher``** when cold boot or loaded working set is a material constraint. Around **10,000+**, a Fused-versus-Sharded deployment benchmark is recommended.
@@ -255,12 +255,68 @@ duplicate tuples retain ordered branches. The generated-code representation
 remains independent of compact matcher IR. Rebuild generated artifacts to
 receive these build-time optimizations.
 
-A same-run PHP 8.5 benchmark of one homogeneous 4,096-route family measured
-the Generated hit at approximately 0.75 microseconds after specialization,
-versus 21.63 microseconds immediately before it. This is topology-specific
-microbenchmark evidence, not a general route-count crossover or HTTP
-throughput guarantee. Fused remains the general default; measure actual
-application topology and artifact footprint.
+Final measured matcher profile
+------------------------------
+
+The December 7, 2026 qualification at source ``7ab13e4`` includes six
+same-run matcher comparison jobs, at 100, 1,000 and 10,000 routes against
+two earlier implementations. The PHP 8.5 measurements below are median
+warm matching time in microseconds (lower is better), from the pre-B39
+comparison jobs, with four samples per side.
+
+.. list-table:: Warm matching (historical pre-B39 reference to qualified candidate)
+   :header-rows: 1
+
+   * - Routes
+     - Fused
+     - Generated
+     - Sharded
+   * - 100
+     - 0.867 → 0.918
+     - 0.349 → 0.342
+     - 1.094 → 1.087
+   * - 1,000
+     - 0.912 → 0.934
+     - 0.599 → 0.648
+     - 1.187 → 1.165
+   * - 10,000
+     - 0.777 → 0.796
+     - 19.320 → 8.757
+     - 0.899 → 0.913
+
+The homogeneous 4,096-route dense fixture is a separate microbenchmark.
+The mean of the two modal hit-latency estimates per side was:
+
+.. list-table:: Dense dynamic hit latency (microseconds)
+   :header-rows: 1
+
+   * - Matcher
+     - Pre-B39
+     - Qualified candidate
+   * - Fused
+     - 113.06
+     - 1.988
+   * - Generated
+     - 1605.25
+     - 0.641
+   * - Sharded
+     - 112.62
+     - 2.071
+
+The separate immediate pre-specialization comparison measured Generated
+at 21.12 → 0.75 microseconds (about 28.1 times faster). Independent jobs
+run on different hosted runners, so do not combine their absolute
+latencies into a single ratio. All are topology-specific, not a universal
+route-count crossover or HTTP throughput guarantee. In particular, ordinary
+warm results include small slowdowns, and the 10,000-route Generated
+artifact is still considerably larger than Fused. Fused remains the
+general default.
+
+The complete evidence is in the
+`December 2026 qualification run <https://github.com/infocyph/Webrick/actions/runs/47735997478>`__.
+The compiler preserves route identity, named parameters, method semantics,
+host selection and order-sensitive fallbacks. No extra native dependency
+or restriction on callable/regex constraints is needed.
 
 Future investigation: optional native acceleration
 --------------------------------------------------

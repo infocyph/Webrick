@@ -419,7 +419,7 @@ Application
 - ☐ Open redirect protection enabled
 - ☐ SQL injection prevention (prepared statements)
 - ☐ XSS prevention (output encoding)
-- ☐ CSRF tokens for state-changing operations
+- ☐ CSRF tokens for state-changing operations; refresh previously issued SHA-256 masked proofs after the HMAC-SHA3-256-only migration
 
 Authentication
 ~~~~~~~~~~~~~~

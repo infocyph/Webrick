@@ -1,5 +1,5 @@
-Upgrading from Webrick 6.0.4 to 6.1
-===================================
+Upgrading from Webrick 6.0 or 6.1
+==================================
 
 This guide records migration requirements from Webrick 6.0.4 and 6.1 to the
 current library source, including the later production remediation changes.
@@ -125,10 +125,22 @@ No rollout should depend on a green analysis-only CI result while required
 performance or security acceptance is missing. Retain the prior release and
 operational evidence until the new generation has been proven healthy.
 
-Hash migration
---------------
+Matcher, runtime and hash migration
+-----------------------------------
 
-Rebuild Sharded route caches (format 22) before activation. Response caching uses
+Rebuild Fused (format 19) and Sharded (format 22) route caches before
+activation. Rebuild Generated artifacts too to benefit from adaptive and
+dense-family specialization, even though their cache format is unchanged.
+Sharded uses length-framed XXH128 filename identities and rejects duplicate
+filenames during generation. Unknown host/bucket pairs do not populate
+request-derived caches. Route parameter/method/constraint contracts remain
+unchanged.
+
+Direct Workerman support has been removed; use a supported Runwire driver
+or SAPI. Runwire HTTP/3 is outside the integration contract; HTTP/1.1 and
+HTTP/2 remain supported. No native matcher extension is required.
+
+Hash migration: Response caching uses
 SHA3-256 and the ``webrick.hr.v7.`` namespace; old disposable entries are not
 reused. Webrick masked CSRF proofs use HMAC-SHA3-256 exclusively. Previously
 issued SHA-256 masked proofs are rejected; clients must refresh their forms or

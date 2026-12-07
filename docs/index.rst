@@ -7,12 +7,12 @@ What you get
 ------------
 
 - Routing: named routes, groups, domains, resources, constraints and attribute discovery.
-- Matchers: Fused as the general production default, Generated for benchmark-proven simple-route wins into the low thousands, and Sharded for large cold-start/working-set tradeoffs.
+- Matchers: Fused as the general production default, Generated for measured topology-specific wins, and Sharded for cold-start/working-set tradeoffs. Fused and Sharded share a compact compiled index; all three support adaptive literal discrimination. Generated specializes eligible large homogeneous families with direct tuple lookup without restricting complex-route semantics.
 - Signed URLs: relative or absolute signing, TTL or explicit expiry, ignored query parameters and key rotation.
 - Error boundary: typed HTTP exceptions, negotiated error rendering and an optional process-level ``PhpErrorBridge``.
 - Middleware: explicit pre-global/post-global stacks, aliases, tagged application middleware and compiled execution plans.
 - Representation policies: negotiation, compression, conditional validators, response caching and Vary handling.
-- Security and admission: gateway hardening, request limits, CORS/security policies, signed URL verification, atomic throttling, optional encrypted cookies and route-specific host-owned risk decisions.
+- Security and admission: gateway hardening, request limits, CORS/security policies, signed URL verification, atomic throttling, optional encrypted cookies and route-specific host-owned risk decisions. Sharded lookup is restricted to known registered identities; response-cache/throttle keys and masked CSRF proofs use SHA3-256-based cryptographic hashing.
 - Operations: request-local telemetry, maintenance mode, explicit input transformation and development-only response linting.
 - Requests: typed route bindings, negotiated body parsing, uploaded files and bounded native Runwire multipart decoding with a raw-stream opt-out.
 - Responses: JSON, plaintext, redirects, streaming, ranged files/downloads and views.
