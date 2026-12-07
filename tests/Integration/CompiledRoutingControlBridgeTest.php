@@ -576,6 +576,7 @@ final class CompiledRoutingControlBridgeTest extends TestCase
                         'name' => '123',
                         'aliases' => ['456'],
                     ]);
+                    $registrar->get('/integer/{id:int}', static fn(int $id): Response => Response::plaintext((string) $id, 200));
                     $registrar->get('/scoped', CompiledFastPathScopedHandler::class);
                 },
                 environment: 'production',
@@ -640,6 +641,13 @@ final class CompiledRoutingControlBridgeTest extends TestCase
             self::assertSame(0, CompiledFastPathScopeProbe::leaveCount());
             self::assertSame('/arg/42', UrlGeneratorRegistry::get()->urlFor('123', ['id' => '42']));
             self::assertSame('/arg/42', UrlGeneratorRegistry::get()->urlFor('456', ['id' => '42']));
+
+            $integer = $kernel->handle(Request::fake(uri: 'http://localhost/integer/' . PHP_INT_MAX));
+            self::assertSame((string) PHP_INT_MAX, (string) $integer->getBody());
+            $overflow = $kernel->handle(Request::fake(uri: 'http://localhost/integer/' . PHP_INT_MAX . '0'));
+            self::assertSame(400, $overflow->getStatusCode());
+            self::assertSame('no-store', $overflow->getHeaderLine('Cache-Control'));
+            self::assertSame(0, CompiledFastPathScopeProbe::leaveCount());
 
             $scoped = $kernel->handle(Request::fake(uri: 'http://localhost/scoped'));
             self::assertSame(CompiledFastPathScopedMarker::class, (string) $scoped->getBody());

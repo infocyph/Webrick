@@ -6,6 +6,7 @@ namespace Infocyph\Webrick\Router\Dispatch;
 
 use Closure;
 use Infocyph\InterMix\DI\RuntimeContainerInterface;
+use Infocyph\Webrick\Exceptions\HttpException;
 use Infocyph\Webrick\Request\Request;
 use Infocyph\Webrick\Response\Response;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
@@ -40,6 +41,7 @@ final class Dispatcher
 
     /**
      * @param array<string,mixed> $vars
+     * @throws HttpException
      * @throws \UnexpectedValueException
      * @throws \InvalidArgumentException
      * @throws \Psr\Container\ContainerExceptionInterface
@@ -201,6 +203,7 @@ final class Dispatcher
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
+     * @throws HttpException
      */
     private function dispatchFinal(mixed $handler, Request $request): Response
     {
@@ -256,6 +259,7 @@ final class Dispatcher
     /**
      * @param array<string,mixed> $arguments
      * @throws \InvalidArgumentException
+     * @throws HttpException
      */
     private function invokeBoundHandler(callable $handler, array $arguments): mixed
     {
@@ -296,6 +300,7 @@ final class Dispatcher
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
+     * @throws HttpException
      */
     private function invokeInstanceMethod(string $class, string $method, array $callArgs): mixed
     {
@@ -313,6 +318,7 @@ final class Dispatcher
      * @throws \Psr\Container\ContainerExceptionInterface
      * @throws \Psr\Container\NotFoundExceptionInterface
      * @throws \UnexpectedValueException
+     * @throws HttpException
      */
     private function invokeRouteHandler(mixed $handler, array $callArgs): mixed
     {

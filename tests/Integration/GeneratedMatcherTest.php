@@ -18,6 +18,7 @@ use Infocyph\Webrick\Router\Matching\ShardedMatcher;
 use Infocyph\Webrick\Router\Route\CompiledRoute;
 use Infocyph\Webrick\Router\Route\Route;
 use Infocyph\Webrick\Support\RouteCache;
+use Symfony\Component\Process\Process;
 
 dataset('cached matcher modes', [
     'sharded' => ['sharded', static fn(): MatcherInterface => ShardedMatcher::make()],
@@ -540,7 +541,7 @@ test('stale cache formats fail clearly in every matcher mode', function (
 
         if ($mode === 'sharded') {
             $pointer = $cache . DIRECTORY_SEPARATOR . '__current';
-            if (is_link($pointer)) {
+            if (is_link($pointer) || is_file($pointer)) {
                 unlink($pointer);
             }
         }
@@ -582,6 +583,46 @@ test('sharded generation activation rejects the previous filename format before 
         $reader = ShardedMatcher::make()->enableCache($cache);
         expect(static fn(): bool => $reader->canBootFromCache())
             ->toThrow(RuntimeException::class, 'Stale');
+    } finally {
+        RouteCache::clear([
+            'matcher' => 'sharded',
+            'cache' => $cache,
+            'aggressive' => true,
+        ]);
+    }
+});
+
+test('sharded warmup publishes successive generations without symlink support', function (): void {
+    $cache = cachedMatcherPath('webrick-no-symlink', 'sharded');
+
+    try {
+        $process = new Process([
+            PHP_BINARY,
+            '-d',
+            'disable_functions=symlink',
+            '-r',
+            <<<'PHP'
+                require $argv[1];
+                use Infocyph\Webrick\Router\Matching\ShardedCacheGeneration;
+
+                foreach (['first', 'second'] as $middleware) {
+                    [$generation, $directory] = ShardedCacheGeneration::create($argv[2]);
+                    if (!mkdir($directory)) {
+                        throw new RuntimeException('Unable to create the generation fixture.');
+                    }
+                    ShardedCacheGeneration::publish($argv[2], 22, $generation, [$middleware]);
+                    if (ShardedCacheGeneration::resolve($argv[2], 22) !== $directory
+                        || ShardedCacheGeneration::middlewareRequirements($argv[2], 22) !== [$middleware]) {
+                        throw new RuntimeException('The newly published cache generation is unavailable.');
+                    }
+                }
+                PHP,
+            dirname(__DIR__, 2) . '/vendor/autoload.php',
+            $cache,
+        ], timeout: 10);
+        $process->run();
+
+        expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
     } finally {
         RouteCache::clear([
             'matcher' => 'sharded',

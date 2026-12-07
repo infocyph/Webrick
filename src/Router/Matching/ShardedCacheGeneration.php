@@ -70,28 +70,21 @@ final class ShardedCacheGeneration
     public static function publish(string $cacheDir, int $version, string $generation, array $middleware): void
     {
         self::writeMetadata($cacheDir, $version, $generation, $middleware);
-        $php = "<?php\nreturn [\n"
-            . "    '_version' => {$version},\n"
-            . "    '_generation' => " . \var_export($generation, true) . ",\n"
-            . "    '_middleware' => " . \var_export($middleware, true) . ",\n"
-            . "];\n";
+        $pointer = $cacheDir . \DIRECTORY_SEPARATOR . self::POINTER;
+        $temporary = self::stagePointer($pointer, $generation);
 
-        matcher_write_validated_atomic_php_file(
-            self::manifestPath($cacheDir),
-            $php,
-            static function (array $blob) use ($generation, $middleware, $version): void {
-                if (($blob['_version'] ?? null) !== $version) {
-                    throw new \UnexpectedValueException('Generated sharded manifest has an invalid format version.');
-                }
-                if (($blob['_generation'] ?? null) !== $generation) {
-                    throw new \UnexpectedValueException('Generated sharded manifest has an invalid generation.');
-                }
-                if (($blob['_middleware'] ?? null) !== $middleware) {
-                    throw new \UnexpectedValueException('Generated sharded manifest has invalid middleware metadata.');
-                }
-            },
-        );
-        self::publishPointer($cacheDir, $generation);
+        try {
+            self::writeManifest($cacheDir, $version, $generation, $middleware);
+
+            // Without an existing pointer the published manifest already selects this generation.
+            if (!self::ignoringWarnings(static fn(): bool => \rename($temporary, $pointer)) && self::resolvePointer($cacheDir) !== null) {
+                throw new \RuntimeException('Unable to activate the new sharded route-cache generation.');
+            }
+        } finally {
+            if (\is_link($temporary) || \is_file($temporary)) {
+                self::ignoringWarnings(static fn(): bool => \unlink($temporary));
+            }
+        }
     }
 
     /**
@@ -186,37 +179,49 @@ final class ShardedCacheGeneration
         return $cacheDir . \DIRECTORY_SEPARATOR . self::MANIFEST;
     }
 
-    private static function publishPointer(string $cacheDir, string $generation): void
-    {
-        $temporary = $cacheDir . \DIRECTORY_SEPARATOR . '.current-' . \bin2hex(\random_bytes(6));
-        $linked = self::ignoringWarnings(static fn(): bool => \symlink($generation, $temporary));
-        if (!$linked) {
-            return;
-        }
-
-        $published = self::ignoringWarnings(
-            static fn(): bool => \rename($temporary, $cacheDir . \DIRECTORY_SEPARATOR . self::POINTER),
-        );
-        if (!$published) {
-            self::ignoringWarnings(static fn(): bool => \unlink($temporary));
-        }
-    }
-
     /**
      * @throws \RuntimeException
      */
     private static function resolvePointer(string $cacheDir): ?string
     {
         $pointer = $cacheDir . \DIRECTORY_SEPARATOR . self::POINTER;
-        if (!\is_link($pointer)) {
+        $generation = \is_link($pointer)
+            ? self::ignoringWarnings(static fn(): string|false => \readlink($pointer))
+            : null;
+        // An older symlink may have been atomically replaced since is_link().
+        if (!\is_string($generation) && \is_file($pointer)) {
+            $generation = \file_get_contents($pointer, length: 256);
+        }
+        if ($generation === null) {
             return null;
         }
-        $generation = \readlink($pointer);
         if (!\is_string($generation)) {
             throw new \RuntimeException('Unable to read the sharded route-cache generation pointer.');
         }
 
         return self::activeDirectory($cacheDir, $generation);
+    }
+
+    /** @throws \RuntimeException */
+    private static function stagePointer(string $pointer, string $generation): string
+    {
+        if (\function_exists('symlink')) {
+            $link = \dirname($pointer) . \DIRECTORY_SEPARATOR . '.current-' . \bin2hex(\random_bytes(6));
+            if (self::ignoringWarnings(static fn(): bool => \symlink($generation, $link))) {
+                return $link;
+            }
+        }
+
+        $temporary = matcher_allocate_atomic_cache_stage($pointer);
+        $written = self::ignoringWarnings(static fn(): bool => \file_put_contents($temporary, $generation) === \strlen($generation)
+            && \chmod($temporary, 0644));
+        if (!$written) {
+            self::ignoringWarnings(static fn(): bool => \unlink($temporary));
+
+            throw new \RuntimeException('Unable to stage the sharded route-cache generation pointer.');
+        }
+
+        return $temporary;
     }
 
     /**
@@ -241,6 +246,35 @@ final class ShardedCacheGeneration
         }
 
         return $directory;
+    }
+
+    /**
+     * @param list<string> $middleware
+     * @throws \RuntimeException
+     */
+    private static function writeManifest(string $cacheDir, int $version, string $generation, array $middleware): void
+    {
+        $php = "<?php\nreturn [\n"
+            . "    '_version' => {$version},\n"
+            . "    '_generation' => " . \var_export($generation, true) . ",\n"
+            . "    '_middleware' => " . \var_export($middleware, true) . ",\n"
+            . "];\n";
+
+        matcher_write_validated_atomic_php_file(
+            self::manifestPath($cacheDir),
+            $php,
+            static function (array $blob) use ($generation, $middleware, $version): void {
+                if (($blob['_version'] ?? null) !== $version) {
+                    throw new \UnexpectedValueException('Generated sharded manifest has an invalid format version.');
+                }
+                if (($blob['_generation'] ?? null) !== $generation) {
+                    throw new \UnexpectedValueException('Generated sharded manifest has an invalid generation.');
+                }
+                if (($blob['_middleware'] ?? null) !== $middleware) {
+                    throw new \UnexpectedValueException('Generated sharded manifest has invalid middleware metadata.');
+                }
+            },
+        );
     }
 
     /**

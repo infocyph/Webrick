@@ -116,6 +116,8 @@ test('dynamic dispatch preserves request injection and integer route binding', f
 
     expect($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static')
         ->and($kernel->handle(mockRequest('GET', '/item/0042'))->getStringBody())->toBe('42')
+        ->and($kernel->handle(mockRequest('GET', '/item/' . PHP_INT_MAX))->getStringBody())->toBe((string) PHP_INT_MAX)
+        ->and($kernel->handle(mockRequest('GET', '/item/' . PHP_INT_MAX . '0'))->getStatusCode())->toBe(400)
         ->and($kernel->handle(mockRequest('GET', '/static'))->getStringBody())->toBe('/static');
 });
 
