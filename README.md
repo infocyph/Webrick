@@ -10,7 +10,7 @@ and production-grade middleware.
 ![Packagist Version](https://img.shields.io/packagist/v/infocyph/webrick)
 ![Packagist PHP Version](https://img.shields.io/packagist/dependency-v/infocyph/webrick/php)
 
-## Webrick 6 architecture
+## Webrick 6.2 architecture
 
 Webrick has two explicit planes:
 
@@ -343,6 +343,8 @@ auditing, architecture checks and release-readiness gates.
 ## Documentation
 
 Full documentation: https://docs.infocyph.com/projects/webrick/
+
+For 6.2 upgrades, see the migration guide in the documentation's Guides section. The 6.2 line includes explicit compatibility breaks: direct Workerman and HTTP/3 support are removed, old masked CSRF proofs must be refreshed, and existing matcher artifacts must be rebuilt.
 
 The [December 2026 qualification](https://github.com/infocyph/Webrick/actions/runs/47735997478)
 passed the full HTTP regression budgets and 30-minute worker soak. Its 4,096-route

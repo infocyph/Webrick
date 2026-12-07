@@ -1,18 +1,17 @@
-Upgrading from Webrick 6.0.4 or 6.1
-====================================
+Upgrading from Webrick 6.0.4 to 6.1
+===================================
 
-This guide records migration requirements from Webrick 6.0.4 and 6.1 to the
-current library source, including the later production remediation changes.
-Consult the package version being deployed and do not activate a candidate
-until mandatory quality and full runtime performance certification passes.
+This is historical migration guidance for Webrick 6.1. For the current
+6.2 line, continue with :doc:`upgrading-6.1-to-6.2`, including its explicit
+runtime, cache-format and hash compatibility requirements.
 
 Supported installation and dependencies
 ---------------------------------------
 
-Webrick requires PHP 8.4 or later; CI covers PHP 8.4, 8.5 and 8.6. The
-required runtime packages include InterMix 11.3+ within its 11.x constraint
-and PSR Cache/Log. CacheLayer 4.2+, Pathwise 4.3+ and Runwire 4.0.1+ remain
-optional for ordinary SAPI deployments.
+Webrick 6.1 targets PHP 8.4 and 8.5. CI also tests PHP 8.6. The required runtime
+packages include InterMix 11.2.1 or later within its 11.x constraint and PSR
+Cache/Log. CacheLayer 4.0.2+, Pathwise 4.2.1+ and Runwire 3.1+ remain optional
+for ordinary SAPI deployments.
 
 Test the application without development dependencies and with its configured
 middleware, plugins, route attributes, named arguments and compiled container.
@@ -29,7 +28,7 @@ and active release directories under trusted, read-only deployment ownership.
 Do not promote only the router file, copy sidecars across builds or rewrite
 active compiled artifacts in-place. In particular, ``xxh128`` fingerprints
 are for compatibility/consistency, not attacker authentication. Existing
-6.0.4 and 6.1 release artifacts should be rebuilt for the upgraded application instead
+6.0.4 release artifacts should be rebuilt for the 6.1 application instead
 of being reused across incompatible source or dependency sets.
 
 See :doc:`../deployments/route-cache-warmup` for the manifest and safe
@@ -47,7 +46,7 @@ conflicting length framing returns 400 when the relevant body check applies.
 Configure slow-upload, overall deadline, connection and transport-level body
 limits at Nginx/Apache/Runwire. If a host enables URL-encoded form ``_method``
 routing, the Runwire bridge can read the form before route middleware. The
-runtime bridge caps this early parse to **8 MiB** by default and rejects
+6.1 candidate now caps this early parse to **8 MiB** by default and rejects
 larger forms with 413.
 
 Hosts whose legitimate routing forms need a different ceiling can configure:
@@ -105,48 +104,17 @@ Rolling deployment and rollback
    manifest and verified source SHA-256 identities.
 2. Run PHPForge, PHPStan, Psalm, unit/integration tests, security checks, Sphinx,
    no-development-dependency consumer tests and direct runtime protocol tests.
-3. Complete final performance certification on the exact candidate SHA.
-   ``Webrick — Full Runtime Release Acceptance`` runs from the dedicated
-   ``qualification/webrick-release`` ref or explicit dispatch. A separate
-   source-identical A/A workflow checks measurement stability. The nine ordinary
-   workloads retain the 2% RPM and 15% p99 limits. All workloads retain response
-   and lifecycle validation, applicable latency ceilings and the 32-MiB RSS
-   budget. Live protocol checks, matcher comparisons and the 30-minute soak
-   remain required. Routine PR QA does not launch timed benchmarks.
+3. Complete the applicable quality and runtime acceptance checks for the
+   exact version being deployed. For the current workflow and thresholds,
+   consult :doc:`../advanced/testing`.
 4. Drain current PHP-FPM or Runwire workers, switch the active application
    symlink/route to the prebuilt release, restart workers as appropriate for
    OPcache settings and verify health, metrics and transport behavior.
 5. For rollback, switch to the **entire** previous immutable application,
-   dependency and compiled-artifact generation. Drain the upgraded workers before
-   returning to the previous release. Do not mix artifact manifests, router source, DI
+   dependency and compiled-artifact generation. Drain the 6.1 workers before
+   returning to 6.0.4. Do not mix artifact manifests, router source, DI
    containers or request-scoped services between generations.
 
 No rollout should depend on a green analysis-only CI result while required
 performance or security acceptance is missing. Retain the prior release and
 operational evidence until the new generation has been proven healthy.
-
-Matcher, runtime and hash migration
------------------------------------
-
-Rebuild Fused (format 19) and Sharded (format 22) route caches before
-activation. Rebuild Generated artifacts too to benefit from adaptive and
-dense-family specialization, even though their cache format is unchanged.
-Sharded uses length-framed XXH128 filename identities and rejects duplicate
-filenames during generation. Unknown host/bucket pairs do not populate
-request-derived caches. Route parameter/method/constraint contracts remain
-unchanged.
-
-Direct Workerman support has been removed; use a supported Runwire driver
-or SAPI. Runwire HTTP/3 is outside the integration contract; HTTP/1.1 and
-HTTP/2 remain supported. No native matcher extension is required.
-
-Response caching uses
-SHA3-256 and the ``webrick.hr.v7.`` namespace; old disposable entries are not
-reused. Webrick masked CSRF proofs use HMAC-SHA3-256 exclusively. Previously
-issued SHA-256 masked proofs are rejected; clients must refresh their forms or
-obtain fresh proofs. Raw CSRF tokens and configured signed-URL algorithms remain
-unchanged. Throttle keys use SHA3-256 and the ``webrick.th.v5.`` namespace;
-active v4 windows are not migrated and new counters start empty. Activate all
-compatible workers together, preferably at a rate-limit window boundary; do
-not share traffic between versions with different counter keys. Coordinated
-manifest ``source_sha256`` fields retain their established contract.
