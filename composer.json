@@ -37,7 +37,7 @@
         "infocyph/cachelayer": "^4.2",
         "infocyph/pathwise": "^4.3",
         "infocyph/phpforge": "dev-main@dev",
-        "infocyph/runwire": "^4.0.1",
+        "infocyph/runwire": "^4.0.1 || ^5.0",
         "opis/closure": "^4.5",
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0"
